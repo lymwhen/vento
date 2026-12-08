@@ -2206,9 +2206,9 @@ static void applySettings(Session *s, rdpSettings *settings) {
                 m->attributes.physicalHeight = 0;
                 /* vento: the same rule as the graphics layout above, and the same
                    reason: this is the monitor block of the connection sequence, and
-                   a session opened for a tall desktop says so here too. Written to
-                   the wire as it stands (gcc.c, the monitor layout PDU), so it is
-                   FreeRDP's rotation flags rather than the spec's two-bit form. */
+                   a session opened for a tall desktop says so here too. FreeRDP's
+                   ORIENTATION_* are the spec's clockwise degrees (landscape 0,
+                   portrait 90), so the constant goes to the wire as it stands. */
                 m->attributes.orientation =
                         s->height > s->width ? ORIENTATION_PORTRAIT : ORIENTATION_LANDSCAPE;
                 m->attributes.desktopScaleFactor = (UINT32) s->scale;

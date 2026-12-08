@@ -84,7 +84,7 @@ fn create(c: &Connect) -> Result<std::sync::Arc<dyn Backend>, String> {
     // `Orientation` row answers. The C is not told: it reads the orientation back off
     // the pair below, so the desktop's size and the desktop's orientation cannot be
     // made to disagree by one of them being set and the other not.
-    let (width, height) = orient_size(o.get("Orientation"), width, height);
+    let (width, height) = orient_size(o.get("Orientation"), (width, height));
     // The library sets up a certificate store here at connect and fails to
     // connect without a path for one. The store is never used.
     let store = c.dirs.state.join("freerdp");
