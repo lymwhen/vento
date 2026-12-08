@@ -6,7 +6,9 @@ package net.pgaskin.remotedesktop;
 import android.content.Context;
 
 import net.pgaskin.remotedesktop.backend.BackendOption;
+import net.pgaskin.remotedesktop.control.input.TouchMode;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -29,17 +31,50 @@ public final class AppOptions {
     /** Namespaced, because these share a map with every backend's own keys. */
     public static final String FOLLOW_WINDOW = "app.FollowWindow";
 
+    /**
+     * vento: how a finger on the session's surface becomes pointer input. Per
+     * connection rather than a global preference, because it is a property of the
+     * machine being used — a phone held in one hand steers, a tablet propped on a
+     * desk is touched — and because the two modes cannot both be on: one finger is
+     * either a displacement or a place, and the far end is told one pointer either
+     * way. Everything else the screen offers (the toolbar, the bands, the mouse
+     * overlay, a physical mouse or keyboard) sits above the choice and works in
+     * both.
+     */
+    public static final String TOUCH_MODE = "app.TouchMode";
+
     private AppOptions() {
     }
 
+    /**
+     * The app's per-connection rows. What a backend can act on itself — the screen
+     * shape among them — is that backend's own row instead, so that one setting is
+     * one row in the editor rather than two that have to be kept in step: see
+     * {@link SessionOrientation#BACKEND_KEY}.
+     */
     public static List<BackendOption> options(Context ctx) {
-        return List.of(BackendOption.bool(FOLLOW_WINDOW,
-                ctx.getString(R.string.option_follow_window),
-                ctx.getString(R.string.option_follow_window_summary),
-                false, BackendOption.Scope.CONNECTION, false));
+        final List<BackendOption> out = new ArrayList<>(List.of(
+                BackendOption.bool(FOLLOW_WINDOW,
+                        ctx.getString(R.string.option_follow_window),
+                        ctx.getString(R.string.option_follow_window_summary),
+                        false, BackendOption.Scope.CONNECTION, false),
+                BackendOption.choice(TOUCH_MODE,
+                        ctx.getString(R.string.option_touch_mode),
+                        ctx.getString(R.string.option_touch_mode_summary),
+                        TouchMode.TOUCHPAD.value(), BackendOption.Scope.CONNECTION, false,
+                        new BackendOption.Choice(TouchMode.TOUCHPAD.value(),
+                                ctx.getString(R.string.touch_mode_touchpad), null, null),
+                        new BackendOption.Choice(TouchMode.DIRECT.value(),
+                                ctx.getString(R.string.touch_mode_direct), null, null))));
+        return List.copyOf(out);
     }
 
     public static boolean followWindow(Map<String, String> options) {
         return Boolean.parseBoolean(options.getOrDefault(FOLLOW_WINDOW, "false"));
+    }
+
+    /** The touch mode, defaulting to the one that has always been here. */
+    public static TouchMode touchMode(Map<String, String> options) {
+        return TouchMode.parse(options.get(TOUCH_MODE));
     }
 }

@@ -35,18 +35,23 @@ import net.pgaskin.remotedesktop.control.Viewport;
 import net.pgaskin.remotedesktop.control.input.AndroidScheduler;
 import net.pgaskin.remotedesktop.control.input.Button;
 import net.pgaskin.remotedesktop.control.input.Config;
+import net.pgaskin.remotedesktop.control.input.DirectTouch;
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
 import net.pgaskin.remotedesktop.control.input.GestureRecognizer;
 import net.pgaskin.remotedesktop.control.input.KeySink;
 import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
+import net.pgaskin.remotedesktop.control.input.PointerEffects;
 import net.pgaskin.remotedesktop.control.input.RegionSink;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
 import net.pgaskin.remotedesktop.control.input.Toolbar;
+import net.pgaskin.remotedesktop.control.input.TouchMode;
+import net.pgaskin.remotedesktop.control.input.TouchModes;
 import net.pgaskin.remotedesktop.control.input.TouchRouter;
 import net.pgaskin.remotedesktop.control.input.ZoomSink;
 import net.pgaskin.remotedesktop.control.ui.Chrome;
+import net.pgaskin.remotedesktop.control.ui.ClickRipples;
 import net.pgaskin.remotedesktop.control.ui.TextInput;
 
 import java.util.ArrayList;
@@ -77,7 +82,7 @@ import java.util.Set;
 public final class SessionView extends View implements ZoomSink, CursorController.Listener,
         CursorController.PointerSink, RegionSink, Backend.Listener, KeySink,
         MouseOverlay.Listener, ExtensionKeyboard.Listener, Toolbar.Listener,
-        PhysicalMouse.Listener, PhysicalKeyboard.Listener {
+        PhysicalMouse.Listener, PhysicalKeyboard.Listener, DirectPointer.Host {
 
     public interface Host {
         /** A tap in the {@code disconnect} region. */
@@ -164,6 +169,18 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private final CursorController cursor;
     private final GestureRecognizer gestures;
     private final TouchRouter router;
+
+    // vento: the other touch mode, the switch between the two, and the mark a click
+    // leaves. See DirectSink, DirectTouch and TouchModes for the first two; the last
+    // is fed from the pointer the far end was told about rather than from whichever
+    // gesture made it, which is what makes one mechanism cover taps, the overlay, a
+    // physical mouse and both modes.
+    private final DirectPointer directSink;
+    private final DirectTouch direct;
+    private final TouchModes modes;
+    private final PointerEffects effects = new PointerEffects();
+    private final ClickRipples ripples;
+    private int lastButtons;
     private final TapRegions tapRegions = TapRegions.standard();
     private final MouseOverlay overlay;
     private final ExtensionKeyboard keyboard;
@@ -263,7 +280,13 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         cursor.setListener(this);
         gestures = new GestureRecognizer(cfg, cursor, this, scheduler);
         gestures.setRegions(tapRegions, this);
-        router = new TouchRouter(gestures);
+        // vento: direct touch, aimed through the viewport and pressing on its own
+        // button source, and both modes behind the one listener the router takes.
+        directSink = new DirectPointer(viewport, cursor, this);
+        direct = new DirectTouch(cfg, directSink, this, scheduler);
+        modes = new TouchModes(gestures, direct);
+        ripples = new ClickRipples(cfg);
+        router = new TouchRouter(modes);
         // Its own button source, so a tap on the touchpad during an
         // overlay-held drag cannot release what the overlay is holding.
         overlay = new MouseOverlay(cfg, cursor.newButtonSource(), scheduler);
@@ -309,6 +332,28 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     public Config config() {
         return cfg;
+    }
+
+    /**
+     * vento: which touch mode this connection wants, from its own option. The
+     * toolbar, the bands, the mouse overlay and any physical mouse work the same in
+     * either, so this is the only input preference that arrives per connection: a
+     * finger either steers a cursor or is one.
+     *
+     * <p>A mode the session cannot serve is kept from being used rather than being
+     * silently ignored, and the answer is always the touchpad: direct touch needs to
+     * know where the pointer is, which a session that owns its own cursor does not
+     * tell this end. See {@link TouchModes#setAbsolute}, which is called from {@link
+     * #pointerMode} as that fact arrives and later changes.
+     */
+    public void setTouchMode(TouchMode mode) {
+        modes.setMode(mode);
+        invalidate();
+    }
+
+    /** The mode in force, which is not always the one that was asked for. */
+    public TouchMode touchMode() {
+        return modes.mode();
     }
 
     /**
@@ -478,6 +523,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     public void pointerMode(boolean relative) {
         cursor.setRelative(relative);
         gestures.setRelative(relative);
+        // vento: a session that owns its own cursor cannot be aimed at a point of
+        // this screen, since this screen does not know where its pointer is, so the
+        // mode the connection asked for is kept until the cursor comes back.
+        modes.setAbsolute(!relative);
         invalidate();
     }
 
@@ -619,7 +668,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         paste.cancel();
         final long now = SystemClock.uptimeMillis();
         router.cancel(now);
-        gestures.cancelAll(now);
+        modes.cancelAll(now); // vento: was gestures only, which is now one mode of two
+        effects.clear();
         keyboard.clearModifiers();
         // Not touches, but the same problem: a mouse button or key held when
         // the session leaves the screen never gets its release either.
@@ -631,7 +681,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         viewport.setViewSize(w, h);
-        gestures.setViewSize(w, h);
+        modes.setViewSize(w, h); // vento: was gestures only, which is now one mode of two
         overlay.setViewSize(w, h);
         keyboard.setViewSize(w, h);
         toolbar.setViewSize(w, h);
@@ -792,7 +842,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     @Override
     public void zoomChanged(float factor) {
         viewport.setScale(baseScale * factor);
-        if (cfg.recentreCursorOnZoom) {
+        // vento: not in direct touch. The re-centring is how the touchpad keeps its cursor
+        // in the middle of what it can reach; here the pointer is wherever the last touch
+        // was, and yanking it to the centre halfway through a pinch would move the thing
+        // the fingers are looking at.
+        if (cfg.recentreCursorOnZoom && modes.mode() != TouchMode.DIRECT) {
             cursor.centreCursor(true);
         }
         invalidate();
@@ -825,6 +879,18 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     @Override
     public void onCursorChanged() {
+        // vento: the mark of a click, on the edge where the far end was told that a
+        // button went down. Every producer of one passes through here, and the
+        // position is the pointer's rather than the finger's because that is the
+        // place the click happened: in the touchpad the two are hundreds of pixels
+        // apart on purpose, and a mark under the finger would be a lie.
+        final int now = cursor.buttons();
+        final int pressed = now & ~lastButtons;
+        lastButtons = now;
+        if (cfg.clickFeedback && !cursor.isRelative()
+                && (pressed & PointerEffects.CLICK_BUTTONS) != 0) {
+            effects.press(pressed, cursor.screenX(), cursor.screenY(), System.nanoTime());
+        }
         invalidate();
     }
 
@@ -1098,6 +1164,55 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         return controlAction(region.name());
     }
 
+    // ---- DirectPointer.Host ------------------------------------------------
+
+    @Override
+    public void repaint() {
+        invalidate();
+    }
+
+    /**
+     * The band a finger landed on, and whether it would take the tap.
+     *
+     * <p>The second half is the part {@link TapRegions} leaves to the handler and
+     * this mode cannot: the touchpad asks after the gesture is over and lets a
+     * refused tap become a click, but direct touch has to know before it presses,
+     * because by the time it could ask the desktop under the band has already been
+     * clicked. So the refusal {@link #controlAction} makes — the two input controls,
+     * on a session that cannot use them — is asked here instead of made there, and
+     * the two have to stay in step.
+     */
+    @Override
+    public boolean regionClaims(float screenX, float screenY) {
+        final TapRegions.Region region = bandAt(screenX, screenY);
+        if (region == null) {
+            return false;
+        }
+        // The two input controls, refused on a session that cannot use them, which
+        // is exactly the refusal controlAction() makes: a band that would be refused
+        // must not swallow the click either.
+        if (TapRegions.MOUSE.equals(region.name()) || TapRegions.KEYBOARD.equals(region.name())) {
+            return !backend.viewOnly();
+        }
+        return true;
+    }
+
+    @Override
+    public void regionActivate(float screenX, float screenY) {
+        final TapRegions.Region region = bandAt(screenX, screenY);
+        if (region == null) {
+            return; // it stopped being a band between the landing and the lift
+        }
+        lastRegion = region.name();
+        controlAction(region.name());
+    }
+
+    /** The band under a screen point, or none where the bands are switched off. */
+    private TapRegions.Region bandAt(float screenX, float screenY) {
+        return AppSettings.regionsShown(getContext())
+                ? tapRegions.hit(screenX, screenY, getWidth(), getHeight()) : null;
+    }
+
     /**
      * The action for a tap region or toolbar button, in one place so that both
      * do the same thing.
@@ -1236,6 +1351,13 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 firstFrameSeen = true;
                 post(host::firstFrame);
             }
+        }
+
+        // vento: over the desktop and under the controls, since it is the desktop that
+        // was clicked, and a mark that a panel sat on would be a mark missed.
+        if (cfg.clickFeedback && !cursor.isRelative()
+                && ripples.draw(c, effects, System.nanoTime())) {
+            postInvalidateOnAnimation();
         }
 
         if (overlay.visible()) {

@@ -211,7 +211,12 @@ public final class PointerAccel {
         // meant to scale down whatever the accelerator decided.
         factor *= hoverGain;
         lastFactor = factor;
-        sink.mouseMove(ax * factor, ay * factor);
+        // vento: Config#padSpeed, multiplied in after the curve rather than instead
+        // of it: the curve is what makes a slow drag precise and a flick quick at
+        // the same time, and a speed setting wants to move both together. The raw
+        // path of a session whose far end owns the cursor is deliberately left
+        // alone, for the reason Config#rawMotionWhenRelative gives.
+        sink.mouseMove(ax * factor * cfg.padSpeed, ay * factor * cfg.padSpeed);
     }
 
     /**

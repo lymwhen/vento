@@ -790,7 +790,13 @@ static int buildLayout(const int32_t *rects, int n, int scale, DISPLAY_CONTROL_M
         m->Top = y[i] - y[0];
         m->Width = (UINT32) w[i];
         m->Height = (UINT32) h[i];
-        m->Orientation = ORIENTATION_LANDSCAPE;
+        /* vento: read off the size rather than passed in as its own setting. The
+           desktop's shape and its orientation are one fact about one monitor, and
+           the config would otherwise have two fields that can be made to disagree
+           with each other -- which the server, asked to rotate a desktop it is
+           also told the size of, would have to resolve. The crate turns the pair
+           for the connection's Orientation row, so this follows it. */
+        m->Orientation = h[i] > w[i] ? ORIENTATION_PORTRAIT : ORIENTATION_LANDSCAPE;
         /* The connection's scale, not 100: a layout restates everything, so
            the default would undo the scale the session was opened with. */
         m->DesktopScaleFactor = (UINT32) scale;
@@ -2198,7 +2204,13 @@ static void applySettings(Session *s, rdpSettings *settings) {
                 m->orig_screen = i;
                 m->attributes.physicalWidth = 0;
                 m->attributes.physicalHeight = 0;
-                m->attributes.orientation = 0;
+                /* vento: the same rule as the graphics layout above, and the same
+                   reason: this is the monitor block of the connection sequence, and
+                   a session opened for a tall desktop says so here too. Written to
+                   the wire as it stands (gcc.c, the monitor layout PDU), so it is
+                   FreeRDP's rotation flags rather than the spec's two-bit form. */
+                m->attributes.orientation =
+                        s->height > s->width ? ORIENTATION_PORTRAIT : ORIENTATION_LANDSCAPE;
                 m->attributes.desktopScaleFactor = (UINT32) s->scale;
                 m->attributes.deviceScaleFactor = (UINT32) s->scale;
             }

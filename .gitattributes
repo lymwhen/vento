@@ -2,3 +2,8 @@
 # (see each port's gen.sh), committed so that no build has to run them. They
 # are collapsed in GitHub diffs and left out of its language statistics.
 backends/platform/android/ports/*/gen/** linguist-generated linguist-vendored
+# vento: the recorded gestures and their goldens are compared byte for byte by
+# FixtureReplayTest, which joins its own lines with a bare newline. With the core.autocrlf
+# of a Windows checkout they come out as CRLF and every fixture fails on the line
+# endings alone, which hides the real difference the test is there to see.
+control/src/test/fixtures/** text eol=lf

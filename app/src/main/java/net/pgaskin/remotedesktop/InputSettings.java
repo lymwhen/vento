@@ -126,6 +126,28 @@ public final class InputSettings {
             number("mouseWheelStep", "Physical mouse wheel step",
                     "Wheel detents per scroll event sent. Increase for high-resolution wheels.",
                     c -> c.mouseWheelStep, (c, v) -> c.mouseWheelStep = v),
+            // vento: the touchpad's own speed, its lift-off glide, the two-finger
+            // scroll, and the two answers a click gets. The pointer speed is not
+            // mouseSpeed above: that one is a physical mouse's, applied where the
+            // finger's motion never goes.
+            number("padSpeed", "Touchpad pointer speed",
+                    "Multiplier for how far the pointer travels for a given movement of the finger, including the glide after it lifts.",
+                    c -> c.padSpeed, (c, v) -> c.padSpeed = v),
+            number("padMomentum", "Touchpad lift-off glide",
+                    "How much of the pointer's travel after the finger lifts. 0 stops it dead; 1 is the original, which carries on well past where the finger left the screen.",
+                    c -> c.padMomentum, (c, v) -> c.padMomentum = v),
+            number("scrollSpeed", "Two-finger scroll speed",
+                    "Multiplier for how far a page scrolls for a given movement of two fingers, in either touch mode.",
+                    c -> c.scrollSpeed, (c, v) -> c.scrollSpeed = v),
+            number("longPressMs", "Long press (ms)",
+                    "How long a finger has to hold a point without moving for it to mean the right button. Direct touch answers while it is held; the touchpad answers when it lifts.",
+                    c -> (float) c.longPressMs, (c, v) -> c.longPressMs = (long) (float) v),
+            bool("longPressRight", "Long press is right click",
+                    "Hold a finger still to press the right button, in both touch modes.",
+                    c -> c.longPressRight, (c, v) -> c.longPressRight = v),
+            bool("clickFeedback", "Show where a click landed",
+                    "A ripple at the pointer for every left, right or middle click, in the button's own colour.",
+                    c -> c.clickFeedback, (c, v) -> c.clickFeedback = v),
             number("clickHoldMs", "Click hold (ms)",
                     "Button hold time for taps, and the window for double-taps and tap-then-drag.",
                     c -> (float) c.clickHoldMs, (c, v) -> c.clickHoldMs = (long) (float) v),
