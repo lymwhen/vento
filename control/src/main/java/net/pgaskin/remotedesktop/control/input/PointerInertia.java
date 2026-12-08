@@ -121,7 +121,12 @@ public final class PointerInertia {
     }
 
     private void tick() {
-        sink.mouseMove((float) (dirX * speed), (float) (dirY * speed));
+        // vento: the glide is pointer motion, so the touchpad's speed applies to it
+        // as much as to the finger, and Config#padMomentum is the answer to a user
+        // who wants one without the other — the lift-off overshoot the original is
+        // known for, on its own scale.
+        final float gain = cfg.padSpeed * cfg.padMomentum;
+        sink.mouseMove((float) (dirX * speed * gain), (float) (dirY * speed * gain));
         speed *= cfg.inertiaDecay;
         if (speed > cfg.inertiaStopSpeed) {
             handler.postDelayed(tickTask, cfg.inertiaTickMs);

@@ -294,6 +294,76 @@ public final class Config {
     public float mouseSpeed = 1.0f;     // 1.0 is the pointer profile the phone already applied
     public float mouseWheelStep = 1.0f; // clicks per detent; not wheelStepPx, which is finger travel
 
+    // ---- vento: what the fork adds (docs/project.md has the list) ----------
+
+    /**
+     * A gain on everything the touchpad does to the pointer: the finger's own
+     * travel through {@link PointerAccel}, and the glide it leaves behind. 1.0 is
+     * the port of the original exactly.
+     *
+     * <p>Multiplied in after the original's curve rather than replacing it,
+     * because that curve is a function of how the finger <em>changes</em> speed,
+     * and it is what makes a slow drag precise and a flick quick at the same
+     * time. One number on top of it moves the whole response together, which is
+     * what "the pointer is too slow" asks for. Not {@link #mouseSpeed}, which is
+     * a physical mouse's gain and is applied where this one is not.
+     */
+    public float padSpeed = 1.0f;
+
+    /**
+     * How much of the glide a finger leaves behind when it lifts: 1.0 is the
+     * original, 0 stops the pointer the moment the finger does. The one knob for
+     * the behaviour a touchpad has and a touchscreen does not, which is why it is
+     * separate from {@link #padSpeed} and can be judged against it. {@link
+     * #inertiaEnabled} is the same question asked all-or-nothing.
+     */
+    public float padMomentum = 1.0f;
+
+    /**
+     * A gain on two-finger scroll, alongside {@link #wheelStepPx} rather than
+     * instead of it: this scales the travel, so a fraction of a click's worth is
+     * carried to the next step rather than being rounded away by a step size that
+     * only ever takes whole numbers. Read by both touch modes, through {@link
+     * #scrollStepPx()}.
+     */
+    public float scrollSpeed = 1.0f;
+
+    /**
+     * How long a finger has to hold a point, without travelling, for the press it
+     * already made to become the right button. Only {@link TouchMode#DIRECT} has
+     * an answer to give while a finger is still down: the touchpad clicks on the
+     * way up, and a long hold there is the precision positioning above rather
+     * than a gesture meaning anything. 500 ms is the platform's own hold.
+     */
+    public long longPressMs = 500;
+
+    /**
+     * Whether that hold means right. The only way to a context menu with one
+     * finger in direct touch, whose second finger pinches or scrolls rather than
+     * clicks.
+     */
+    public boolean longPressRight = true;
+
+    /**
+     * Draw where a click landed. Read by the host rather than by the input stack,
+     * and off the pointer the far end was told about rather than off whichever
+     * gesture made it, so that the overlay, a physical mouse and both touch modes
+     * all get the same feedback.
+     */
+    public boolean clickFeedback = true;
+
+    /**
+     * The finger travel a wheel click costs, once {@link #scrollSpeed} has had
+     * its say: one place, so that both touch modes read the same gearing.
+     */
+    public float scrollStepPx() {
+        final float s = scrollSpeed > 0.0f ? scrollSpeed : 1.0f;
+        final float px = wheelStepPx / s;
+        // Less than a pixel per click turns a stroke of the hand into a page, and
+        // a step of nothing at all is a loop.
+        return px < 0.5f ? 0.5f : px;
+    }
+
     private Config(float density) {
         this.density = density;
         this.moveThresholdPx = dp(12);
@@ -429,6 +499,13 @@ public final class Config {
         mouseCapture = o.mouseCapture;
         mouseSpeed = o.mouseSpeed;
         mouseWheelStep = o.mouseWheelStep;
+        // vento: the fork's own tunables, copied like every other field.
+        padSpeed = o.padSpeed;
+        padMomentum = o.padMomentum;
+        scrollSpeed = o.scrollSpeed;
+        longPressMs = o.longPressMs;
+        longPressRight = o.longPressRight;
+        clickFeedback = o.clickFeedback;
     }
 
     /** Bug-for-bug reproduction of RealVNC Viewer 4.9.1. */
@@ -436,6 +513,7 @@ public final class Config {
         Config c = new Config(density);
         c.faithfulPreset = true;
         c.moveCountTest = true;
+        c.longPressRight = false; // the original has no long press: a hold is a tap
         c.tapPathThresholdPx = 0;
         c.tapMaxDurationMs = 0;
         c.bumpStopOutsideBorder = false;

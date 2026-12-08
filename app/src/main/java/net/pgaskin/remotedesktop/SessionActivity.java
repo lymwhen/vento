@@ -192,8 +192,15 @@ public final class SessionActivity extends Activity
         // is not part of a backend's schema, so `Options.forConnection` drops
         // it. A session from the command line reads it from the same --es
         // options as every other setting.
-        view.setFollowWindow(AppOptions.followWindow(
-                connection != null ? connection.options() : optionsFromIntent()));
+        // vento: the same map holds the two settings this window answers to as well,
+        // and the screen shape is read here rather than from a key of `AppOptions`
+        // because it is the backend's own row — the desktop's shape is decided in
+        // the backend, and this is the other half of the same answer.
+        final Map<String, String> chosen = connection != null
+                ? connection.options() : optionsFromIntent();
+        view.setFollowWindow(AppOptions.followWindow(chosen));
+        view.setTouchMode(AppOptions.touchMode(chosen));
+        setRequestedOrientation(SessionOrientation.requestedFrom(chosen));
         // The setting, or --ez hud true for a session started from the command
         // line.
         view.setHudVisible(hudWanted());

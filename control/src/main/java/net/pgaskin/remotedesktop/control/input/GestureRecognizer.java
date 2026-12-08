@@ -81,6 +81,10 @@ public final class GestureRecognizer implements TouchRouter.Listener {
     private Button heldButton;     // null when nothing is held
     private Runnable pendingRelease;
 
+    // vento: when the last finger left, so that a hold can be measured at the one
+    // moment the mode decides what it was. Config#longPressMs.
+    private long upTime;
+
     // --- tap regions (ours; the original has a floating toolbar instead) ----
     private TapRegions regions;
     private RegionSink regionSink;
@@ -345,6 +349,7 @@ public final class GestureRecognizer implements TouchRouter.Listener {
             curY[s] = y;
             slotId[s] = -1;
         }
+        upTime = t; // vento: Config#longPressMs, read by release()
         release(false);
     }
 
@@ -476,7 +481,9 @@ public final class GestureRecognizer implements TouchRouter.Listener {
     /** One wheel click per {@link Config#wheelStepPx} of raw travel, per axis. */
     private void emitWheel(float dx, float dy) {
         final float sign = cfg.naturalScrolling ? -1.0f : 1.0f;
-        wheel.add(dx * sign, dy * sign, cfg.wheelStepPx);
+        // vento: the gearing is Config#scrollStepPx rather than the raw step, so that
+        // the one scroll-speed setting covers both touch modes.
+        wheel.add(dx * sign, dy * sign, cfg.scrollStepPx());
     }
 
     private void click(Button button) {
@@ -541,8 +548,16 @@ public final class GestureRecognizer implements TouchRouter.Listener {
                 inertia.flick();
             }
         } else if (!regionTapped()) {
+            // vento: one finger held in place past Config#longPressMs means the right
+            // button, as it does in the direct mode, so that the hold means the same
+            // thing whichever of the two is being used. Decided here rather than on a
+            // timer because this mode presses nothing until a gesture is over anyway;
+            // and the tap path is reached only by fingers that never crossed the slop,
+            // so a hold that turned into a drag has already left it. Two fingers still
+            // mean right, which stays the quicker way.
+            final boolean heldLong = cfg.longPressRight && upTime - slotDownTime[0] >= cfg.longPressMs;
             final Button button = switch (maxDown) {
-                case 1 -> Button.LEFT;
+                case 1 -> heldLong ? Button.RIGHT : Button.LEFT;
                 case 2 -> Button.RIGHT;
                 case 3 -> Button.MIDDLE;
                 default -> null; // 4+ fingers: nothing
