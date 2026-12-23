@@ -1233,7 +1233,7 @@ static void onChannelConnected(void *context, const ChannelConnectedEventArgs *e
            handler would set for us had this shim used it (it sets gfx, cliprdr
            and disp here instead). freerdp_client_handle_touch reads the touch
            contacts back off it, so the adoption is this line and the flag. */
-        s->client.rdpei = (RdpeiClientContext *) e->pInterface;
+        s->ctx->client.rdpei = (RdpeiClientContext *) e->pInterface;
         atomic_store(&s->rdpeiOpen, 1);
         LOGI("rdpei: the server opened the touch channel");
 #endif
@@ -1258,7 +1258,7 @@ static void onChannelDisconnected(void *context, const ChannelDisconnectedEventA
         atomic_store(&s->dispMonitors, 0);
 #if defined(CHANNEL_RDPEI_CLIENT)
     } else if (strcmp(e->name, RDPEI_DVC_CHANNEL_NAME) == 0) {
-        s->client.rdpei = NULL; /* vento: see the connected handler */
+        s->ctx->client.rdpei = NULL; /* vento: see the connected handler */
         atomic_store(&s->rdpeiOpen, 0);
 #endif
     }
@@ -1726,10 +1726,10 @@ static void doPointer(Session *s, int x, int y, UINT16 mask) {
    with mouse clicks, which the caller has already been told not to do. */
 static void doTouch(Session *s, int flags, int finger, int x, int y) {
 #if defined(CHANNEL_RDPEI_CLIENT)
-    if (!touchReady(s) || s->client.rdpei == NULL) {
+    if (!touchReady(s) || s->ctx->client.rdpei == NULL) {
         return;
     }
-    if (!freerdp_client_handle_touch(&s->client, (UINT32) flags, finger, 0, x, y)) {
+    if (!freerdp_client_handle_touch(&s->ctx->client, (UINT32) flags, finger, 0, x, y)) {
         LOGW("rdpei: the server closed the contact (finger %d, flags 0x%x)", finger, flags);
     }
 #else
