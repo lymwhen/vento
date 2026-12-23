@@ -6,7 +6,7 @@ package net.pgaskin.remotedesktop.control.input;
 import java.util.Arrays;
 
 /**
- * The direct-touch mode: the glass is the desktop, and a finger presses at the
+ * The direct-touch mode: the glass is the desktop, and a finger acts at the
  * point it landed.
  *
  * <p>{@code ARCHITECTURE.md} §1.5 is the touchpad this replaces, and §1.11 the
@@ -14,28 +14,39 @@ import java.util.Arrays;
  * What a finger does here, by how many there are:
  *
  * <ol>
- *   <li><b>One, down.</b> The pointer goes there and the left button goes down
- *       with it, on the way down rather than on the way up. The touchpad cannot
- *       afford that ordering: it decides <em>which</em> button on the way up,
- *       from how many fingers there were and where they went, and cannot press
- *       before it knows. Here the button is not in question, and pressing at
- *       landing is what a tap costs nothing to answer, what makes a drag the
- *       drag of the thing under the finger rather than of a cursor steered to it,
- *       and what lets a far end that highlights whatever sits under its pointer
- *       say so before anything has been clicked.</li>
+ *   <li><b>One, tapped.</b> The pointer is aimed at the landing point on the way
+ *       down — a press needs its aim to arrive first, whatever else is true — and
+ *       the click is a left down and up on the way <em>up</em>, before the finger
+ *       has been able to mean anything else. vento: the press used to go out on
+ *       the landing itself, which the touch-first drag below cannot afford: a
+ *       finger that travels is about to scroll, and a left button it left behind
+ *       would drag the desktop along.</li>
  *
- *   <li><b>One, moved.</b> The button has been down since the finger landed, so
- *       the drag needs no gesture of its own. Nothing about the window moves: no
- *       re-centring, no acceleration, no momentum.</li>
+ *   <li><b>One, moved.</b> Past the slop the finger becomes a touch, not a drag of
+ *       the pointer: {@link DirectSink#touch} is asked for a {@code DOWN} at the
+ *       point it broke out of, and every following frame is a {@code MOTION}, the
+ *       release a {@code UP}. A server that negotiated the RDP touch channel drives
+ *       its own engine from that — the scroll, the rubber band, the flick — which
+ *       no emulation through the mouse can reproduce. A server that refused the
+ *       channel (or a protocol that has none) answers the first request false, and
+ *       the finger becomes a wheel instead: travel at {@link
+ *       Config#scrollStepPx}, geared the same way as a pair's scroll and turned the
+ *       same way, so one setting is the whole scroll direction of the mode. What it
+ *       is never is a left button held and walked: nothing in this mode drags with
+ *       the left.</li>
  *
- *   <li><b>One, held.</b> Past {@link Config#longPressMs} without having moved,
- *       the left becomes the right at the same point, and a finger that travels
- *       after that drags with the right button. The alternative — releasing the
- *       left and reporting nothing — would answer a hold that has already been
- *       going on for half a second by doing precisely what a tap does.</li>
+ *   <li><b>One, held.</b> Past {@link Config#longPressMs} without having moved, the
+ *       finger presses the right button and holds it. A finger that travels after
+ *       that drags with the right button, which is the mode's deliberate mouse
+ *       drag — the title-bar grab and the like — and it is available precisely
+ *       because the hold made the intention a drag's rather than a tap's. The
+ *       alternative — releasing and reporting nothing — would answer a hold already
+ *       half a second old by doing precisely what a tap does.</li>
  *
  *   <li><b>Two.</b> Pinch and scroll, by the same rules as the touchpad's. See
- *       {@link TwoFinger} for what differs and why.</li>
+ *       {@link TwoFinger} for what differs and why. A finger riding the touch
+ *       channel when the pair forms is cancelled there first: a contact left
+ *       down at the far end outlives the gesture that opened it.</li>
  *
  *   <li><b>Three.</b> The picture slides under the fingers. The touchpad pans by
  *       walking its cursor to an edge and letting the window follow it, and by
@@ -74,6 +85,11 @@ public final class DirectTouch implements TouchRouter.Listener {
     private final Scheduler handler;
     private final TwoFinger twoFinger;
 
+    // vento: the fallback wheel of a single travelling finger. Its own
+    // accumulator, because the pair's carries a remainder from wherever the
+    // finger that joined it left off, and a one-finger scroll starts owing nothing.
+    private final WheelSteps dragWheel;
+
     // The fingers on the glass, oldest first: the one that presses, its pair, and
     // the third that turns the pair into a pan. Linear scan; there are three.
     private final int[] ids = {-1, -1, -1};
@@ -87,16 +103,24 @@ public final class DirectTouch implements TouchRouter.Listener {
     private int pressId = -1;
     private float pressX, pressY;
     private Button held;      // what this mode has down at the far end, or null
-    private boolean dragged;  // past the slop, so it is a drag rather than a tap
+    private boolean dragged;  // past the slop, so it is not a tap anymore
     private boolean claimed;  // the point belongs to one of the host's controls
     private Runnable pendingLongPress;
+
+    // vento: the travelling finger's two possible lives. `touching` is the
+    // finger riding the touch channel, `scrolling` the same finger refused onto
+    // the wheel, `touchId` the contact the channel has open. At most one of the
+    // two, never both.
+    private boolean touching;
+    private boolean scrolling;
+    private int touchId = -1;
 
     private boolean panning;  // three fingers are moving the picture
     private float panX, panY; // their midpoint, as of the last frame
 
     /**
-     * @param sink     where the pointer goes, what it holds, and what a third
-     *                 finger moves
+     * @param sink     where the pointer goes, what it holds, where fingers go as
+     *                 touch, and what a third finger moves
      * @param zoomSink the host's zoom, or {@code null} where it has none
      * @param handler  the clock the long press is timed on
      */
@@ -109,6 +133,7 @@ public final class DirectTouch implements TouchRouter.Listener {
         // buttons, and the host keeps them apart the way it keeps the overlay's
         // apart, with its own source.
         this.twoFinger = new TwoFinger(cfg, sink, new WheelSteps(sink), zoomSink);
+        this.dragWheel = new WheelSteps(sink);
     }
 
     // ---- readouts (HUD and tests) -----------------------------------------
@@ -121,6 +146,11 @@ public final class DirectTouch implements TouchRouter.Listener {
     /** The finger that owns the buttons, or -1. */
     public int activePointer() {
         return pressId;
+    }
+
+    /** vento: whether a finger is riding the touch channel right now. */
+    public boolean touching() {
+        return touching;
     }
 
     /** Fingers on the glass, as this mode counts them (capped at {@link #TRACKED}). */
@@ -157,23 +187,27 @@ public final class DirectTouch implements TouchRouter.Listener {
             pressY = y;
             dragged = false;
             claimed = sink.regionAt(x, y);
-            // Aim first and press second, in that order: the far end takes the
-            // position of a click from wherever its pointer is, and this end has
-            // to have said where before it says what.
+            // Aim first, whatever comes of it: the far end takes the position of a
+            // click from wherever its pointer is, and this end has to have said
+            // where before it says what. vento: the click itself is lift()'s now,
+            // so that a finger that travels can turn into touch instead.
             sink.placeAt(x, y);
             if (claimed) {
                 return; // a band costs a tap, and this is not yet one
             }
-            press(Button.LEFT);
             armLongPress();
         } else if (count == 2) {
-            // The pair owns the glass now. The finger that was pressing lets go
-            // rather than dragging a context menu through a zoom: this mode has no
-            // chords, because a chord of two absolute points is two positions and
-            // the pointer has one.
+            // The pair owns the glass now. A finger riding the touch channel is
+            // put back first, and the finger holding a button lets go rather than
+            // dragging a context menu through a zoom: this mode has no chords,
+            // because a chord of two absolute points is two positions and the
+            // pointer has one.
+            cancelTouch();
             endPress();
             pressId = -1;
             claimed = false;
+            dragged = false;
+            endDragWheel();
             twoFinger.began(curX[0], curY[0], x, y);
         } else {
             // A third finger. Whatever the pair had decided is over, and what
@@ -202,7 +236,7 @@ public final class DirectTouch implements TouchRouter.Listener {
         } else if (count == 2) {
             twoFinger.moved(slot, x, y);
         } else if (id == pressId) {
-            move(x, y);
+            move(id, slot, prevX, prevY, x, y);
         }
     }
 
@@ -222,29 +256,35 @@ public final class DirectTouch implements TouchRouter.Listener {
             // glass clears, which is what the count dropping to zero says.
             twoFinger.ended();
             panning = false;
+            cancelTouch();
             endPress();
             claimed = false;
+            endDragWheel();
             return;
         }
-        lift(x, y);
+        lift(id, x, y);
     }
 
     @Override
     public void touchCancelled(long t) {
         // Nothing is reported: a cancelled stream is a tap that never happened, and
         // a band claimed by a finger the screen took away from is not a control the
-        // user asked for. The button still goes up, which is all the far end cares.
+        // user asked for. The button still goes up, and a finger in the touch
+        // channel still has to be taken out of it, which is all the far end cares.
+        cancelTouch();
         endPress();
         twoFinger.ended();
         panning = false;
+        endDragWheel();
         reset();
     }
 
     /**
      * Nothing held, nothing timed, nothing on the glass: for a session leaving the
      * screen, where a finger down at that moment never gets its up. A button left
-     * down here is held at the far end for as long as the session lives, which is
-     * worse than a release nobody asked for.
+     * down here is held at the far end for as long as the session lives, and a
+     * contact left down there is a finger nobody is touching, which is worse than
+     * a release nobody asked for.
      */
     public void cancelAll(long t) {
         touchCancelled(t);
@@ -254,9 +294,23 @@ public final class DirectTouch implements TouchRouter.Listener {
 
     /**
      * The same finger, somewhere else. A claimed band that the finger has left is
-     * no longer a claim, and becomes the press it was going to be.
+     * no longer a claim, and becomes the press it was going to be. Any other
+     * finger past the slop stops being a tap and starts being a touch, or — where
+     * the session cannot take touch — the wheel.
      */
-    private void move(float x, float y) {
+    private void move(int id, int slot, float prevX, float prevY, float x, float y) {
+        if (touching) {
+            // The stroke the channel took: every frame from the one that opened
+            // it is a motion, and the deciding frame already sent its own.
+            sink.touch(DirectSink.TOUCH_MOTION, id, x, y);
+            return;
+        }
+        if (scrolling) {
+            sink.placeAt(x, y);
+            final float sign = scrollSign();
+            dragWheel.add((x - prevX) * sign, (y - prevY) * sign, cfg.scrollStepPx());
+            return;
+        }
         if (!dragged && pastSlop(x, y)) {
             dragged = true;
             // Moving says it is a drag and not a hold. The timer is cancelled
@@ -269,23 +323,71 @@ public final class DirectTouch implements TouchRouter.Listener {
                 press(Button.LEFT);
                 return; // the press has already gone to where the finger is
             }
+            if (held == null && pressId == id) {
+                // vento: the finger left the point it aimed at, and is not
+                // holding a button: it becomes a touch where the session can
+                // take one, and the wheel where it cannot. Either answer is
+                // final for the stroke — the channel is asked once — and the
+                // frame that decides it sends nothing further, the event that
+                // opens the life already carries the position it opened it at.
+                touching = sink.touch(DirectSink.TOUCH_DOWN, id, x, y);
+                if (touching) {
+                    touchId = id;
+                    return;
+                }
+                scrolling = true;
+                dragWheel.reset();
+                // The whole stroke counts from where the finger landed, not
+                // just the part past the slop: the slop is a verdict about what
+                // the finger means, not a dead zone the scroll pays for.
+                sink.placeAt(x, y); // the wheel scrolls what the pointer is over
+                final float sign = scrollSign();
+                dragWheel.add((x - downX[slot]) * sign, (y - downY[slot]) * sign,
+                        cfg.scrollStepPx());
+                return;
+            }
         }
         if (held != null) {
+            // The right button dragged by a hold, and the band's left one. These
+            // are the mode's mouse drags, and the only ones.
             sink.placeAt(x, y);
         }
     }
 
-    /** The last finger has lifted: the button goes up, or the band is activated. */
-    private void lift(float x, float y) {
+    /** The last finger has lifted: the touch goes up, the tap goes out, or the band is activated. */
+    private void lift(int id, float x, float y) {
         cancelLongPress();
-        if (held != null) {
+        if (touching) {
+            // vento: the release the channel was opened for. No mouse anything
+            // after it: the finger was a touch from its first motion onwards, and
+            // the far end's own engine knows what to do with the pair of it.
+            sink.touch(DirectSink.TOUCH_UP, touchId, x, y);
+            touching = false;
+            touchId = -1;
+        } else if (scrolling) {
+            scrolling = false;
+            dragWheel.reset();
+        } else if (held != null) {
             endPress();
         } else if (claimed) {
             // The tap the claim was held for, at the point the finger landed rather
             // than where it left, which is what was aimed: the same rule
             // TapRegions#regionTapped is offered at in the touchpad.
             sink.regionTapped(pressX, pressY);
+        } else if (!dragged && pressId == id) {
+            // vento: the click of a tap, on the way up rather than on the way
+            // down: the aim has been where it landed since the finger was, and
+            // by now nothing has claimed the finger for a scroll instead. The
+            // pressId test is the mode's old inertness surviving a pair: a
+            // finger that was part of one does not click when the other leaves.
+            sink.mouseDown(Button.LEFT.mask());
+            sink.mouseUp(Button.LEFT.mask());
         }
+        clearPress();
+    }
+
+    /** The first finger's ownership of the buttons, ended. */
+    private void clearPress() {
         pressId = -1;
         pressX = 0;
         pressY = 0;
@@ -307,16 +409,15 @@ public final class DirectTouch implements TouchRouter.Listener {
         }
     }
 
-    /** The hold has come due: the left becomes the right, at the point it holds. */
+    /** The hold has come due: the right button goes down at the point it holds. */
     private void longPress() {
         pendingLongPress = null;
-        if (count != 1 || held != Button.LEFT || dragged || claimed) {
+        if (count != 1 || held != null || dragged || claimed) {
             return;
         }
-        // One release and one press at a position that has not moved, which is a
-        // swap rather than a click: the left was never released to the far end in
-        // between, so nothing was clicked with it.
-        sink.mouseUp(Button.LEFT.mask());
+        // vento: was a swap from a left that had been down since the landing; the
+        // landing presses nothing now, so the hold is the press — and nothing was
+        // ever clicked with the left in between all the same.
         sink.mouseDown(Button.RIGHT.mask());
         held = Button.RIGHT;
     }
@@ -337,11 +438,39 @@ public final class DirectTouch implements TouchRouter.Listener {
         }
     }
 
+    // ---- the travelling finger's two lives (vento) --------------------------
+
+    /**
+     * The direction the glass gives the wheel: a pair of fingers rolled upward
+     * scrolls the page down, and a single one does the same thing — the one
+     * setting {@link Config#twoFingerNatural} for the whole of it.
+     */
+    private float scrollSign() {
+        return cfg.twoFingerNatural ? -1.0f : 1.0f;
+    }
+
+    /** The live touch contact, if there is one, taken out of the channel. */
+    private void cancelTouch() {
+        if (!touching) {
+            return;
+        }
+        final int slot = slotOf(touchId);
+        sink.touch(DirectSink.TOUCH_CANCEL, touchId,
+                slot < 0 ? pressX : curX[slot], slot < 0 ? pressY : curY[slot]);
+        touching = false;
+        touchId = -1;
+    }
+
+    private void endDragWheel() {
+        scrolling = false;
+        dragWheel.reset();
+    }
+
     /**
      * Per axis, as the touchpad's is: a finger rolling forward as it presses has
      * not gone sideways. The path test the touchpad also has is not repeated
      * here, because there a creep was a way of losing a click and here the click
-     * has already happened, and the only thing at stake is whether the finger
+     * is decided on the way up, and the only thing at stake is whether the finger
      * meant to go somewhere.
      */
     private boolean pastSlop(float x, float y) {
@@ -364,6 +493,9 @@ public final class DirectTouch implements TouchRouter.Listener {
         held = null;
         dragged = false;
         claimed = false;
+        touching = false;
+        touchId = -1;
+        scrolling = false;
         panning = false;
         cancelLongPress();
     }

@@ -379,6 +379,18 @@ public interface Backend {
     }
 
     /**
+     * vento: a finger on the glass, as a touch event rather than as the
+     * pointer: the flags are FreeRDP's (1 down, 2 up, 4 motion, 8 cancel),
+     * `finger` is stable for one finger's life, and the position is in desktop
+     * pixels like {@link #pointer}'s. Defaulted false because only an RDP
+     * backend with a negotiated touch channel can answer for one; a caller
+     * that is refused falls back to pointer events for that finger.
+     */
+    default boolean touch(int flags, int finger, int x, int y) {
+        return false;
+    }
+
+    /**
      * @param keysym an X11 keysym ({@code control.input.Keysym})
      * @param keyId  a stable identity for the physical key: any value, as long
      *               as the same key uses the same one. A library keeping a map

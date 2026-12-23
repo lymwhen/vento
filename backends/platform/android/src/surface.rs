@@ -97,6 +97,13 @@ pub const NATIVES: &[Native] = &[
         descriptor: "(JIII)V",
         params: &["handle", "dx", "dy", "buttonMask"],
     },
+    // vento: the RDP backends' touch event; the answer says whether the
+    // session sent it as touch.
+    Native {
+        name: "touch",
+        descriptor: "(JIIII)Z",
+        params: &["handle", "flags", "finger", "x", "y"],
+    },
     Native {
         name: "keyDown",
         descriptor: "(JIJ)V",

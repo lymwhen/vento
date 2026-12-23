@@ -30,6 +30,9 @@ public final class FakeDirectSink implements DirectSink, ZoomSink, RegionSink {
 
     /** What {@link #regionAt} answers. Off by default: a bare desktop. */
     public boolean claimsRegions;
+    /** vento: whether {@link #touch} takes fingers, as a session with a
+     *  negotiated touch channel does; false is the fallback host's answer. */
+    public boolean touchSupported = true;
     /** What {@link #canPan} answers: whether the desktop is bigger than the window. */
     public boolean pannable;
     /** How many times a claimed tap came back due, and where. */
@@ -73,6 +76,27 @@ public final class FakeDirectSink implements DirectSink, ZoomSink, RegionSink {
             return; // the midpoint's first frame, which moves nothing
         }
         log.add(fmt("pan %.2f,%.2f", screenDx, screenDy));
+    }
+
+    // vento: the touch channel's side of the world: it records and answers,
+    // and answers by the switch, which is how a test drives both lives.
+    @Override
+    public boolean touch(int flags, int finger, float screenX, float screenY) {
+        // The refusal is recorded too: "the channel is asked once per stroke"
+        // is only visible if saying no makes a line.
+        log.add(fmt("%s %s %d %.1f,%.1f", touchSupported ? "touch" : "touchRefused",
+                touchName(flags), finger, screenX, screenY));
+        return touchSupported;
+    }
+
+    private static String touchName(int flags) {
+        switch (flags) {
+            case DirectSink.TOUCH_DOWN: return "DOWN";
+            case DirectSink.TOUCH_UP: return "UP";
+            case DirectSink.TOUCH_MOTION: return "MOTION";
+            case DirectSink.TOUCH_CANCEL: return "CANCEL";
+            default: return "0x" + Integer.toHexString(flags);
+        }
     }
 
     @Override

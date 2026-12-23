@@ -56,6 +56,15 @@ public final class Config {
     public float scrollRatio = 0.2f;    // ... below this ⇒ wheel; between them, undecided
     public float wheelStepPx = 8.0f;    // midpoint travel per wheel click, raw screen px
     public boolean naturalScrolling = false;
+    /**
+     * vento: what a pair of fingers on the glass does, held apart from
+     * {@link #naturalScrolling}, which is a physical wheel's convention and a
+     * preference some users already set for their mouse. Content follows the
+     * fingers: a pair that travels up shows what is below it, which is what a
+     * touch screen means and what the Windows App does. The two modes' scrolls
+     * read this one flag, so the direction is the same whichever is running.
+     */
+    public boolean twoFingerNatural = true;
 
     // ---- acceleration ------------------------------------------------------
 
@@ -423,6 +432,7 @@ public final class Config {
         scrollRatio = o.scrollRatio;
         wheelStepPx = o.wheelStepPx;
         naturalScrolling = o.naturalScrolling;
+        twoFingerNatural = o.twoFingerNatural; // vento
         accelEnabled = o.accelEnabled;
         accelDrainHistory = o.accelDrainHistory;
         accelResetOnDown = o.accelResetOnDown;
@@ -514,6 +524,7 @@ public final class Config {
         c.faithfulPreset = true;
         c.moveCountTest = true;
         c.longPressRight = false; // the original has no long press: a hold is a tap
+        c.twoFingerNatural = false; // the original scrolls with the wheel's convention: fingers up is wheel up
         c.tapPathThresholdPx = 0;
         c.tapMaxDurationMs = 0;
         c.bumpStopOutsideBorder = false;

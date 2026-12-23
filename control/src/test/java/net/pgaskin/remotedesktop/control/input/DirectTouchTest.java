@@ -18,12 +18,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The direct touch mode: what a finger says to the pointer, in what order, and
- * what it stops saying when the gesture stops being one finger's.
+ * The direct touch mode: what a finger says to the pointer and to the touch
+ * channel, in what order, and what it stops saying when the gesture stops being
+ * one finger's.
  *
  * <p>Driven through {@link TouchRouter} rather than by calling the listener,
  * because the mode is handed pointer ids and a stream that stops being one
  * finger's business is something only the router can say.
+ *
+ * <p>The fake answers touch with yes by default — the session this mode was
+ * written for has its RDPEI channel up — and every test that wants the wheel
+ * fallback turns it off by name.
  */
 public class DirectTouchTest {
 
@@ -52,36 +57,20 @@ public class DirectTouchTest {
         router = new TouchRouter(direct);
     }
 
-    // ---- one finger --------------------------------------------------------
-
-    @Test
-    public void aTapGoesToThePointAndPressesThere() {
-        down(0, 400, 300);
-        up(0, 400, 300);
-
-        assertEquals(List.of("place 400.0,300.0", "down LEFT", "up LEFT"), sink.log);
-    }
+    // ---- one finger, tapped --------------------------------------------------
 
     /**
-     * The order is the whole mode: a press the far end is told about before the
-     * aim it belongs to lands the click wherever the pointer last was.
+     * vento: the click is on the way up, and the aim on the way down: between the
+     * two, the finger has had the chance to say it meant a scroll instead.
      */
     @Test
-    public void theAimPrecedesThePress() {
+    public void aTapGoesToThePointAndClicksOnLift() {
         down(0, 400, 300);
-        assertEquals("place 400.0,300.0", sink.log.get(0));
-        assertEquals("down LEFT", sink.log.get(1));
-    }
+        assertEquals(List.of("place 400.0,300.0"), sink.log);
+        assertEquals("nothing is held yet", null, direct.heldButton());
 
-    @Test
-    public void aDragHoldsTheButtonAndWalksIt() {
-        down(0, 400, 300);
-        move(0, 400 + BEYOND, 300);
-        move(0, 400 + 2 * BEYOND, 300 + BEYOND);
-        up(0, 400 + 2 * BEYOND, 300 + BEYOND);
-
-        assertEquals(List.of("place 400.0,300.0", "down LEFT",
-                "place 460.0,300.0", "place 520.0,360.0", "up LEFT"), sink.log);
+        up(0, 400, 300);
+        assertEquals(List.of("place 400.0,300.0", "down LEFT", "up LEFT"), sink.log);
         assertNull(direct.heldButton());
         assertEquals(0, clock.pending());
     }
@@ -96,50 +85,128 @@ public class DirectTouchTest {
         assertEquals(List.of("down LEFT", "up LEFT"), buttons(sink.log));
     }
 
+    // ---- one finger, moved (vento) -------------------------------------------
+
+    /** A session with the touch channel gets the stroke as touch, and no mouse at all. */
     @Test
-    public void holdingStillTurnsIntoTheRightButton() {
-        down(0, 400, 300);
-        clock.advance(cfg.longPressMs - 1);
-        assertEquals("not yet", Button.LEFT, direct.heldButton());
-
-        clock.advance(1);
-        assertEquals(Button.RIGHT, direct.heldButton());
-        assertEquals(List.of("place 400.0,300.0", "down LEFT", "up LEFT", "down RIGHT"),
-                sink.log);
-
-        up(0, 400, 300);
-        assertEquals(List.of("down LEFT", "up LEFT", "down RIGHT", "up RIGHT"),
-                buttons(sink.log));
-    }
-
-    /** The swap says nothing new about the place: the finger has not moved, so no second aim goes out. */
-    @Test
-    public void theLongPressSwapsWithoutMovingAnything() {
-        down(0, 400, 300);
-        clock.advance(cfg.longPressMs);
-        assertEquals(1, sink.count("place "));
-    }
-
-    @Test
-    public void aHoldThatTravelsFirstStaysLeft() {
+    public void aTravellingFingerBecomesATouch() {
         down(0, 400, 300);
         move(0, 400 + BEYOND, 300);
-        clock.advance(cfg.longPressMs * 2);
+        move(0, 400 + 2 * BEYOND, 300 + BEYOND);
+        up(0, 400 + 2 * BEYOND, 300 + BEYOND);
 
-        assertEquals(Button.LEFT, direct.heldButton());
-        assertFalse(sink.log.contains("down RIGHT"));
+        // The frame that crosses the slop opens the contact at where it crossed
+        // and sends nothing else: the DOWN already carries that position.
+        assertEquals(List.of("place 400.0,300.0",
+                        "touch DOWN 0 460.0,300.0",
+                        "touch MOTION 0 520.0,360.0",
+                        "touch UP 0 520.0,360.0"),
+                sink.log);
+        assertFalse("no button for a touch", sink.log.toString().contains("LEFT"));
+        assertFalse("no wheel for a touch either", sink.log.toString().contains("WHEEL"));
+        assertFalse(direct.touching());
+        assertNull(direct.heldButton());
     }
 
+    /** The deciding frame does not send a motion of its own, however far it travelled. */
     @Test
-    public void aHoldThatTravelsAfterwardsDragsTheRightButton() {
+    public void theTouchOpeningCarriesItsOwnPosition() {
+        down(0, 400, 300);
+        move(0, 400 + BEYOND * 3f, 300);
+        assertEquals(1, sink.count("touch DOWN "));
+        assertEquals("and no MOTION for the same frame", 0, sink.count("touch MOTION "));
+    }
+
+    /**
+     * The one mouse drag this mode still does is after a hold: the touch channel
+     * is for fingers that did not first say context menu.
+     */
+    @Test
+    public void aHeldFingerThatThenTravelsDragsTheRightButton() {
         down(0, 400, 300);
         clock.advance(cfg.longPressMs);
         move(0, 400 + BEYOND, 300);
         up(0, 400 + BEYOND, 300);
 
-        assertEquals(List.of("down LEFT", "up LEFT", "down RIGHT", "up RIGHT"),
-                buttons(sink.log));
+        assertEquals(List.of("down RIGHT", "up RIGHT"), buttons(sink.log));
         assertEquals(List.of("place 400.0,300.0", "place 460.0,300.0"), places(sink.log));
+        assertFalse("the hold outranked the touch", sink.log.toString().contains("touch "));
+    }
+
+    /** A finger that travels first has given up its hold: movement cancelled the timer. */
+    @Test
+    public void aHoldThatTravelsFirstStaysATouch() {
+        down(0, 400, 300);
+        move(0, 400 + BEYOND, 300);
+        clock.advance(cfg.longPressMs * 2);
+
+        assertNull("no button held, touch instead", direct.heldButton());
+        assertFalse(sink.log.toString(), sink.log.contains("down RIGHT"));
+    }
+
+    // ---- one finger, moved, without a channel (vento) -------------------------
+
+    /**
+     * Where the server refused the touch channel — or the protocol never had one —
+     * the same stroke is the wheel: the travel of the finger, geared as a pair's
+     * scroll is geared, and in the same direction (a finger rolled downward
+     * scrolls the page toward its top, following the finger the way touch would).
+     */
+    @Test
+    public void aTravellingFingerScrollsWhenTouchIsRefused() {
+        sink.touchSupported = false;
+        down(0, 400, 300);
+        move(0, 400, 300 + BEYOND); // downward, past the slop: the whole stroke counts
+
+        // 60 px of finger at the default 8 px a click is 7 steps, the remainder
+        // carried — and 7 WHEEL_UP, because a finger rolled down pulls the page
+        // down with it.
+        assertEquals(7, sink.count("down WHEEL_UP"));
+        assertEquals("and each one released", 7, sink.count("up WHEEL_UP"));
+        assertTrue("the wheel scrolls what the pointer is over",
+                sink.log.contains("place 400.0,360.0"));
+        assertFalse("never a left-drag", sink.log.toString().contains("LEFT"));
+
+        sink.log.clear();
+        up(0, 400, 300 + BEYOND);
+        assertEquals("a scroll does not end in a click", List.of(), sink.log);
+    }
+
+    /** The refused answer is final for the stroke: one DOWN ask, not one a frame. */
+    @Test
+    public void theTouchChannelIsAskedOncePerStroke() {
+        sink.touchSupported = false;
+        down(0, 400, 300);
+        for (int i = 1; i <= 5; i++) {
+            move(0, 400 + BEYOND * i, 300);
+        }
+        assertEquals(1, sink.count("touchRefused DOWN "));
+        assertEquals("and nothing after the refusal", 0, sink.count("touchRefused MOTION "));
+        assertEquals("no accepted contact either", 0, sink.count("touch "));
+    }
+
+    // ---- one finger, held ----------------------------------------------------
+
+    @Test
+    public void holdingStillTurnsIntoTheRightButton() {
+        down(0, 400, 300);
+        clock.advance(cfg.longPressMs - 1);
+        assertNull("a tap is nothing until it lifts", direct.heldButton());
+
+        clock.advance(1);
+        assertEquals(Button.RIGHT, direct.heldButton());
+        assertEquals(List.of("place 400.0,300.0", "down RIGHT"), sink.log);
+
+        up(0, 400, 300);
+        assertEquals(List.of("down RIGHT", "up RIGHT"), buttons(sink.log));
+    }
+
+    /** The hold says nothing new about the place: the finger has not moved, so no second aim goes out. */
+    @Test
+    public void theLongPressMovesNothing() {
+        down(0, 400, 300);
+        clock.advance(cfg.longPressMs);
+        assertEquals(1, sink.count("place "));
     }
 
     @Test
@@ -155,12 +222,31 @@ public class DirectTouchTest {
 
     // ---- two fingers -------------------------------------------------------
 
+    /**
+     * vento: the pair owns the glass, and a contact the channel was holding has
+     * to be put back before the pair starts: a finger left down at the far end
+     * outlives the gesture that opened it, and would scroll a page nobody is
+     * touching.
+     */
     @Test
-    public void aSecondFingerLetsGoOfTheFirst() {
+    public void aSecondFingerCancelsTheLiveContact() {
+        down(0, 400, 300);
+        move(0, 400 + BEYOND, 300); // the channel took it: touch DOWN at 460
+        sink.log.clear();
+        down(1, 600, 300);
+
+        assertEquals("the contact is put back before anything else",
+                List.of("touch CANCEL 0 460.0,300.0"), picked(sink.log, "touch "));
+        assertFalse(direct.touching());
+        assertNull(direct.heldButton());
+    }
+
+    @Test
+    public void aSecondFingerFindsNothingHeld() {
         down(0, 400, 300);
         down(1, 600, 300);
 
-        assertEquals(List.of("down LEFT", "up LEFT"), buttons(sink.log));
+        assertEquals(List.of(), buttons(sink.log));
         assertNull(direct.heldButton());
         assertEquals(List.of("place 400.0,300.0"), places(sink.log));
     }
@@ -202,8 +288,8 @@ public class DirectTouchTest {
 
         assertEquals(0, sink.count("zoomChanged"));
         assertEquals(TwoFinger.Mode.SCROLL, direct.mode());
-        assertEquals("100 px of midpoint at 8 px a click", 12, sink.count("down WHEEL_UP"));
-        assertEquals("and each one released", 12, sink.count("up WHEEL_UP"));
+        assertEquals("100 px of midpoint at 8 px a click", 12, sink.count("down WHEEL_DOWN"));
+        assertEquals("and each one released", 12, sink.count("up WHEEL_DOWN")); // vento: content follows the fingers
         final List<String> aims = places(sink.log);
         assertEquals("the aim is the pair's midpoint", "place 500.0,200.0",
                 aims.get(aims.size() - 1));
@@ -219,8 +305,8 @@ public class DirectTouchTest {
             move(1, 600, 300 - i * 10f);
         }
 
-        // Whatever the first finger pressed was let go when the pair formed; after
-        // that a scroll presses nothing of its own.
+        // Whatever the first finger had become was put back when the pair formed;
+        // after that a scroll presses nothing of its own.
         sink.log.clear();
         move(0, 400, 250);
         move(1, 600, 250);
@@ -243,7 +329,7 @@ public class DirectTouchTest {
         // A step of 4 px rather than 8 over the same 100 px of midpoint: 25 rather
         // than 12, and not exactly double because a remainder is carried rather than
         // thrown away, which is what makes the two modes agree.
-        assertEquals(25, sink.count("down WHEEL_UP"));
+        assertEquals(25, sink.count("down WHEEL_DOWN"));
     }
 
     /** A pinch pans on its own account only where there is a picture to move; otherwise it stays a zoom. */
@@ -272,8 +358,8 @@ assertTrue(sink.log.toString(), sink.log.contains("pan 50.00,20.00"));
         move(0, 400 + BEYOND, 300 + BEYOND);
         up(0, 400 + BEYOND, 300 + BEYOND);
 
-        assertEquals("a press and its release, and nothing after",
-                List.of("down LEFT", "up LEFT"), buttons(sink.log));
+        assertEquals("a pair was neither a click nor a touch", List.of(), buttons(sink.log));
+        assertEquals("nor a contact of its own", List.of(), picked(sink.log, "touch "));
         assertEquals(0, sink.regionTaps);
         assertEquals(1, sink.count("place "));
     }
@@ -294,8 +380,7 @@ assertTrue(sink.log.toString(), sink.log.contains("pan 50.00,20.00"));
         // 20 for each of the three frames that report it.
         assertEquals(List.of("pan 20.00,0.00", "pan 20.00,0.00", "pan 20.00,0.00"),
                 pans(sink.log));
-        assertEquals("no button survives a pan", List.of("down LEFT", "up LEFT"),
-                buttons(sink.log));
+        assertEquals("no button survives a pan", List.of(), buttons(sink.log));
     }
 
     /** A third finger is not a middle click, and it is not a scroll either. */
@@ -315,7 +400,7 @@ assertTrue(sink.log.toString(), sink.log.contains("pan 50.00,20.00"));
             move(1, 600, 300 - i * 10f);
         }
         assertEquals("the pair is over, and a pan is not a scroll",
-                List.of(), picked(sink.log, "down WHEEL_UP", "zoomChanged "));
+                List.of(), picked(sink.log, "down WHEEL_DOWN", "zoomChanged "));
     }
 
     // ---- the host's own bands ----------------------------------------------
@@ -340,6 +425,7 @@ assertTrue(sink.log.toString(), sink.log.contains("pan 50.00,20.00"));
         up(0, 400 + BEYOND, 1000);
 
         assertEquals(List.of("down LEFT", "up LEFT"), buttons(sink.log));
+        assertEquals("a band's drag stays a mouse drag", List.of(), picked(sink.log, "touch "));
         assertEquals(0, sink.regionTaps);
     }
 
@@ -370,7 +456,8 @@ assertTrue(sink.log.toString(), sink.log.contains("pan 50.00,20.00"));
     @Test
     public void cancelAllLetsGoOfWhateverIsHeldAndRunsNothingAfter() {
         down(0, 400, 300);
-        down(1, 600, 300);
+        clock.advance(cfg.longPressMs); // a right button by now
+        down(1, 600, 300);              // and the pair took the glass back from it
         down(2, 400, 500);
         sink.log.clear();
         direct.cancelAll(clock.now());
@@ -379,34 +466,51 @@ assertTrue(sink.log.toString(), sink.log.contains("pan 50.00,20.00"));
         assertNull(direct.heldButton());
         assertEquals(0, direct.fingerCount());
         assertFalse(direct.panning());
+        assertFalse(direct.touching());
         assertEquals(0, clock.pending());
     }
 
     @Test
-    public void aCancelledStreamPressesNothingLater() {
+    public void aCancelledStreamReleasesTheHeldButton() {
         down(0, 400, 300);
+        clock.advance(cfg.longPressMs); // down RIGHT
         sink.log.clear();
         router.cancel(clock.now() + 10);
 
         // The button it was holding goes up, which is the whole point of the call,
         // and nothing else is said.
-        assertEquals(List.of("up LEFT"), sink.log);
+        assertEquals(List.of("up RIGHT"), sink.log);
         assertNull(direct.heldButton());
     }
 
-    /** A held button must not outlive its gesture, however the gesture ended. */
+    /** vento: and a finger the channel has is taken out of it, not just let go of here. */
+    @Test
+    public void aCancelledStreamCancelsTheLiveContact() {
+        down(0, 400, 300);
+        move(0, 400 + BEYOND, 300);
+        sink.log.clear();
+        direct.touchCancelled(clock.now() + 10);
+
+        assertEquals(List.of("touch CANCEL 0 460.0,300.0"), sink.log);
+        assertFalse(direct.touching());
+    }
+
+    /** A live contact must not outlive its gesture, however the gesture ended. */
     @Test
     public void nothingLeaksAcrossGestures() {
         for (int i = 0; i < 3; i++) {
             down(0, 400, 300);
-            clock.advance(cfg.longPressMs);   // a right button by now
-            up(0, 400, 300);
+            move(0, 400 + BEYOND, 300); // a touch by now
+            up(0, 400 + BEYOND, 300);
         }
+        assertEquals("one contact per stroke, and every one closed",
+                3, sink.count("touch UP "));
+        assertEquals("and no contact still open", 0, sink.count("touch CANCEL "));
+
         sink.log.clear();
         down(0, 900, 200);
-
-        assertEquals(List.of("place 900.0,200.0", "down LEFT"), sink.log);
-        assertEquals(Button.LEFT, direct.heldButton());
+        assertEquals(List.of("place 900.0,200.0"), sink.log);
+        assertNull(direct.heldButton());
         assertEquals("one timer, not one per gesture", 1, clock.pending());
         clock.advance(cfg.longPressMs);
         assertEquals(Button.RIGHT, direct.heldButton());

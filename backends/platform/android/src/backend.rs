@@ -250,6 +250,13 @@ pub const METHODS: &[NativeMethod] = &[
         fn pointer_relative(handle: jlong, dx: jint, dy: jint, button_mask: jint),
         error_policy = LogErrorAndDefault,
     },
+    // vento: a finger on the glass, for the RDP backends' touch channel. The
+    // answer is whether it went out as touch, which is what the caller needs
+    // to know to fall back to the pointer.
+    native_method! {
+        fn touch(handle: jlong, flags: jint, finger: jint, x: jint, y: jint) -> jboolean,
+        error_policy = LogErrorAndDefault,
+    },
     native_method! {
         fn key_down(handle: jlong, keysym: jint, key_id: jlong),
         error_policy = LogErrorAndDefault,
@@ -498,6 +505,23 @@ fn pointer_relative<'local>(
         backend.pointer_relative(dx, dy, button_mask);
     }
     Ok(())
+}
+
+// vento: as the trait: false, which is also what a dead handle and a
+// session with no touch channel answer, so the caller falls back.
+fn touch<'local>(
+    _env: &mut Env<'local>,
+    _this: JObject<'local>,
+    handle: jlong,
+    flags: jint,
+    finger: jint,
+    x: jint,
+    y: jint,
+) -> jboolean {
+    let Some(backend) = (unsafe { backend(handle) }) else {
+        return false;
+    };
+    backend.touch(flags, finger, x, y)
 }
 
 fn key_down<'local>(

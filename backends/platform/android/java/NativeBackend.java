@@ -142,6 +142,14 @@ public final class NativeBackend implements Backend {
 
         void pointerRelative(long handle, int dx, int dy, int buttonMask);
 
+        /**
+         * vento: one finger's touch event, for a backend with a touch channel.
+         * The flags are FreeRDP's: 1 down, 2 up, 4 motion, 8 cancel. The answer
+         * is whether it went out as touch; false means this session has no
+         * channel for one, and the caller should emulate it with the pointer.
+         */
+        boolean touch(long handle, int flags, int finger, int x, int y);
+
         void keyDown(long handle, int keysym, long keyId);
 
         void keyUp(long handle, long keyId);
@@ -545,6 +553,14 @@ public final class NativeBackend implements Backend {
         if (h != 0) {
             natives.pointerRelative(h, dx, dy, buttonMask);
         }
+    }
+
+    // vento: as the interface: false is also the right answer for a dead
+    // handle, since a session that is not there cannot take a finger.
+    @Override
+    public boolean touch(int flags, int finger, int x, int y) {
+        final long h = handle;
+        return h != 0 && natives.touch(h, flags, finger, x, y);
     }
 
     @Override

@@ -115,7 +115,7 @@ public class InputGainsTest {
         }
         h.up(0);
         h.up(1);
-        return Harness.count(h.mouse, "down WHEEL_UP");
+        return Harness.count(h.mouse, "down WHEEL_DOWN"); // vento: fingers up = content up = wheel down
     }
 
     /**
@@ -143,7 +143,7 @@ public class InputGainsTest {
         }
 
         assertEquals("the touchpad's own count, from the same fingers",
-                wheelSteps(1.0f, false), pad.count("down WHEEL_UP"));
+                wheelSteps(1.0f, false), pad.count("down WHEEL_DOWN"));
 
         // A fresh pair: the same fingers still down would be a third gesture,
         // not a second one.
@@ -156,7 +156,7 @@ public class InputGainsTest {
         for (int i = 1; i <= 10; i++) {
             pad.move(0, 900, 500 - i * 10f, 1, 1100, 500 - i * 10f);
         }
-        assertEquals(25, pad.count("down WHEEL_UP"));
+        assertEquals(25, pad.count("down WHEEL_DOWN"));
     }
 
     /** A step that has been turned into nothing at all is a loop, not a fast scroll. */

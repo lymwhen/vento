@@ -329,6 +329,17 @@ pub trait Backend: Send + Sync {
         let _ = (dx, dy, button_mask);
     }
 
+    /// A touch contact on the desktop, in the same absolute coordinates as
+    /// [`pointer`], for a far end that takes touch natively (RDP's RDPEI).
+    /// `flags` mirror FreeRDP's FREERDP_TOUCH_DOWN/MOTION/UP/CANCEL, `finger`
+    /// is a per-contact id stable until its up or cancel. Returns whether the
+    /// session took the event: false, with nothing sent, where the protocol or
+    /// the server has no touch channel, which is how a client learns to fall
+    /// back. Defaulted because most backends have neither.
+    fn touch(&self, _flags: i32, _finger: i32, _x: i32, _y: i32) -> bool {
+        false
+    }
+
     /// `keysym` is an X11 keysym; `key_id` is a stable identity for the
     /// physical key, which pairs a key up with its key down.
     fn key_down(&self, keysym: u32, key_id: i64);

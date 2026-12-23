@@ -28,6 +28,30 @@ package net.pgaskin.remotedesktop.control.input;
 public interface DirectSink extends MouseSink {
 
     /**
+     * vento: the touch contact flags, spelled as FreeRDP's FREERDP_TOUCH_*
+     * because the RDP backends take them as their own; a backend that is not
+     * RDP has no touch channel and will never see them.
+     */
+    int TOUCH_DOWN = 0x01;
+    int TOUCH_UP = 0x02;
+    int TOUCH_MOTION = 0x04;
+    int TOUCH_CANCEL = 0x08;
+
+    /**
+     * vento: one finger, asked of the far end as a touch rather than as the
+     * pointer: RDP's touch channel gives a server that takes touch the scroll,
+     * the drag, and the rubber-band of its own touch engine, which no
+     * emulation of a mouse can reproduce. The position is screen px like
+     * {@link #placeAt}'s; the answer is whether it went out as touch, and a
+     * refusal is the mode's cue to fall back to the wheel. Defaulted false:
+     * a host whose protocol has no touch never hears of it.
+     */
+    default boolean touch(int flags, int finger, float screenX, float screenY) {
+        return false;
+    }
+
+
+    /**
      * The pointer is here. Nothing is pressed or released by this: the buttons a
      * finger holds are its own {@link #mouseDown} and {@link #mouseUp}, and this
      * is the aim they land with, which has to reach the far end first — a press

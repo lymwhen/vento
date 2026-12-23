@@ -480,7 +480,7 @@ public final class GestureRecognizer implements TouchRouter.Listener {
 
     /** One wheel click per {@link Config#wheelStepPx} of raw travel, per axis. */
     private void emitWheel(float dx, float dy) {
-        final float sign = cfg.naturalScrolling ? -1.0f : 1.0f;
+        final float sign = cfg.twoFingerNatural ? -1.0f : 1.0f; // vento: was naturalScrolling
         // vento: the gearing is Config#scrollStepPx rather than the raw step, so that
         // the one scroll-speed setting covers both touch modes.
         wheel.add(dx * sign, dy * sign, cfg.scrollStepPx());

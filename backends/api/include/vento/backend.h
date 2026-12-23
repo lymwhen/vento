@@ -352,6 +352,19 @@ typedef struct vento_session_ops {
        with its NUL, truncated to fit. False, with nothing written, before
        the first picture and for a picture that is not video. */
     bool (*decoder_status)(vento_session *s, char *out, size_t len);
+    /* vento: a finger on a touchscreen, as a place on the desktop rather than
+       a mouse move: RDP's RDPEI channel and nothing else does this, so only
+       the RDP backends fill it in. `flags` is one of 0x01 down, 0x02 up,
+       0x04 motion, 0x08 cancel (FreeRDP's FREERDP_TOUCH_* values, which the
+       RDP client libraries take as their own); `finger` is an id stable for
+       one finger's life, so a session can tell the far end which contact a
+       motion belongs to; x and y are desktop pixels, the same frame
+       `pointer` uses. True when the event went out as touch, false when the
+       session cannot (no channel negotiated yet, view-only, a protocol that
+       has no touch at all) and the caller should fall back to mouse events
+       for this finger. Optional, and read only when VENTO_SESSION_HAS says
+       the table has it. */
+    bool (*touch)(vento_session *s, int flags, int finger, int x, int y);
 } vento_session_ops;
 
 /* Whether `s`'s table has a non-NULL `member`: the table's `size` covers

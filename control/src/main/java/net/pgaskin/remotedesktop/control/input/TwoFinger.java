@@ -138,7 +138,7 @@ public final class TwoFinger {
             // cursor, which is a reason that does not exist here.
             sink.panBy(mx - midX, my - midY);
         } else if (mode == Mode.SCROLL) {
-            final float sign = cfg.naturalScrolling ? -1.0f : 1.0f;
+            final float sign = cfg.twoFingerNatural ? -1.0f : 1.0f; // vento: was naturalScrolling
             sink.placeAt(mx, my);
             wheel.add((mx - midX) * sign, (my - midY) * sign, cfg.scrollStepPx());
         }

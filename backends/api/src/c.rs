@@ -369,6 +369,15 @@ impl CSession {
         self.call((), || unsafe { ((*self.ops()).pointer.unwrap())(self.session, x, y, mask) })
     }
 
+    // vento: an optional member: false, with nothing sent, where the table predates
+    // it or the backend has no touch channel to put it on.
+    fn touch(&self, flags: i32, finger: i32, x: i32, y: i32) -> bool {
+        self.call(false, || match optional!(self.ops(), touch) {
+            Some(touch) => unsafe { touch(self.session, flags, finger, x, y) } != 0,
+            None => false,
+        })
+    }
+
     fn key_down(&self, keysym: u32, key_id: i64) {
         self.call((), || unsafe { ((*self.ops()).key_down.unwrap())(self.session, keysym, key_id) })
     }
@@ -697,6 +706,12 @@ impl CBackend {
 impl Backend for CBackend {
     fn pointer(&self, x: i32, y: i32, button_mask: i32) {
         self.session.pointer(x, y, button_mask & 0x1ff);
+    }
+
+    // vento: the touch event the trait asked for, or false where this backend has
+    // no channel for one, which is how the session learns to fall back.
+    fn touch(&self, flags: i32, finger: i32, x: i32, y: i32) -> bool {
+        self.session.touch(flags, finger, x, y)
     }
 
     fn key_down(&self, keysym: u32, key_id: i64) {

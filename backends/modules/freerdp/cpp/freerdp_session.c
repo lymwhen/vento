@@ -60,6 +60,7 @@
 #include <freerdp/client/cmdline.h>
 #include <freerdp/crypto/certificate.h>
 #include <freerdp/client/disp.h>
+#include <freerdp/client/rdpei.h> /* vento: the touch channel's interface */
 #include <freerdp/channels/rdpgfx.h>
 #include <freerdp/channels/rdpsnd.h>
 #include <freerdp/gdi/gdi.h>
@@ -96,6 +97,7 @@ enum {
     CMD_FOCUS,
     CMD_RESIZE,
     CMD_LAYOUT,
+    CMD_TOUCH, /* vento: a finger as touch, through the RDPEI channel */
 };
 
 typedef struct {
@@ -175,6 +177,10 @@ struct Session {
        event when the channel connects. */
     CliprdrClientContext *cliprdr;
     DispClientContext *disp;
+    /* vento: whether the touch channel's interface is up. Atomic because the
+       answer to a touch command is needed the moment it is queued, while the
+       channel's events arrive on the library's own thread. */
+    _Atomic int rdpeiOpen;
     _Atomic int gfxOpen; /* the graphics pipeline's channel is up */
     /* The capability set the server confirmed from the pipeline's offer: its
        version, and whether that version with its flags enables H.264. */
@@ -373,12 +379,22 @@ static bool releases(int type) {
     return type == CMD_KEY_UP || type == CMD_RELEASE_KEYS;
 }
 
+/* vento: the end of a touch contact, which the far end's contact table needs
+   the way it needs a key release: losing one leaves a finger held there. */
+static bool closesTouch(const Cmd *c) {
+    return c->type == CMD_TOUCH
+            && (c->a & (FREERDP_TOUCH_UP | FREERDP_TOUCH_CANCEL)) != 0;
+}
+
 static bool makeRoom(Session *s, const Cmd *c) {
     int victim = -1;
     unsigned later = 1u << c->type;
     for (int i = (s->head + CMD_RING - 1) % CMD_RING;; i = (i + CMD_RING - 1) % CMD_RING) {
-        const int type = s->ring[i].type;
-        if (type == CMD_KEY_DOWN || (!releases(type) && (later & (1u << type)))) {
+        const Cmd *e = &s->ring[i];
+        const int type = e->type;
+        /* vento: a closing touch is never the victim, as a release is not. */
+        const bool guarded = releases(type) || closesTouch(e);
+        if (!guarded && (type == CMD_KEY_DOWN || (later & (1u << type)))) {
             victim = i;
         }
         later |= 1u << type;
@@ -386,7 +402,7 @@ static bool makeRoom(Session *s, const Cmd *c) {
             break;
         }
     }
-    if (victim < 0 && !releases(c->type)) {
+    if (victim < 0 && !releases(c->type) && !closesTouch(c)) {
         return false;
     }
     victim = victim < 0 ? s->tail : victim;
@@ -396,6 +412,15 @@ static bool makeRoom(Session *s, const Cmd *c) {
     }
     s->head = (s->head + CMD_RING - 1) % CMD_RING;
     return true;
+}
+
+/* vento: whether this session can take a finger as touch now: connected, not
+   view-only, and the touch channel's interface up. Read by the queueing thread
+   to answer at once, and again by the protocol thread when it drains. */
+static int touchReady(Session *s) {
+    return s->connected && !s->viewOnly
+            && atomic_load(&s->rdpeiOpen)
+            && freerdp_get_state(s->instance->context) == CONNECTION_STATE_ACTIVE;
 }
 
 static void post(Session *s, const Cmd *c) {
@@ -413,6 +438,19 @@ static void post(Session *s, const Cmd *c) {
     if (c->type == CMD_POINTER && s->head != s->tail) {
         const int last = (s->head + CMD_RING - 1) % CMD_RING;
         if (s->ring[last].type == CMD_POINTER && s->ring[last].c == c->c) {
+            s->ring[last] = *c;
+            pthread_mutex_unlock(&s->lock);
+            SetEvent(s->wake);
+            return;
+        }
+    }
+    /* vento: the same for a finger's motion, per contact: a drained queue wants
+       the newest place of each finger, and only motions merge. The RDPEI frame
+       the channel sends then carries the live positions of every contact. */
+    if (c->type == CMD_TOUCH && (c->a & FREERDP_TOUCH_MOTION) && s->head != s->tail) {
+        const int last = (s->head + CMD_RING - 1) % CMD_RING;
+        const Cmd *e = &s->ring[last];
+        if (e->type == CMD_TOUCH && (e->a & FREERDP_TOUCH_MOTION) && e->b == c->b) {
             s->ring[last] = *c;
             pthread_mutex_unlock(&s->lock);
             SetEvent(s->wake);
@@ -1189,6 +1227,16 @@ static void onChannelConnected(void *context, const ChannelConnectedEventArgs *e
         s->disp = (DispClientContext *) e->pInterface;
         s->disp->custom = s;
         s->disp->DisplayControlCaps = onDisplayControlCaps;
+#if defined(CHANNEL_RDPEI_CLIENT)
+    } else if (strcmp(e->name, RDPEI_DVC_CHANNEL_NAME) == 0) {
+        /* vento: the client context's own field, which the library's common
+           handler would set for us had this shim used it (it sets gfx, cliprdr
+           and disp here instead). freerdp_client_handle_touch reads the touch
+           contacts back off it, so the adoption is this line and the flag. */
+        s->client.rdpei = (RdpeiClientContext *) e->pInterface;
+        atomic_store(&s->rdpeiOpen, 1);
+        LOGI("rdpei: the server opened the touch channel");
+#endif
     }
 }
 
@@ -1208,6 +1256,11 @@ static void onChannelDisconnected(void *context, const ChannelDisconnectedEventA
         s->disp = NULL;
         s->canResize = 0;
         atomic_store(&s->dispMonitors, 0);
+#if defined(CHANNEL_RDPEI_CLIENT)
+    } else if (strcmp(e->name, RDPEI_DVC_CHANNEL_NAME) == 0) {
+        s->client.rdpei = NULL; /* vento: see the connected handler */
+        atomic_store(&s->rdpeiOpen, 0);
+#endif
     }
 }
 
@@ -1665,6 +1718,29 @@ static void doPointer(Session *s, int x, int y, UINT16 mask) {
     }
 }
 
+/* vento: one finger's event, on the protocol thread, through the library's own
+   touch path: it keeps the contact table (an external id per finger, which the
+   client context holds) and writes the RDPEI frames. Checked again here rather
+   than trusted from the queueing side: the channel can have closed in between,
+   and the library's fallback for a missing channel is to emulate the finger
+   with mouse clicks, which the caller has already been told not to do. */
+static void doTouch(Session *s, int flags, int finger, int x, int y) {
+#if defined(CHANNEL_RDPEI_CLIENT)
+    if (!touchReady(s) || s->client.rdpei == NULL) {
+        return;
+    }
+    if (!freerdp_client_handle_touch(&s->client, (UINT32) flags, finger, 0, x, y)) {
+        LOGW("rdpei: the server closed the contact (finger %d, flags 0x%x)", finger, flags);
+    }
+#else
+    (void) s;
+    (void) flags;
+    (void) finger;
+    (void) x;
+    (void) y;
+#endif
+}
+
 static void doClipboard(Session *s, WCHAR *text, size_t len) {
     pthread_mutex_lock(&s->lock);
     free(s->clipOut);
@@ -1780,6 +1856,11 @@ static void drainCommands(Session *s) {
             case CMD_FOCUS: doFocus(s, c.a); break;
             case CMD_RESIZE: doResize(s, c.a, c.b); break;
             case CMD_LAYOUT: doLayout(s); break;
+            /* vento: x and y share c.c, high and low halves, the way the ring
+               carries a second pair nowhere else needing it. */
+            case CMD_TOUCH:
+                doTouch(s, c.a, c.b, (int) (c.c >> 32), (int) (c.c & 0xFFFFFFFFu));
+                break;
             default: break;
         }
         free(c.text);
@@ -2171,6 +2252,15 @@ static void applySettings(Session *s, rdpSettings *settings) {
        session half a second after it starts. It also provides the only line
        speed measurement this protocol has. */
     freerdp_settings_set_bool(settings, FreeRDP_NetworkAutoDetect, TRUE);
+
+    /* vento: offer the touch channel. The library registers rdpei from the
+       first of these when it loads the channels before connecting (the other
+       is what the desktop clients' own command line sets), so a server that
+       takes touch gets the finger events as touch, and one that does not
+       costs nothing: the channel never opens and every touch answers false,
+       which is what tells the session to emulate the finger with the mouse. */
+    freerdp_settings_set_bool(settings, FreeRDP_MultiTouchInput, TRUE);
+    freerdp_settings_set_bool(settings, FreeRDP_MultiTouchGestures, TRUE);
 
     /* The monitor layout, which a scale other than 100 needs as much as a
        second screen does. Two library conditions gate the block carrying each
@@ -2586,6 +2676,22 @@ static void op_pointer(vento_session *base, int x, int y, int buttonMask) {
     post(sessionOfBase(base), &c);
 }
 
+/* vento: true when the session queued a touch, false when it cannot take one
+   at all, which is the caller's signal to drive the same finger with the
+   mouse. Answered on the caller's thread from the channel's flag, so a
+   fallback starts at the first motion rather than after a queued event that
+   arrived too late to matter. */
+static bool op_touch(vento_session *base, int flags, int finger, int x, int y) {
+    Session *s = sessionOfBase(base);
+    if (!touchReady(s)) {
+        return false;
+    }
+    const INT64 packed = ((INT64) (unsigned) x << 32) | (unsigned) y;
+    Cmd c = {CMD_TOUCH, flags, finger, packed, NULL, 0};
+    post(s, &c);
+    return true;
+}
+
 static void op_key_down(vento_session *base, uint32_t keysym, int64_t keyId) {
     Cmd c = {CMD_KEY_DOWN, (int) keysym, 0, keyId, NULL, 0};
     post(sessionOfBase(base), &c);
@@ -2888,4 +2994,5 @@ static const vento_session_ops OPS = {
         .destroy = op_destroy,
         .request_layout = op_request_layout,
         .decoder_status = op_decoder_status,
+        .touch = op_touch, /* vento */
 };

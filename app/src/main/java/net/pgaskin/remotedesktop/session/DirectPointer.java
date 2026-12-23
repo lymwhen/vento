@@ -3,6 +3,7 @@
 
 package net.pgaskin.remotedesktop.session;
 
+import net.pgaskin.remotedesktop.backend.Backend;
 import net.pgaskin.remotedesktop.control.CursorController;
 import net.pgaskin.remotedesktop.control.Viewport;
 import net.pgaskin.remotedesktop.control.input.DirectSink;
@@ -58,12 +59,15 @@ final class DirectPointer implements DirectSink {
     private final CursorController cursor;
     private final MouseSink buttons;
     private final Host host;
+    /** vento: where a finger goes when the session can take one as touch. */
+    private final Backend backend;
 
-    DirectPointer(Viewport viewport, CursorController cursor, Host host) {
+    DirectPointer(Viewport viewport, CursorController cursor, Host host, Backend backend) {
         this.viewport = viewport;
         this.cursor = cursor;
         this.buttons = cursor.newButtonSource();
         this.host = host;
+        this.backend = backend;
     }
 
     @Override
@@ -88,6 +92,16 @@ final class DirectPointer implements DirectSink {
     @Override
     public void mouseUp(int mask) {
         buttons.mouseUp(mask);
+    }
+
+    // vento: the finger goes to the backend as desktop pixels, which is the
+    // frame its touch channel speaks; the answer says whether it went out as
+    // touch at all, and a refusal is the mode's cue to scroll with the wheel.
+    @Override
+    public boolean touch(int flags, int finger, float screenX, float screenY) {
+        return backend.touch(flags, finger,
+                (int) Math.floor(viewport.toDesktopX(screenX)),
+                (int) Math.floor(viewport.toDesktopY(screenY)));
     }
 
     @Override

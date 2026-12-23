@@ -66,12 +66,13 @@ public class TouchModesTest {
     @Test
     public void switchingLetsGoOfWhatTheOtherModeWasHolding() {
         final DirectHarness h = new DirectHarness(TouchMode.DIRECT);
-        h.down(0, 400, 300); // holding LEFT
+        h.down(0, 400, 300);
+        h.advance(h.cfg.longPressMs); // holding RIGHT
         h.clear();
 
         h.mode(TouchMode.TOUCHPAD);
 
-        assertEquals(List.of("up LEFT"), h.log());
+        assertEquals(List.of("up RIGHT"), h.log());
         assertFalse(h.direct.panning());
         assertEquals(0, h.clock.pending());
     }
@@ -128,9 +129,9 @@ public class TouchModesTest {
         h.mode(TouchMode.DIRECT);
         h.move(0, 500, 300);
 
-        assertEquals("the drag carried on through the no-op",
-                List.of("place 500.0,300.0"), h.log());
-        assertEquals(Button.LEFT, h.direct.heldButton());
+        assertEquals("the stroke carried on through the no-op",
+                List.of("touch DOWN 0 500.0,300.0"), h.log());
+        assertTrue(h.direct.touching());
     }
 
     @Test

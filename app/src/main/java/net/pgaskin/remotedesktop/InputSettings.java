@@ -102,6 +102,11 @@ public final class InputSettings {
             bool("naturalScrolling", "Natural scrolling",
                     "Invert the scroll direction of gestures and the mouse wheel.",
                     c -> c.naturalScrolling, (c, v) -> c.naturalScrolling = v),
+            // vento: the two-finger gesture alone, kept apart from the wheel's
+            // convention above so a mouse user's preference cannot flip it too.
+            bool("twoFingerNatural", "Two-finger content follows fingers",
+                    "Two fingers travelling up scroll the page up, as on a touch screen. Off gives the mouse wheel's convention instead: up is up on the wheel.",
+                    c -> c.twoFingerNatural, (c, v) -> c.twoFingerNatural = v),
             bool("recentreCursorOnZoom", "Recenter cursor when zooming",
                     "Move the cursor to the center of the view when the zoom changes.",
                     c -> c.recentreCursorOnZoom, (c, v) -> c.recentreCursorOnZoom = v),

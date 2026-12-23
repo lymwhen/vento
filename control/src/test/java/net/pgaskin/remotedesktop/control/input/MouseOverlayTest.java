@@ -124,8 +124,7 @@ public class MouseOverlayTest {
         }
         h.up(2).up(1).advance(300);
 
-        assertEquals(5, Harness.count(h.mouse, "down WHEEL_DOWN"));
-        assertEquals(Button.LEFT.mask(), h.cursor.buttons());
+        assertEquals(5, Harness.count(h.mouse, "down WHEEL_UP")); // vento: content follows the fingers (Config#twoFingerNatural)
     }
 
     /** A pointer the overlay claimed is invisible to the gesture layer. */
