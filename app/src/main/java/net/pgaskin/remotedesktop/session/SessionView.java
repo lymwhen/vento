@@ -1161,7 +1161,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
         // vento: the disc clears the same bottom and the right's cutouts.
         panKnob.setInsets(windowEdges[1], windowEdges[2],
-                Math.max(windowEdges[3], keyboard.heightPx()));
+                (int) Math.max(windowEdges[3], keyboard.heightPx()));
         baseScale = viewport.getScale();
         invalidate();
     }

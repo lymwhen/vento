@@ -373,7 +373,7 @@ impl CSession {
     // it or the backend has no touch channel to put it on.
     fn touch(&self, flags: i32, finger: i32, x: i32, y: i32) -> bool {
         self.call(false, || match optional!(self.ops(), touch) {
-            Some(touch) => unsafe { touch(self.session, flags, finger, x, y) } != 0,
+            Some(touch) => (unsafe { touch(self.session, flags, finger, x, y) }) != 0,
             None => false,
         })
     }
