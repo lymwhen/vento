@@ -254,8 +254,7 @@ pub const METHODS: &[NativeMethod] = &[
     // answer is whether it went out as touch, which is what the caller needs
     // to know to fall back to the pointer.
     native_method! {
-        fn touch(handle: jlong, flags: jint, finger: jint, x: jint, y: jint) -> jboolean,
-        error_policy = LogErrorAndDefault,
+        raw fn touch(handle: jlong, flags: jint, finger: jint, x: jint, y: jint) -> jboolean,
     },
     native_method! {
         fn key_down(handle: jlong, keysym: jint, key_id: jlong),
@@ -507,10 +506,10 @@ fn pointer_relative<'local>(
     Ok(())
 }
 
-// vento: as the trait: false, which is also what a dead handle and a
-// session with no touch channel answer, so the caller falls back.
+// vento: as the trait: false is also what a dead handle answers, and what
+// a session with no touch channel answers, so the caller falls back.
 fn touch<'local>(
-    _env: &mut Env<'local>,
+    _env: jni::EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
     flags: jint,
