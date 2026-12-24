@@ -877,6 +877,23 @@ public final class SessionActivity extends Activity
         Toast.makeText(this, R.string.paste_empty, Toast.LENGTH_SHORT).show();
     }
 
+    /**
+     * vento: something the session's touch channel had to say: it was never
+     * offered, it closed, the far end paused it, or its table is full.
+     *
+     * <p>A toast rather than the status panel, because the panel is a thing the user
+     * has to be looking at, and this arrives while their hands are on the desktop
+     * trying to use a finger that did not go anywhere. Nothing is offered alongside
+     * it: the strict path has no substitute to switch to, which is the point of it,
+     * so the choice after a server that takes no touch is another touch mode — the
+     * toolbar's mode button — and not something this notice can do for them.
+     */
+    @Override
+    public void touchProblem(String text) {
+        Log.i(TAG, text);
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+
     // ---- controls hint ----------------------------------------------------
 
     /**

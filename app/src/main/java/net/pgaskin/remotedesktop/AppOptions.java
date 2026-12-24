@@ -65,7 +65,11 @@ public final class AppOptions {
                         new BackendOption.Choice(TouchMode.TOUCHPAD.value(),
                                 ctx.getString(R.string.touch_mode_touchpad), null, null),
                         new BackendOption.Choice(TouchMode.DIRECT.value(),
-                                ctx.getString(R.string.touch_mode_direct), null, null))));
+                                ctx.getString(R.string.touch_mode_direct), null, null),
+                        // vento: the strict touch channel, which needs a far end that takes
+                        // touch and says so when it does not.
+                        new BackendOption.Choice(TouchMode.TOUCH.value(),
+                                ctx.getString(R.string.touch_mode_touch), null, null))));
         return List.copyOf(out);
     }
 

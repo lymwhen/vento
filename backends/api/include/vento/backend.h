@@ -203,7 +203,58 @@ typedef struct vento_callbacks {
        closes. After `closed` in the table only because members are appended
        at its end; like every other callback it comes before `closed`. */
     void (*status)(void *user, const char *text);
+    /* vento: a finger can only be sent as touch when the protocol has a touch
+       channel ready to take one, and that channel can come and go while the
+       connection lasts, so a session with one reports its state instead of
+       leaving the client to guess it from whether a finger was accepted. The
+       state is reported whenever it changes: when the session reaches the
+       point where the channel would have opened, and as it opens, closes,
+       is paused by the far end or resumed. A session with no touch channel at
+       all never calls this, which is the same as never leaving INITIALIZING.
+       `why` is a `VENTO_TOUCH_WHY_*`: the reason for the state, for a client to
+       show rather than to act on, and NONE where the state needs no telling.
+       Appended after `closed` the way `status` was, only because members are
+       appended at the table's end; like every other callback it comes before
+       `closed`. */
+    void (*touch_state)(void *user, int state, int why);
 } vento_callbacks;
+
+/* The states a session's touch channel is reported in, for the callback and for
+   `vento_session_ops`' `touch_state`. READY is the only one a finger can be sent
+   in, and no state says that a mouse event may stand in for one: where touch is
+   not READY, a client that was sending fingers drops them and says which of these
+   it is, since they are different answers about what the user can do next. */
+enum {
+    VENTO_TOUCH_UNAVAILABLE = 0, /* none offered, it failed, or it has gone
+                                    since: drop the contacts, say so */
+    VENTO_TOUCH_INITIALIZING = 1, /* the session has not reached the point
+                                     where the channel's state is known */
+    VENTO_TOUCH_READY = 2, /* open, and taking contacts */
+    VENTO_TOUCH_PAUSED = 3, /* held: by the far end's pause or by this end
+                               watching; a contact may owe its close */
+};
+
+/* Why a touch channel is in the state it is, reported beside it. A thing to show,
+   never a thing to act on: none of these licenses a mouse event. */
+enum {
+    VENTO_TOUCH_WHY_NONE = 0,       /* the state needs no telling */
+    VENTO_TOUCH_WHY_NOT_OFFERED = 1, /* the server does not take touch */
+    VENTO_TOUCH_WHY_CLOSED = 2,     /* it did, and the channel has since closed */
+    VENTO_TOUCH_WHY_SEND = 3,       /* an event could not be written to it */
+    VENTO_TOUCH_WHY_VIEW_ONLY = 4,  /* this end watches, and sends nothing */
+    VENTO_TOUCH_WHY_SUSPENDED = 5,  /* the far end paused touch input */
+};
+
+/* What a session answers a touch event with. Only OK sent it. FULL is not a lost
+   channel: what is on it is still there, and only the finger that would have been
+   the eleventh is dropped, with its capacity named -- which is the one case a
+   boolean could not tell apart from the channel being gone. */
+enum {
+    VENTO_TOUCH_OK = 0,   /* the event went out as touch */
+    VENTO_TOUCH_NO = 1,   /* the channel takes no fingers in its state now */
+    VENTO_TOUCH_FULL = 2, /* it holds as many contacts as it can */
+    VENTO_TOUCH_ERROR = 3, /* it would not take this event */
+};
 
 /* The `closed` detail for a user name or password the server refused. The
    adapter shows it with advice for the domain that was tried
@@ -359,12 +410,20 @@ typedef struct vento_session_ops {
        RDP client libraries take as their own); `finger` is an id stable for
        one finger's life, so a session can tell the far end which contact a
        motion belongs to; x and y are desktop pixels, the same frame
-       `pointer` uses. True when the event went out as touch, false when the
-       session cannot (no channel negotiated yet, view-only, a protocol that
-       has no touch at all) and the caller should fall back to mouse events
-       for this finger. Optional, and read only when VENTO_SESSION_HAS says
-       the table has it. */
-    bool (*touch)(vento_session *s, int flags, int finger, int x, int y);
+       `pointer` uses. The answer is a `VENTO_TOUCH_OK` or the reason it is not,
+       which asks for nothing in return beyond the saying: a finger that cannot go
+       out as touch is dropped, and in no answer does a mouse event stand in for
+       one. `touch_state` says the channel's state whenever it changes, so a
+       refusal is a confirmation rather than the client's only news. Optional, and
+       read only when VENTO_SESSION_HAS says the table has it. */
+    int (*touch)(vento_session *s, int flags, int finger, int x, int y);
+    /* vento: where the session's touch channel stands, as a `VENTO_TOUCH_*`.
+       The states arrive as `vento_callbacks`' `touch_state` as they change; this
+       is the answer for a client that begins taking fingers partway into a
+       session, after the changes it would have wanted have come and gone, and
+       for a session that reports nothing at all: a backend with no touch channel
+       never fills this in, which is UNAVAILABLE. Optional, like `touch`. */
+    int (*touch_state)(vento_session *s);
 } vento_session_ops;
 
 /* Whether `s`'s table has a non-NULL `member`: the table's `size` covers

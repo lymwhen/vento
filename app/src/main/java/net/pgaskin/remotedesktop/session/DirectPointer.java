@@ -101,7 +101,7 @@ final class DirectPointer implements DirectSink {
     public boolean touch(int flags, int finger, float screenX, float screenY) {
         return backend.touch(flags, finger,
                 (int) Math.floor(viewport.toDesktopX(screenX)),
-                (int) Math.floor(viewport.toDesktopY(screenY)));
+                (int) Math.floor(viewport.toDesktopY(screenY))) == Backend.TOUCH_OK;
     }
 
     @Override

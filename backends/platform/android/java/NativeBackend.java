@@ -145,10 +145,15 @@ public final class NativeBackend implements Backend {
         /**
          * vento: one finger's touch event, for a backend with a touch channel.
          * The flags are FreeRDP's: 1 down, 2 up, 4 motion, 8 cancel. The answer
-         * is whether it went out as touch; false means this session has no
-         * channel for one, and the caller should emulate it with the pointer.
+         * is a {@code Backend.TOUCH_OK} or the reason it is not; a reason is a
+         * finger to drop, and nothing is sent in its place.
          */
-        boolean touch(long handle, int flags, int finger, int x, int y);
+        int touch(long handle, int flags, int finger, int x, int y);
+
+        /**
+         * vento: the touch channel's state, a {@code Backend.TOUCH_*}.
+         */
+        int touchState(long handle);
 
         void keyDown(long handle, int keysym, long keyId);
 
@@ -555,12 +560,21 @@ public final class NativeBackend implements Backend {
         }
     }
 
-    // vento: as the interface: false is also the right answer for a dead
-    // handle, since a session that is not there cannot take a finger.
+    // vento: as the interface: the plain refusal is also the right answer for a
+    // dead handle, since a session that is not there takes no finger.
     @Override
-    public boolean touch(int flags, int finger, int x, int y) {
+    public int touch(int flags, int finger, int x, int y) {
         final long h = handle;
-        return h != 0 && natives.touch(h, flags, finger, x, y);
+        return h != 0 ? natives.touch(h, flags, finger, x, y) : Backend.TOUCH_NO;
+    }
+
+    // vento: as the interface: a dead handle is initializing, which is what a
+    // session with no channel of its own answers, and the two differ only in
+    // whether there is more to come.
+    @Override
+    public int touchState() {
+        final long h = handle;
+        return h != 0 ? natives.touchState(h) : Backend.TOUCH_INITIALIZING;
     }
 
     @Override
@@ -749,6 +763,21 @@ public final class NativeBackend implements Backend {
     }
 
     /** The connecting screen's status line; null clears it. */
+    /**
+     * vento: the touch channel's state and its reason. Posted like the others: a
+     * screen reacts to it by dropping what it was tracking, which is main-thread
+     * work, and a report that arrived on the protocol thread has no business
+     * touching a view.
+     */
+    void onTouchState(int state, int why) {
+        Log.i(tag, "touch channel: " + state + " (" + why + ")");
+        main.post(() -> {
+            if (listener != null && !dead) {
+                listener.touchStateChanged(state, why);
+            }
+        });
+    }
+
     void onStatus(String text) {
         if (text != null) {
             Log.i(tag, "status: " + text);

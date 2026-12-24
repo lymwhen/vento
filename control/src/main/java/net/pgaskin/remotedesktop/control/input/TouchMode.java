@@ -34,7 +34,15 @@ package net.pgaskin.remotedesktop.control.input;
 public enum TouchMode {
 
     TOUCHPAD("touchpad"),
-    DIRECT("direct");
+    DIRECT("direct"),
+    /**
+     * vento: the strict touch channel: every finger is a contact on the far end's
+     * RDPEI channel and nothing else, with no gesture read on the way through and
+     * no pointer event standing in for a finger that could not be sent. Unlike the
+     * other two it needs a far end that takes touch: where it does not, the mode
+     * says so rather than becoming one of the others.
+     */
+    TOUCH("touch");
 
     private final String label;
 
@@ -53,8 +61,11 @@ public enum TouchMode {
      * had no third mode. The default is the one that has always been here.
      */
     public static TouchMode parse(String value) {
-        return DIRECT.label.equalsIgnoreCase(value == null ? "" : value.trim())
-                ? DIRECT : TOUCHPAD;
+        final String v = value == null ? "" : value.trim();
+        if (DIRECT.label.equalsIgnoreCase(v)) {
+            return DIRECT;
+        }
+        return TOUCH.label.equalsIgnoreCase(v) ? TOUCH : TOUCHPAD;
     }
 
     @Override

@@ -256,10 +256,28 @@
     <string name="panel_connected">Connected · %1$s</string>
     <!-- vento: the touch mode, per connection. -->
     <string name="option_touch_mode">Touch mode</string>
-    <string name="option_touch_mode_summary">How a finger on the screen moves the remote pointer.</string>
+    <string name="option_touch_mode_summary">How a finger on the screen reaches the remote desktop.</string>
     <string name="touch_mode_touchpad">Touchpad</string>
     <string name="touch_mode_direct">Direct touch</string>
-    <string name="option_follow_window">Follow local window size changes</string>
+    <string name="touch_mode_touch">Remote touch (RDPEI)</string>
+
+    <!-- vento: the touch channel's report. A finger is sent as a contact or not at
+         all, so each line says what the user has to know in its place. The state
+         lines take the reason as their one argument; a reason of their own is said
+         without one. -->
+    <string name="touch_channel_ready">Remote touch is ready.</string>
+    <string name="touch_channel_paused">Remote touch is paused: %1$s.</string>
+    <string name="touch_channel_starting">Remote touch is still starting: %1$s.</string>
+    <string name="touch_channel_unavailable">Remote touch is unavailable: %1$s.</string>
+    <string name="touch_channel_not_offered">this server does not accept touch input</string>
+    <string name="touch_channel_closed">the touch channel has closed</string>
+    <string name="touch_channel_send_failed">the touch channel could not send the event</string>
+    <string name="touch_channel_view_only">this session only watches the desktop</string>
+    <string name="touch_channel_suspended">the server has stopped accepting touch</string>
+    <string name="touch_channel_full">The touch channel already holds %1$d fingers.</string>
+    <!-- vento: what the strict touch path says about the session's channel. None of
+         them offers to send a finger some other way, because none can. -->
+                                    <string name="option_follow_window">Follow local window size changes</string>
     <string name="option_follow_window_summary">When local resolution is supported and enabled, update it whenever the orientation or size of the window changes.</string>
     <string name="panel_connected_size">Connected · %1$s · %2$d × %3$d</string>
     <!-- Not a plural: the line above is used for one monitor, and this one only

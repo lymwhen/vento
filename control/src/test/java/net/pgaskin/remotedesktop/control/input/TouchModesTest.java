@@ -53,6 +53,23 @@ public class TouchModesTest {
     public void aGestureIsNotAnsweredByBoth() {
         for (TouchMode mode : TouchMode.values()) {
             final DirectHarness h = new DirectHarness(mode);
+            if (mode == TouchMode.TOUCH) {
+                // The strict channel answers a finger with a contact and presses
+                // nothing: the pointer fake has to stay empty, which is the same
+                // promise as the other two — one finger, one answer, and for this
+                // mode that answer is never a button.
+                h.down(0, 400, 300);
+                h.up(0, 400, 300);
+                assertEquals("no button for a contact", List.of(), h.log());
+                // Nothing reached the channel, and the one thing said is why. That
+                // report is the mode's whole answer to an unusable channel: it does
+                // not send the finger some other way.
+                assertEquals("no contact before the channel is ready",
+                        0, h.desktop.count("down ") + h.desktop.count("up "));
+                assertEquals("the refusal is reported",
+                        List.of("dropped not-ready 0"), h.desktop.log);
+                continue;
+            }
             h.down(0, 400, 300);
             h.up(0);
             // The touchpad lets go of a tap on its own timer, so the clock has to
@@ -61,6 +78,20 @@ public class TouchModesTest {
             assertEquals(mode + " pressed once", 1, h.count("down LEFT"));
             assertEquals(mode + " released once", 1, h.count("up LEFT"));
         }
+    }
+
+    /** The strict mode is not gated on who owns the cursor: a contact is not a pointer. */
+    @Test
+    public void theStrictModeSurvivesTheFarEndOwningTheCursor() {
+        final DirectHarness h = new DirectHarness(TouchMode.TOUCH);
+        h.strict.setChannel(Contacts.READY);
+        assertEquals("a session that owns its cursor still takes fingers",
+                TouchMode.TOUCH, h.modes.setAbsolute(false));
+        h.clear();
+        h.down(0, 400, 300);
+        h.up(0, 400, 300);
+        assertEquals(List.of("down 0 200,150", "up 0 200,150"), h.desktop.log);
+        assertEquals("and never a mouse", List.of(), h.log());
     }
 
     @Test
@@ -157,9 +188,17 @@ public class TouchModesTest {
         for (TouchMode mode : TouchMode.values()) {
             final DirectHarness h = new DirectHarness(mode);
             h.sink.claimsRegions = true;
+            h.desktop.bandsShown = true;
             h.down(0, 400, 1000);
             h.up(0, 400, 1000);
 
+            if (mode == TouchMode.TOUCH) {
+                // The strict mode claims the band before the channel is asked, and
+                // the band finger never becomes a contact at all.
+                assertEquals(mode + " answers its band",
+                        List.of("region 400.0,1000.0"), h.desktop.log);
+                continue;
+            }
             assertEquals(mode + " answers its band", 1, h.sink.regionTaps);
         }
     }

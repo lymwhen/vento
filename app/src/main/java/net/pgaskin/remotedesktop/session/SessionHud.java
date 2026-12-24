@@ -43,6 +43,9 @@ final class SessionHud {
     private final ExtensionKeyboard keyboard;
     private final PhysicalMouse mouse;
     private final PhysicalKeyboard keys;
+    /** vento: the strict channel's state and its notice, once it has one. */
+    private java.util.function.IntSupplier touchState;
+    private java.util.function.Supplier<String> touchNotice;
 
     private final Hud.Rate frameRate = new Hud.Rate();
     private final Hud.Rate eventRate = new Hud.Rate();
@@ -65,11 +68,31 @@ final class SessionHud {
         this.keys = keys;
     }
 
+    /** vento: where to read the touch channel from, once the view has built it. */
+    void setTouch(java.util.function.IntSupplier state, java.util.function.Supplier<String> notice) {
+        this.touchState = state;
+        this.touchNotice = notice;
+    }
+
     /**
      * @param mirror    the mirror, or null before a desktop size arrived
      * @param imeHeight the system IME's height, which is separate from the
      *                  overlay and the extension row and can outlive both
      */
+    /** The channel's state, named. The numbers are the interface's. */
+    private static String touchName(int state) {
+        switch (state) {
+            case 0:
+                return "unavailable";
+            case 2:
+                return "ready";
+            case 3:
+                return "paused";
+            default:
+                return "starting";
+        }
+    }
+
     void draw(Canvas c, int viewW, int viewH, Mirror mirror, Backend.State state,
               String lastRegion, int imeHeight, boolean pointerCaptured) {
         final long now = System.nanoTime();
@@ -115,7 +138,11 @@ final class SessionHud {
                         ? "on ime " + imeHeight + " mod " + keyboard.heldModifierCount()
                         : "off")
                         + "   region " + lastRegion
-                        + (backend.viewOnly() ? "   VIEW ONLY" : ""),
+                        + (backend.viewOnly() ? "   VIEW ONLY" : "")
+                        // vento: the channel's state, and what it last had to say.
+                        + (touchState == null ? "" : "   touch " + touchName(touchState.getAsInt()))
+                        + (touchNotice == null || touchNotice.get() == null
+                                ? "" : " ! " + touchNotice.get()),
                 // Physical mouse and keyboard. Capture state is shown because
                 // an uncaptured mouse looks the same until it reaches the edge
                 // of the screen and stops.

@@ -6,6 +6,7 @@ package net.pgaskin.remotedesktop.control.harness;
 import net.pgaskin.remotedesktop.control.input.Config;
 import net.pgaskin.remotedesktop.control.input.DirectTouch;
 import net.pgaskin.remotedesktop.control.input.GestureRecognizer;
+import net.pgaskin.remotedesktop.control.input.StrictTouch;
 import net.pgaskin.remotedesktop.control.input.TouchMode;
 import net.pgaskin.remotedesktop.control.input.TouchModes;
 import net.pgaskin.remotedesktop.control.input.TouchFrame;
@@ -38,6 +39,9 @@ public final class DirectHarness {
 
     public final GestureRecognizer gestures;
     public final DirectTouch direct;
+    /** vento: the strict channel, so a switch has somewhere to go. */
+    public final FakeTouchDesktop desktop = new FakeTouchDesktop();
+    public final StrictTouch strict;
     public final TouchModes modes;
     public final TouchRouter router;
 
@@ -61,8 +65,16 @@ public final class DirectHarness {
         // the two is running should not change whether a band is a band.
         gestures.setRegions(sink.bands, sink);
         direct = new DirectTouch(cfg, sink, sink, clock);
-        modes = new TouchModes(gestures, direct);
+        // The strict mode is on the desktop fake rather than the pointer fake: it
+        // is not supposed to be able to touch a mouse at all, and a harness where it
+        // shared the recorder would not notice it doing so.
+        strict = new StrictTouch(desktop, desktop, desktop);
+        modes = new TouchModes(gestures, direct, strict);
         router = new TouchRouter(modes);
+        // The same claim the view registers. StrictTouch offers it only while its
+        // own mode is in force, so adding it unconditionally cannot disturb the
+        // other two modes — which is the property the band test below depends on.
+        router.addClaim(strict);
         modes.setMode(mode);
     }
 
@@ -86,6 +98,7 @@ public final class DirectHarness {
     /** Forget what has been said so far, to ask about one part of a gesture. */
     public DirectHarness clear() {
         sink.log.clear();
+        desktop.log.clear(); // vento: both halves, so a strict assertion sees one part
         return this;
     }
 

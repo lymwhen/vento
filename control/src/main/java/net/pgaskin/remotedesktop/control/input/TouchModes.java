@@ -39,6 +39,8 @@ public final class TouchModes implements TouchRouter.Listener {
 
     private final GestureRecognizer touchpad;
     private final DirectTouch direct;
+    /** vento: the strict touch channel, which wants nothing to do with the cursor. */
+    private final StrictTouch touch;
 
     private TouchMode mode = TouchMode.TOUCHPAD;
     /**
@@ -49,9 +51,13 @@ public final class TouchModes implements TouchRouter.Listener {
      */
     private boolean absolute = true;
 
-    public TouchModes(GestureRecognizer touchpad, DirectTouch direct) {
+    public TouchModes(GestureRecognizer touchpad, DirectTouch direct, StrictTouch touch) {
         this.touchpad = touchpad;
         this.direct = direct;
+        this.touch = touch;
+        // The strict mode claims the bands only while it is the one running, and
+        // no mode is running until the host says so.
+        touch.setActive(false);
     }
 
     /** The mode the host asked for, which is not always the one in force. */
@@ -80,7 +86,12 @@ public final class TouchModes implements TouchRouter.Listener {
      *         owns the cursor
      */
     public TouchMode setMode(TouchMode wanted) {
-        final TouchMode next = wanted == TouchMode.DIRECT && absolute ? TouchMode.DIRECT
+        // vento: the strict mode is not gated on the cursor. A contact is a place
+        // on the desktop rather than a claim on where the pointer happens to be, so
+        // a far end that owns its cursor takes touch just the same — which is the
+        // reverse of DIRECT, whose whole method is aiming an absolute pointer.
+        final TouchMode next = wanted == TouchMode.TOUCH ? TouchMode.TOUCH
+                : wanted == TouchMode.DIRECT && absolute ? TouchMode.DIRECT
                 : TouchMode.TOUCHPAD;
         this.wanted = wanted;
         if (next == mode) {
@@ -90,7 +101,9 @@ public final class TouchModes implements TouchRouter.Listener {
         // holds nothing, and asking is cheaper than knowing.
         touchpad.cancelAll(lastT);
         direct.cancelAll(lastT);
+        touch.cancelAll();
         mode = next;
+        touch.setActive(mode == TouchMode.TOUCH);
         return mode;
     }
 
@@ -123,6 +136,22 @@ public final class TouchModes implements TouchRouter.Listener {
     public void cancelAll(long t) {
         touchpad.cancelAll(t);
         direct.cancelAll(t);
+        touch.cancelAll();
+    }
+
+    /**
+     * vento: the session's touch channel changed state, as a {@code Contacts}
+     * constant. Given to the strict mode, which closes what the channel can no
+     * longer hold and remembers the state for its next finger; the other modes are
+     * untouched, since neither of them sends a contact.
+     */
+    public void setTouchChannel(int state) {
+        touch.setChannel(state);
+    }
+
+    /** vento: the strict mode, for the screen's readouts. */
+    public StrictTouch touch() {
+        return touch;
     }
 
     // ---- TouchRouter.Listener --------------------------------------------
@@ -150,6 +179,10 @@ public final class TouchModes implements TouchRouter.Listener {
     }
 
     private TouchRouter.Listener current() {
-        return mode == TouchMode.DIRECT ? direct : touchpad;
+        return switch (mode) {
+            case TOUCH -> touch;
+            case DIRECT -> direct;
+            case TOUCHPAD -> touchpad;
+        };
     }
 }

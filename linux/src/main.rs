@@ -691,6 +691,15 @@ mod host {
                     },
                     if *question { "(question)" } else { "(ok)" }
                 )),
+                // vento: a touch channel's report, which only an RDP session makes.
+                Event::Touch { state, why } => say(&format!(
+                    "touch {state:?}{}",
+                    if *why == api::events::Touch::NONE {
+                        String::new()
+                    } else {
+                        format!(" (why {why})")
+                    }
+                )),
                 Event::Closed { detail } => {
                     say(&format!("closed{}{}", if detail.is_empty() { "" } else { ": " }, detail))
                 }

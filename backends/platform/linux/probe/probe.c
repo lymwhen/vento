@@ -146,6 +146,18 @@ static void cbStatus(void *user, const char *text) {
     }
 }
 
+/* vento: the touch channel's state, which only an RDP session reports. Named
+   here as the two enums are in the header, because the point of the probe is to
+   read what a session says. */
+static void cbTouchState(void *user, int state, int why) {
+    static const char *const states[] = {"unavailable", "initializing", "ready", "paused"};
+    static const char *const whys[] = {"none", "not offered", "closed", "send failed",
+                                       "view only", "suspended"};
+    say(user, "touch: %s (%s)",
+        state >= 0 && state <= 3 ? states[state] : "?",
+        why >= 0 && why <= 5 ? whys[why] : "?");
+}
+
 static void cbClipboard(void *user, const char *utf8) {
     say(user, "clipboard %zu bytes: \"%.60s\"%s", strlen(utf8), utf8,
         strlen(utf8) > 60 ? "..." : "");
@@ -493,6 +505,7 @@ int vento_probe_run(const vento_probe *o, vento_probe_create create, void *confi
             .message = cbMessage,
             .closed = cbClosed,
             .status = cbStatus,
+            .touch_state = cbTouchState, /* vento */
     };
 
     say(&p, "create");

@@ -43,6 +43,7 @@ import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
 import net.pgaskin.remotedesktop.control.input.PointerEffects;
+import net.pgaskin.remotedesktop.control.input.StrictTouch;
 import net.pgaskin.remotedesktop.control.input.RegionSink;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
 import net.pgaskin.remotedesktop.control.input.Toolbar;
@@ -140,6 +141,16 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         void firstFrame();
 
         /**
+         * vento: something about the session's touch channel the user has to be
+         * told: it was never offered, it closed, the far end paused it, or its
+         * table is full. One line, in the app's words, because how a session's
+         * status is shown is the activity's rather than this view's — and because
+         * a screen drawn on a canvas has no buttons to explain themselves with.
+         */
+        default void touchProblem(String text) {
+        }
+
+        /**
          * The session's sound switch changed: offered, withdrawn, toggled, or
          * its sound started or stopped. The switch is on the connection panel,
          * which belongs to the activity and may be open at the time; this view
@@ -178,6 +189,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     // physical mouse and both modes.
     private final DirectPointer directSink;
     private final DirectTouch direct;
+    /** vento: the strict RDPEI path: the mode, its desktop, and its report. */
+    private final TouchChannel touch;
     private final TouchModes modes;
     private final PointerEffects effects = new PointerEffects();
     private final ClickRipples ripples;
@@ -290,10 +303,33 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         gestures = new GestureRecognizer(cfg, cursor, this, scheduler);
         gestures.setRegions(tapRegions, this);
         // vento: direct touch, aimed through the viewport and pressing on its own
-        // button source, and both modes behind the one listener the router takes.
+        // button source, and the modes behind the one listener the router takes.
         directSink = new DirectPointer(viewport, cursor, this, backend);
         direct = new DirectTouch(cfg, directSink, this, scheduler);
-        modes = new TouchModes(gestures, direct);
+        // vento: the third mode, aimed through the same viewport the picture is
+        // drawn with and sending to the session's touch channel and nowhere else.
+        touch = new TouchChannel(getContext(), viewport, backend, new TouchChannel.Host() {
+            @Override
+            public void repaint() {
+                invalidate();
+            }
+
+            @Override
+            public boolean bandClaims(float screenX, float screenY) {
+                return regionClaims(screenX, screenY);
+            }
+
+            @Override
+            public void bandActivate(float screenX, float screenY) {
+                regionActivate(screenX, screenY);
+            }
+
+            @Override
+            public void touchNotice(String text) {
+                host.touchProblem(text);
+            }
+        });
+        modes = new TouchModes(gestures, direct, touch.mode());
         ripples = new ClickRipples(cfg);
         router = new TouchRouter(modes);
         // Its own button source, so a tap on the touchpad during an
@@ -327,6 +363,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // against the toolbar only arbitrates an overlap there is none of.
         panKnob = new PanKnob(cfg, (dx, dy) -> directSink.panBy(dx, dy));
         router.addClaim(panKnob);
+        // vento: last of the claims, and self-limiting: it only takes a finger
+        // while its own mode is the one in force, and only one that landed on a
+        // band. See StrictTouch#claimTouch for why a band is claimed rather than
+        // dropped, and StrictTouch#setActive for why the mode has to say so.
+        router.addClaim(touch.mode());
         // A third button source, for the same reason the overlay has its own: a
         // mouse holding LEFT while a finger taps the touchpad must not have its
         // button released by the tap's 250 ms click window.
@@ -343,6 +384,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         clipboard = new SessionClipboard(ctx, backend::clipboardToRemote);
         hud = new SessionHud(cfg, backend, clipboard, cursor, viewport, gestures,
                 overlay, keyboard, mouse, keys);
+        // vento: the channel's state on the debug line, from the same place the
+        // screen reads it, so what a user sees and what the mode sends cannot differ.
+        hud.setTouch(touch::state, touch::notice);
         subtleHaptics = canTick(ctx);
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -467,6 +511,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     public void state(Backend.State state, String detail) {
         if (state == Backend.State.CONNECTED && backendState != Backend.State.CONNECTED) {
             host.connected();
+            // vento: and ask where the touch channel stands. Its reports come as it
+            // opens and closes, and a view that attaches to a session already
+            // running — or one that has reconnected — would otherwise take fingers
+            // against a state it never heard the end of.
+            touch.prime();
         }
         final boolean wasClosed = backendState == Backend.State.CLOSED;
         backendState = state;
@@ -530,6 +579,32 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         cursorHotX = hotX;
         cursorHotY = hotY;
         invalidate();
+    }
+
+    /**
+     * vento: the session's touch channel changed state. Forwarded whole: what a
+     * pause or a loss means for the fingers this end was sending is the channel
+     * bridge's decision ({@link TouchChannel}), and no mouse event follows from
+     * any of it.
+     */
+    @Override
+    public void touchStateChanged(int state, int why) {
+        touch.stateChanged(state, why);
+    }
+
+    /**
+     * vento: where the strict touch channel stands, as a {@code Contacts} state.
+     * Asked by the activity for its status line, and by nothing in this view: the
+     * screen shows a notice rather than a gauge, because a channel that is not
+     * ready is a thing to be told about once rather than a number to watch.
+     */
+    public int touchState() {
+        return touch.state();
+    }
+
+    /** The notice the channel last had to give, or null: {@link #touchStateChanged}. */
+    public String touchNotice() {
+        return touch.notice();
     }
 
     /**
@@ -1271,8 +1346,19 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 // vento: the one-tap switch, requested rather than in force: a
                 // session that owns its cursor keeps falling back to the
                 // touchpad, but remembers that this finger of glass was wanted.
-                setTouchMode(modes.requested() == TouchMode.DIRECT
-                        ? TouchMode.TOUCHPAD : TouchMode.DIRECT);
+                // vento: three sides rather than two: touchpad, direct, and the
+                // strict channel, in the order they were added, so that a user
+                // tapping the same band keeps finding the next mode rather than
+                // the one they just left.
+                final TouchMode next = switch (modes.requested()) {
+                    case TOUCHPAD -> TouchMode.DIRECT;
+                    case DIRECT -> TouchMode.TOUCH;
+                    case TOUCH -> TouchMode.TOUCHPAD;
+                };
+                setTouchMode(next);
+                if (next == TouchMode.TOUCH) {
+                    touch.prime(); // the channel may have come and gone unheard
+                }
             }
             case TapRegions.PAN -> {
                 if (backend.viewOnly()) {
@@ -1360,7 +1446,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // vento: lit when asked for rather than when in force, so that a session
         // holding the mode at the touchpad against its will still shows which
         // side of the switch was thrown.
-        toolbar.setActive(TapRegions.MODE, modes.requested() == TouchMode.DIRECT);
+        toolbar.setActive(TapRegions.MODE, modes.requested() != TouchMode.TOUCHPAD);
         toolbar.setActive(TapRegions.PAN, panKnob.enabled());
     }
 
@@ -1485,7 +1571,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * the hotspot already un-negated by the backend.
      */
     private void drawCursor(Canvas c) {
-        if (modes.mode() == TouchMode.DIRECT) {
+        if (modes.mode() != TouchMode.TOUCHPAD) {
             // vento: the mode's definition: the finger is the pointer, and the
             // picture keeps no drawn arrow. What the far end does with its own
             // cursor (highlighting, the Windows pointer shape over a control) is
@@ -1503,8 +1589,15 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 cursor.screenX(), cursor.screenY(), bitmapPaint);
     }
 
-    /** Release the mirror's bitmaps. The backend outlives the view. */
+    /**
+     * vento: the strict mode has no timer to run down and no button of its own to
+     * let go, but it does have contacts on the far end's channel, and a view going
+     * away mid-press leaves a finger held at the desktop by nobody. {@link
+     * #suspendInput} closes them through the router; this is the same promise made
+     * again for a path that outlives the session it was opened with.
+     */
     public void release() {
+        touch.sessionGone();
         if (mirror != null) {
             mirror.release();
             mirror = null;
