@@ -192,8 +192,15 @@ public final class SessionActivity extends Activity
         // is not part of a backend's schema, so `Options.forConnection` drops
         // it. A session from the command line reads it from the same --es
         // options as every other setting.
-        view.setFollowWindow(AppOptions.followWindow(
-                connection != null ? connection.options() : optionsFromIntent()));
+        // vento: the same map holds the two settings this window answers to as well,
+        // and the screen shape is read here rather than from a key of `AppOptions`
+        // because it is the backend's own row — the desktop's shape is decided in
+        // the backend, and this is the other half of the same answer.
+        final Map<String, String> chosen = connection != null
+                ? connection.options() : optionsFromIntent();
+        view.setFollowWindow(AppOptions.followWindow(chosen));
+        view.setTouchMode(AppOptions.touchMode(chosen));
+        setRequestedOrientation(SessionOrientation.requestedFrom(chosen));
         // The setting, or --ez hud true for a session started from the command
         // line.
         view.setHudVisible(hudWanted());
@@ -868,6 +875,23 @@ public final class SessionActivity extends Activity
     @Override
     public void nothingToPaste() {
         Toast.makeText(this, R.string.paste_empty, Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * vento: something the session's touch channel had to say: it was never
+     * offered, it closed, the far end paused it, or its table is full.
+     *
+     * <p>A toast rather than the status panel, because the panel is a thing the user
+     * has to be looking at, and this arrives while their hands are on the desktop
+     * trying to use a finger that did not go anywhere. Nothing is offered alongside
+     * it: the strict path has no substitute to switch to, which is the point of it,
+     * so the choice after a server that takes no touch is another touch mode — the
+     * toolbar's mode button — and not something this notice can do for them.
+     */
+    @Override
+    public void touchProblem(String text) {
+        Log.i(TAG, text);
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
     // ---- controls hint ----------------------------------------------------

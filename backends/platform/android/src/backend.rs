@@ -250,6 +250,18 @@ pub const METHODS: &[NativeMethod] = &[
         fn pointer_relative(handle: jlong, dx: jint, dy: jint, button_mask: jint),
         error_policy = LogErrorAndDefault,
     },
+    // vento: a finger on the glass, for the RDP backends' touch channel. The
+    // answer is the header's VENTO_TOUCH_OK or the reason it is not, which the
+    // caller passes to Contacts as the same numbers; nothing is asked to do in
+    // place of a finger that could not be sent.
+    native_method! {
+        raw fn touch(handle: jlong, flags: jint, finger: jint, x: jint, y: jint) -> jint,
+    },
+    // vento: where the touch channel stands, as the VENTO_TOUCH_* the session
+    // reports, for a screen that asks rather than waits for the event.
+    native_method! {
+        raw fn touch_state(handle: jlong) -> jint,
+    },
     native_method! {
         fn key_down(handle: jlong, keysym: jint, key_id: jlong),
         error_policy = LogErrorAndDefault,
@@ -498,6 +510,37 @@ fn pointer_relative<'local>(
         backend.pointer_relative(dx, dy, button_mask);
     }
     Ok(())
+}
+
+// vento: as the trait: a dead handle answers with the plain refusal, since a
+// session that is not there takes no fingers, and answers nothing else.
+fn touch<'local>(
+    _env: jni::EnvUnowned<'local>,
+    _this: JObject<'local>,
+    handle: jlong,
+    flags: jint,
+    finger: jint,
+    x: jint,
+    y: jint,
+) -> jint {
+    let Some(backend) = (unsafe { backend(handle) }) else {
+        return api::events::TouchSend::Unavailable.as_c();
+    };
+    backend.touch(flags, finger, x, y).as_c()
+}
+
+// vento: as the trait: a dead handle is Initializing, which is the answer a
+// session with no channel of its own gives, and the two differ only in whether
+// reports are still to come.
+fn touch_state<'local>(
+    _env: jni::EnvUnowned<'local>,
+    _this: JObject<'local>,
+    handle: jlong,
+) -> jint {
+    let Some(backend) = (unsafe { backend(handle) }) else {
+        return api::events::Touch::Initializing.as_c();
+    };
+    backend.touch_state().as_c()
 }
 
 fn key_down<'local>(
@@ -806,6 +849,8 @@ struct Outlet {
     pointer_mode: JMethodID,
     bell: JMethodID,
     status: JMethodID,
+    /// vento: the touch channel's state and its reason.
+    touch_state: JMethodID,
     sound: JMethodID,
     clipboard: JMethodID,
     credentials_needed: JMethodID,
@@ -852,6 +897,8 @@ impl Outlet {
             pointer_mode: id(env, jni_str!("onPointerMode"), jni_sig!("(Z)V"))?,
             bell: id(env, jni_str!("onBell"), jni_sig!("()V"))?,
             status: id(env, jni_str!("onStatus"), jni_sig!("(Ljava/lang/String;)V"))?,
+            // vento: as the C callbacks' two ints, which are the header's enums.
+            touch_state: id(env, jni_str!("onTouchState"), jni_sig!("(II)V"))?,
             sound: id(env, jni_str!("onSound"), jni_sig!("(IZZZ)V"))?,
             clipboard: id(env, jni_str!("onClipboard"), jni_sig!("(Ljava/lang/String;)V"))?,
             credentials_needed: id(env, jni_str!("onCredentialsNeeded"), jni_sig!("(ZLjava/lang/String;)V"))?,
@@ -968,6 +1015,12 @@ impl Outlet {
                     )
                 }
                 Event::PointerMode { relative } => self.call(env, self.pointer_mode, &[jvalue { z: relative }]),
+    // vento: the touch channel, as the two numbers the interface says they are.
+    Event::Touch { state, why } => self.call(
+        env,
+        self.touch_state,
+        &[jvalue { i: state.as_c() }, jvalue { i: why }],
+    ),
                 Event::Bell => self.call(env, self.bell, &[]),
                 // Null clears it.
                 Event::Status(text) => match text {

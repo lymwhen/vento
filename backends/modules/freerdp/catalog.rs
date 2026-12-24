@@ -93,6 +93,25 @@ pub static OPTIONS: &[Spec] = &[
         false,
         DESKTOP_SIZES,
     ),
+    // vento: one row, two effects. The desktop's shape is decided here (the crate
+    // turns the size it passes on, and the C reads the orientation back off the
+    // result), and the phone's screen is held to the same shape by
+    // `SessionOrientation`, which reads this same key off the connection's options.
+    // It is a backend row rather than an app one so that there is a single setting
+    // to answer for a desktop that came out sideways.
+    choices(
+        "Orientation",
+        "Screen orientation",
+        Some("Hold the screen to this shape and ask the server for a desktop in it. Anything but automatic also stops the phone rotating while connected."),
+        "auto",
+        Scope::Connection,
+        false,
+        &[
+            choice("auto", "Automatic"),
+            choice("portrait", "Portrait"),
+            choice("landscape", "Landscape"),
+        ],
+    ),
     choices(
         "Scale",
         "Display scale",
@@ -188,6 +207,10 @@ mod tests {
                 "Nla",
                 "LegacyTls",
                 "DesktopSize",
+                // Added by this fork, after the size it is read with: `auto` is what
+                // every record written before it holds, and the key is also what the
+                // app reads to lock its own screen (SessionOrientation).
+                "Orientation",
                 "Scale",
                 "Monitors",
                 "Graphics",

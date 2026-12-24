@@ -612,6 +612,16 @@ public final class Session implements Backend.Listener, Prompt.Handler {
         view.bell();
     }
 
+    // vento: the touch channel's report, forwarded whole. Unlike the status line
+    // it is not remembered for a late screen: a state as old as the attach is a
+    // stale answer to a question the view asks directly (SessionView.prime on
+    // attach), and a stale event would only sit in front of it.
+    @Override
+    public void touchStateChanged(int state, int why) {
+        assertMain("touchStateChanged");
+        view.touchStateChanged(state, why);
+    }
+
     /** Kept for a screen that attaches while it is up. */
     @Override
     public void status(String text) {

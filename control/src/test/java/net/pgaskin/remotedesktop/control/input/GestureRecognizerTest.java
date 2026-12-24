@@ -336,16 +336,33 @@ public class GestureRecognizerTest {
         for (int i = 1; i <= 4; i++) {
             h.move(0, 1000, 500 + 10 * i, 1, 1200, 500 + 10 * i);
         }
+        // vento: content follows the fingers (Config#twoFingerNatural): a pair
+        // that travels down pushes the content down with it, which is the
+        // wheel's up, and a pair that travels up is the wheel's down — which is
+        // the fix the requirement asked for, the direction that had read as
+        // backwards against the page on a touchscreen.
+        assertEquals("downward two-finger drag moves the content down",
+                5, Harness.count(h.mouse, "down WHEEL_UP"));
+        assertEquals(0, Harness.count(h.mouse, "down WHEEL_DOWN"));
         h.up(1).up(0).advance(300);
-
-        assertEquals("downward two-finger drag scrolls down",
+        h.down(0, 1000, 500).down(1, 1200, 500);
+        for (int i = 1; i <= 4; i++) {
+            h.move(0, 1000, 500 - 10 * i, 1, 1200, 500 - 10 * i);
+        }
+        h.up(1).up(0).advance(300);
+        assertEquals("and upward moves it up",
                 5, Harness.count(h.mouse, "down WHEEL_DOWN"));
-        assertEquals(0, Harness.count(h.mouse, "down WHEEL_UP"));
         assertEquals("a scroll must not click", 0, Harness.count(h.mouse, "down LEFT"));
     }
 
+    /**
+     * vento: the two-finger pair reads {@code Config#twoFingerNatural}, not
+     * {@code naturalScrolling}: the pair has its own direction now, and the old
+     * flag stays what it always was on this fork's terms of reference, the
+     * physical wheel's. (The wheel's own path is PhysicalMouseTest's.)
+     */
     @Test
-    public void naturalScrollingInvertsTheWheel() {
+    public void naturalScrollingLeavesThePairAlone() {
         final Harness h = Harness.improved();
         h.cfg.naturalScrolling = true;
         h.down(0, 1000, 500).down(1, 1200, 500);
@@ -369,7 +386,8 @@ public class GestureRecognizerTest {
         h.up(1).up(0).advance(300);
 
         assertEquals(0, Harness.count(h.mouse, "move "));
-        assertEquals(5, Harness.count(h.mouse, "down WHEEL_RIGHT"));
+        // vento: natural again: fingers right push the content right, the wheel's left.
+        assertEquals(5, Harness.count(h.mouse, "down WHEEL_LEFT"));
     }
 
     // ---- the fixed one-finger-after-two-fingers bug -----------------------

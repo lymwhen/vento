@@ -329,6 +329,31 @@ pub trait Backend: Send + Sync {
         let _ = (dx, dy, button_mask);
     }
 
+    /// A touch contact on the desktop, in the same absolute coordinates as
+    /// [`pointer`], for a far end that takes touch natively (RDP's RDPEI).
+    /// `flags` mirror FreeRDP's FREERDP_TOUCH_DOWN/MOTION/UP/CANCEL, `finger`
+    /// is a per-contact id stable until its up or cancel. Returns whether the
+    /// session took the event: false, with nothing sent, where there is no
+    /// channel to take one — and a false asks for nothing in return. The strict
+    /// path this exists for drops the refused contact and reports that touch is
+    /// unavailable; it does not fall back to the pointer, which is why the
+    /// wording here says nothing about what to do next.
+    /// Defaulted because most backends have no touch channel to have an opinion
+    /// about.
+    fn touch(&self, _flags: i32, _finger: i32, _x: i32, _y: i32) -> crate::events::TouchSend {
+        crate::events::TouchSend::Unavailable
+    }
+
+    /// vento: where the session's touch channel stands, for a client that begins
+    /// taking fingers partway into a session — after the reports that would have
+    /// told it have come and gone unread. `Initializing` is what a backend with no
+    /// channel of its own answers, which a client reads the same as `Unavailable`;
+    /// the two differ only in whether more reports are still to come, which is why
+    /// the state is also an [`Event`].
+    fn touch_state(&self) -> crate::events::Touch {
+        crate::events::Touch::Initializing
+    }
+
     /// `keysym` is an X11 keysym; `key_id` is a stable identity for the
     /// physical key, which pairs a key up with its key down.
     fn key_down(&self, keysym: u32, key_id: i64);

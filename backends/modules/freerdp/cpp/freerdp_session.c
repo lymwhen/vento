@@ -60,6 +60,7 @@
 #include <freerdp/client/cmdline.h>
 #include <freerdp/crypto/certificate.h>
 #include <freerdp/client/disp.h>
+#include <freerdp/client/rdpei.h> /* vento: the touch channel's interface */
 #include <freerdp/channels/rdpgfx.h>
 #include <freerdp/channels/rdpsnd.h>
 #include <freerdp/gdi/gdi.h>
@@ -85,6 +86,9 @@
 #define LOGW(...) vento_log(VENTO_LOG_WARN, TAG, __VA_ARGS__)
 
 #define CMD_RING 512
+/* vento: how long a session waits for the touch channel after the desktop is up
+   before it reports that there is none, rather than that it is still starting. */
+#define TOUCH_SETTLE_MS 3000
 #define MAX_HELD_KEYS 64
 
 enum {
@@ -96,6 +100,10 @@ enum {
     CMD_FOCUS,
     CMD_RESIZE,
     CMD_LAYOUT,
+    CMD_TOUCH, /* vento: a finger as touch, through the RDPEI channel */
+    /* vento: the touch channel's state is worth reporting again: it changed on the
+       channel's own thread, or the pause this end imposed has come off. */
+    CMD_TOUCH_STATE,
 };
 
 typedef struct {
@@ -175,6 +183,31 @@ struct Session {
        event when the channel connects. */
     CliprdrClientContext *cliprdr;
     DispClientContext *disp;
+    /* vento: the touch channel's interface, and whether it is up. Atomic because
+       the interface arrives and goes on the library's dynamic-channel thread, is
+       used on the protocol thread, and is answered for on the caller's thread the
+       moment a touch is queued. `rdpeiState` is the last state reported to the
+       client, so that a channel's loss is reported once rather than from each of
+       the places that get to notice it. */
+    _Atomic int rdpeiOpen;
+    _Atomic(RdpeiClientContext *) rdpei;
+    _Atomic int rdpeiState;
+    /* Whether the far end has asked for touch to pause, from the channel's own
+       suspend and resume PDUs: the channel stays open through it, and its
+       handlers are this session's, so the answer lives here rather than in the
+       library's SuspendInput setting, which this session never sets. */
+    _Atomic int rdpeiPaused;
+    /* Contacts the channel has taken, counted from the ids it hands back. The
+       limit is the client library's own, which the client knows as a constant and
+       enforces before asking, so this counts rather than decides: it is what the
+       log says when a finger is turned away. Atomic because it moves on the
+       protocol thread and is read on the one that answers for a touch. */
+    _Atomic int rdpeiContacts;
+    /* The moment the channel's absence becomes an answer rather than a question,
+       in CLOCK_MONOTONIC milliseconds, and zero once it has been given: a server
+       that never opens the channel sends nothing to wait for, and the client
+       should be told so rather than left initializing. */
+    uint64_t touchDue;
     _Atomic int gfxOpen; /* the graphics pipeline's channel is up */
     /* The capability set the server confirmed from the pipeline's offer: its
        version, and whether that version with its flags enables H.264. */
@@ -373,12 +406,25 @@ static bool releases(int type) {
     return type == CMD_KEY_UP || type == CMD_RELEASE_KEYS;
 }
 
+/* vento: the start and the end of a touch contact, both of which the far end's
+   contact table needs the way it needs a key and its release: losing the end
+   leaves a finger held down at the desktop, and losing the start would let the
+   motions after it open a contact at a place the finger never landed on. Only a
+   contact's motion may go, and only in favour of a later motion of the same one. */
+static bool touchesEdge(const Cmd *c) {
+    return c->type == CMD_TOUCH
+            && (c->a & (FREERDP_TOUCH_DOWN | FREERDP_TOUCH_UP | FREERDP_TOUCH_CANCEL)) != 0;
+}
+
 static bool makeRoom(Session *s, const Cmd *c) {
     int victim = -1;
     unsigned later = 1u << c->type;
     for (int i = (s->head + CMD_RING - 1) % CMD_RING;; i = (i + CMD_RING - 1) % CMD_RING) {
-        const int type = s->ring[i].type;
-        if (type == CMD_KEY_DOWN || (!releases(type) && (later & (1u << type)))) {
+        const Cmd *e = &s->ring[i];
+        const int type = e->type;
+        /* vento: a touch's start and end are never the victim, as a release is not. */
+        const bool guarded = releases(type) || touchesEdge(e);
+        if (!guarded && (type == CMD_KEY_DOWN || (later & (1u << type)))) {
             victim = i;
         }
         later |= 1u << type;
@@ -386,7 +432,7 @@ static bool makeRoom(Session *s, const Cmd *c) {
             break;
         }
     }
-    if (victim < 0 && !releases(c->type)) {
+    if (victim < 0 && !releases(c->type) && !touchesEdge(c)) {
         return false;
     }
     victim = victim < 0 ? s->tail : victim;
@@ -396,6 +442,72 @@ static bool makeRoom(Session *s, const Cmd *c) {
     }
     s->head = (s->head + CMD_RING - 1) % CMD_RING;
     return true;
+}
+
+/* vento: the monotonic clock in milliseconds, for a deadline that is measured
+   from a channel's chance to open rather than from a command's arrival. */
+static uint64_t monoMs(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (uint64_t) now.tv_sec * 1000u + (uint64_t) now.tv_nsec / 1000000u;
+}
+
+/* vento: whether this session can take a finger as touch now: not while it is
+   being watched rather than used, and not before the server has opened the touch
+   channel. Read on the queueing thread to answer at once and again on the
+   protocol thread when the command drains, since the channel can have gone in
+   between. Nothing else decides it, and nothing that is not a touch event follows
+   from a negative answer: where a finger cannot go out as touch it does not go out
+   at all, and no mouse event stands in for one. */
+static int touchReady(Session *s) {
+    return !s->viewOnly && !atomic_load(&s->rdpeiPaused) && atomic_load(&s->rdpeiOpen)
+            && atomic_load(&s->rdpei) != NULL;
+}
+
+/* vento: report the touch channel's state, on change only. The client is not left
+   to infer it from whether a finger was accepted: a channel the server never
+   opened, one the far end has paused, and one that has since closed are different
+   answers about what the user can do, and none of them is an invitation to send a
+   mouse event instead. Called from the library's threads like the other callbacks;
+   the mailbox the callbacks feed does not block on them. */
+#if defined(CHANNEL_RDPEI_CLIENT)
+static void reportTouchState(Session *s, int state, int why) {
+    const int previous = atomic_exchange(&s->rdpeiState, state);
+    if (previous == state) {
+        return;
+    }
+    LOGI("rdpei: touch state %d, reason %d", state, why);
+    s->cb.touch_state(s->cb.user, state, why);
+}
+#endif
+
+/* vento: the state now, with this end's own pause folded in: while the session is
+   view-only nothing at all is sent to the far end, which is a pause the client
+   should hear about for the same reason it hears about the server's. */
+static void syncTouchState(Session *s) {
+#if defined(CHANNEL_RDPEI_CLIENT)
+    if (s->viewOnly) {
+        /* Watched and not used: the channel may be up, but nothing goes out. */
+        reportTouchState(s, VENTO_TOUCH_PAUSED, VENTO_TOUCH_WHY_VIEW_ONLY);
+    } else if (atomic_load(&s->rdpeiPaused)) {
+        /* The far end's own pause, which it lifts when it is ready for fingers. */
+        reportTouchState(s, VENTO_TOUCH_PAUSED, VENTO_TOUCH_WHY_SUSPENDED);
+    } else if (touchReady(s)) {
+        reportTouchState(s, VENTO_TOUCH_READY, VENTO_TOUCH_WHY_NONE);
+    } else if (atomic_load(&s->rdpeiState) == VENTO_TOUCH_READY
+            || atomic_load(&s->rdpeiState) == VENTO_TOUCH_PAUSED) {
+        /* It was there and is not any more: no need to wait to say so. */
+        reportTouchState(s, VENTO_TOUCH_UNAVAILABLE, VENTO_TOUCH_WHY_CLOSED);
+    } else if (s->touchDue && monoMs() >= s->touchDue) {
+        /* The connection has been up long enough that a server meaning to offer
+           the channel would have done it by now: say there is none, rather than
+           leave the client waiting on an initializing it will never hear the end
+           of. */
+        reportTouchState(s, VENTO_TOUCH_UNAVAILABLE, VENTO_TOUCH_WHY_NOT_OFFERED);
+    }
+#else
+    (void) s;
+#endif
 }
 
 static void post(Session *s, const Cmd *c) {
@@ -417,6 +529,29 @@ static void post(Session *s, const Cmd *c) {
             pthread_mutex_unlock(&s->lock);
             SetEvent(s->wake);
             return;
+        }
+    }
+    /* vento: the same for a finger's motion, and only with a motion of the same
+       finger that is already queued, so that a contact is never moved before it
+       has been put down and never left behind by the close that came after it.
+       The channel folds every contact's newest place into one frame per drain on
+       its own accord; what merging here saves is the ring's room, which a flung
+       finger would otherwise spend on the places it has already left. */
+    if (c->type == CMD_TOUCH && (c->a & FREERDP_TOUCH_MOTION) && s->head != s->tail) {
+        for (int i = (s->head + CMD_RING - 1) % CMD_RING;; i = (i + CMD_RING - 1) % CMD_RING) {
+            const Cmd *e = &s->ring[i];
+            if (e->type == CMD_TOUCH && e->b == c->b) {
+                if (e->a & FREERDP_TOUCH_MOTION) {
+                    s->ring[i] = *c;
+                    pthread_mutex_unlock(&s->lock);
+                    SetEvent(s->wake);
+                    return;
+                }
+                break; /* its own down is queued: this motion has to follow it */
+            }
+            if (i == s->tail) {
+                break;
+            }
         }
     }
     bool kept = true;
@@ -790,7 +925,13 @@ static int buildLayout(const int32_t *rects, int n, int scale, DISPLAY_CONTROL_M
         m->Top = y[i] - y[0];
         m->Width = (UINT32) w[i];
         m->Height = (UINT32) h[i];
-        m->Orientation = ORIENTATION_LANDSCAPE;
+        /* vento: read off the size rather than passed in as its own setting. The
+           desktop's shape and its orientation are one fact about one monitor, and
+           the config would otherwise have two fields that can be made to disagree
+           with each other -- which the server, asked to rotate a desktop it is
+           also told the size of, would have to resolve. The crate turns the pair
+           for the connection's Orientation row, so this follows it. */
+        m->Orientation = h[i] > w[i] ? ORIENTATION_PORTRAIT : ORIENTATION_LANDSCAPE;
         /* The connection's scale, not 100: a layout restates everything, so
            the default would undo the scale the session was opened with. */
         m->DesktopScaleFactor = (UINT32) scale;
@@ -1159,6 +1300,11 @@ static UINT onDisplayControlCaps(DispClientContext *disp, UINT32 maxMonitors, UI
     return CHANNEL_RC_OK;
 }
 
+#if defined(CHANNEL_RDPEI_CLIENT)
+static UINT onRdpeiSuspend(RdpeiClientContext *context);
+static UINT onRdpeiResume(RdpeiClientContext *context);
+#endif
+
 /* A channel's interface arrives in an event rather than from a call, so the
    pointer is kept: this is the only place it is passed. */
 static void onChannelConnected(void *context, const ChannelConnectedEventArgs *e) {
@@ -1183,8 +1329,66 @@ static void onChannelConnected(void *context, const ChannelConnectedEventArgs *e
         s->disp = (DispClientContext *) e->pInterface;
         s->disp->custom = s;
         s->disp->DisplayControlCaps = onDisplayControlCaps;
+#if defined(CHANNEL_RDPEI_CLIENT)
+    } else if (strcmp(e->name, RDPEI_DVC_CHANNEL_NAME) == 0) {
+        /* vento: the client context's own field, which the library's common
+           handler would set for us had this shim used it (it sets gfx, cliprdr
+           and disp here instead), and an atomic copy of it for the protocol
+           thread to read. The interface's `custom` is ours to use — the channel
+           never reads it — and the library's own handler leaves its suspend and
+           resume callbacks unset, so this session installs its own: the far end's
+           pause has to reach the client as the pause it is, since the only thing
+           a client may do about it is stop sending and say so. */
+        RdpeiClientContext *rdpei = (RdpeiClientContext *) e->pInterface;
+        s->ctx->client.rdpei = rdpei;
+        atomic_store(&s->rdpei, rdpei);
+        rdpei->custom = s;
+        rdpei->SuspendTouch = onRdpeiSuspend;
+        rdpei->ResumeTouch = onRdpeiResume;
+        atomic_store(&s->rdpeiOpen, 1);
+        atomic_store(&s->rdpeiContacts, 0); /* a reopened channel is a new table */
+        LOGI("rdpei: the server opened the touch channel (protocol 0x%08x)",
+             rdpei->GetVersion ? rdpei->GetVersion(rdpei) : 0u);
+        /* Reported by the protocol thread rather than here, so that the client
+           hears of a channel it is being given after it hears of the connection
+           the channel belongs to, in the order the rest of a session's news is
+           told in. */
+        {
+            const Cmd c = {CMD_TOUCH_STATE, 0, 0, 0, NULL, 0};
+            post(s, &c);
+        }
+#endif
     }
 }
+
+/* vento: the far end's two notices about the touch channel, and the only two
+   things that may be done in them: remember, and wake the protocol thread, which
+   reports the state and lets the contacts that were open be closed in order. */
+#if defined(CHANNEL_RDPEI_CLIENT)
+static UINT onRdpeiSuspend(RdpeiClientContext *context) {
+    Session *s = context && context->custom ? (Session *) context->custom : NULL;
+    if (!s) {
+        return CHANNEL_RC_OK;
+    }
+    LOGI("rdpei: the server paused touch input");
+    atomic_store(&s->rdpeiPaused, 1);
+    const Cmd c = {CMD_TOUCH_STATE, 0, 0, 0, NULL, 0};
+    post(s, &c);
+    return CHANNEL_RC_OK;
+}
+
+static UINT onRdpeiResume(RdpeiClientContext *context) {
+    Session *s = context && context->custom ? (Session *) context->custom : NULL;
+    if (!s) {
+        return CHANNEL_RC_OK;
+    }
+    LOGI("rdpei: the server resumed touch input");
+    atomic_store(&s->rdpeiPaused, 0);
+    const Cmd c = {CMD_TOUCH_STATE, 0, 0, 0, NULL, 0};
+    post(s, &c);
+    return CHANNEL_RC_OK;
+}
+#endif
 
 static void onChannelDisconnected(void *context, const ChannelDisconnectedEventArgs *e) {
     rdpContext *ctx = (rdpContext *) context;
@@ -1202,6 +1406,20 @@ static void onChannelDisconnected(void *context, const ChannelDisconnectedEventA
         s->disp = NULL;
         s->canResize = 0;
         atomic_store(&s->dispMonitors, 0);
+#if defined(CHANNEL_RDPEI_CLIENT)
+    } else if (strcmp(e->name, RDPEI_DVC_CHANNEL_NAME) == 0) {
+        s->ctx->client.rdpei = NULL; /* vento: see the connected handler */
+        atomic_store(&s->rdpei, NULL); /* vento: see the connected handler */
+        atomic_store(&s->rdpeiOpen, 0);
+        /* vento: whatever was on the channel went with it, and a channel that
+           opens again is a new table: the fingers held now are not put on it. */
+        atomic_store(&s->rdpeiContacts, 0);
+        atomic_store(&s->rdpeiPaused, 0);
+        {
+            const Cmd c = {CMD_TOUCH_STATE, 0, 0, 0, NULL, 0};
+            post(s, &c);
+        }
+#endif
     }
 }
 
@@ -1659,6 +1877,107 @@ static void doPointer(Session *s, int x, int y, UINT16 mask) {
     }
 }
 
+/* vento: one finger's event, on the protocol thread, sent through the touch
+   channel's own interface rather than through the client library's touch entry.
+   That entry, freerdp_client_handle_touch, keeps a contact table of its own and,
+   when there is no channel to take a finger, sends the finger as a mouse move and
+   a button press instead. A session asked for touch or nothing cannot route a
+   finger through a function whose nothing is a mouse click, so what it would have
+   called is called here: the channel's TouchBegin, TouchUpdate, TouchEnd and
+   TouchCancel, which keep the same contact table (a finger's external id mapped to
+   the contact the server is told of) and write the same frames.
+ *
+ * Pressure, contact area and orientation would go through TouchRawEvent, which the
+ * channel also offers. They are not used: a finger on glass is a place, and a
+ * touchscreen's pressure and size are either absent or invented by the device, and
+ * a value made up here would reach the far end as a measurement. */
+#if defined(CHANNEL_RDPEI_CLIENT)
+/* A contact's place, inside the desktop: a finger that has slid off the edge of
+   the picture is still a finger on the desktop at the edge of it, and a
+   coordinate past the desktop means nothing to the far end's touch engine. */
+static void clampToDesktop(Session *s, int *x, int *y) {
+    const int w = s->fbW > 0 ? s->fbW : 1;
+    const int h = s->fbH > 0 ? s->fbH : 1;
+    if (*x < 0) {
+        *x = 0;
+    } else if (*x >= w) {
+        *x = w - 1;
+    }
+    if (*y < 0) {
+        *y = 0;
+    } else if (*y >= h) {
+        *y = h - 1;
+    }
+}
+
+/* vento: one contact less, and never below none: a close the channel did not
+   recognise still means this end is not holding that finger any more. */
+static void noteContactClosed(Session *s) {
+    if (atomic_load(&s->rdpeiContacts) > 0) {
+        atomic_fetch_sub(&s->rdpeiContacts, 1);
+    }
+}
+#endif
+
+static void doTouch(Session *s, int flags, int finger, int x, int y) {
+#if defined(CHANNEL_RDPEI_CLIENT)
+    RdpeiClientContext *rdpei = atomic_load(&s->rdpei);
+    if (!touchReady(s) || rdpei == NULL) {
+        return;
+    }
+    clampToDesktop(s, &x, &y);
+    int contactId = -1;
+    UINT error;
+    if (flags & FREERDP_TOUCH_DOWN) {
+        if (rdpei->TouchBegin == NULL) {
+            return;
+        }
+        error = rdpei->TouchBegin(rdpei, finger, x, y, &contactId);
+        /* The channel answers a finger it has no room for with no error and no
+           contact id, which is the only way it says so. */
+        if (error == CHANNEL_RC_OK && contactId >= 0) {
+            atomic_fetch_add(&s->rdpeiContacts, 1);
+        } else if (error == CHANNEL_RC_OK) {
+            LOGW("rdpei: the channel holds no more contacts, so finger %d is dropped",
+                 finger);
+        }
+    } else if (flags & FREERDP_TOUCH_UP) {
+        if (rdpei->TouchEnd == NULL) {
+            return;
+        }
+        error = rdpei->TouchEnd(rdpei, finger, x, y, &contactId);
+        if (error == CHANNEL_RC_OK && contactId >= 0) {
+            noteContactClosed(s);
+        }
+    } else if (flags & FREERDP_TOUCH_CANCEL) {
+        if (rdpei->TouchCancel == NULL) {
+            return;
+        }
+        error = rdpei->TouchCancel(rdpei, finger, x, y, &contactId);
+        if (error == CHANNEL_RC_OK && contactId >= 0) {
+            noteContactClosed(s);
+        }
+    } else if (flags & FREERDP_TOUCH_MOTION) {
+        if (rdpei->TouchUpdate == NULL) {
+            return;
+        }
+        error = rdpei->TouchUpdate(rdpei, finger, x, y, &contactId);
+    } else {
+        return;
+    }
+    if (error != CHANNEL_RC_OK) {
+        LOGW("rdpei: the channel refused a contact (finger %d, flags 0x%x, 0x%08x)",
+             finger, flags, error);
+    }
+#else
+    (void) s;
+    (void) flags;
+    (void) finger;
+    (void) x;
+    (void) y;
+#endif
+}
+
 static void doClipboard(Session *s, WCHAR *text, size_t len) {
     pthread_mutex_lock(&s->lock);
     free(s->clipOut);
@@ -1774,6 +2093,14 @@ static void drainCommands(Session *s) {
             case CMD_FOCUS: doFocus(s, c.a); break;
             case CMD_RESIZE: doResize(s, c.a, c.b); break;
             case CMD_LAYOUT: doLayout(s); break;
+            /* vento: x and y share c.c, high and low halves, the way the ring
+               carries a second pair nowhere else needing it. */
+            case CMD_TOUCH:
+                doTouch(s, c.a, c.b, (int) (c.c >> 32), (int) (c.c & 0xFFFFFFFFu));
+                break;
+            case CMD_TOUCH_STATE: /* vento */
+                syncTouchState(s);
+                break;
             default: break;
         }
         free(c.text);
@@ -1964,6 +2291,12 @@ static BOOL onPostConnect(freerdp *instance) {
          freerdp_settings_get_bool(settings, FreeRDP_UnicodeInput) ? "yes" : "no");
 
     s->connected = 1;
+    /* vento: the touch channel's chance to be there is timed from here, since a
+       server that means to take fingers opens it during the activation this
+       follows; three seconds covers a slow one and is short enough that a client
+       is not left saying "initializing" over a desktop it can see. */
+    s->touchDue = monoMs() + TOUCH_SETTLE_MS;
+    syncTouchState(s);
     s->cb.connected(s->cb.user, (int) w, (int) h);
     return TRUE;
 }
@@ -2166,6 +2499,21 @@ static void applySettings(Session *s, rdpSettings *settings) {
        speed measurement this protocol has. */
     freerdp_settings_set_bool(settings, FreeRDP_NetworkAutoDetect, TRUE);
 
+    /* vento: offer the touch channel. The library registers rdpei from the first
+       of these when it loads the channels before connecting (the second is what
+       the desktop clients' own command line sets with +multitouch), so a server
+       that takes touch is given the fingers as touch and one that does not costs
+       nothing: the channel never opens, every touch is answered with a refusal,
+       and the client says so rather than sending a finger some other way.
+
+       The gestures setting is left off on purpose. It is not the channel's and
+       never reaches the wire: it is the switch by which a client's own input
+       handling turns fingers into gestures locally, which is the thing this
+       session must not do, since the far end is the one that knows what a pair of
+       travelling contacts means for the window underneath them. */
+    freerdp_settings_set_bool(settings, FreeRDP_MultiTouchInput, TRUE);
+    freerdp_settings_set_bool(settings, FreeRDP_MultiTouchGestures, FALSE);
+
     /* The monitor layout, which a scale other than 100 needs as much as a
        second screen does. Two library conditions gate the block carrying each
        monitor's scale factors: the layout is only written under UseMultimon,
@@ -2198,7 +2546,13 @@ static void applySettings(Session *s, rdpSettings *settings) {
                 m->orig_screen = i;
                 m->attributes.physicalWidth = 0;
                 m->attributes.physicalHeight = 0;
-                m->attributes.orientation = 0;
+                /* vento: the same rule as the graphics layout above, and the same
+                   reason: this is the monitor block of the connection sequence, and
+                   a session opened for a tall desktop says so here too. FreeRDP's
+                   ORIENTATION_* are the spec's clockwise degrees (landscape 0,
+                   portrait 90), so the constant goes to the wire as it stands. */
+                m->attributes.orientation =
+                        s->height > s->width ? ORIENTATION_PORTRAIT : ORIENTATION_LANDSCAPE;
                 m->attributes.desktopScaleFactor = (UINT32) s->scale;
                 m->attributes.deviceScaleFactor = (UINT32) s->scale;
             }
@@ -2285,6 +2639,13 @@ static void *protocolThread(void *arg) {
            auto-reset, and an event left signalled makes this loop spin. */
         ResetEvent(s->wake);
         drainCommands(s);
+        /* vento: the touch channel's deadline, checked on the thread that reports
+           its state and on no timer of its own: this wait already ends once a
+           second whatever else happens, and the report is a single line. */
+        if (s->touchDue && monoMs() >= s->touchDue) {
+            s->touchDue = 0;
+            syncTouchState(s);
+        }
         if (!freerdp_check_event_handles(ctx)) {
             break;
         }
@@ -2294,6 +2655,11 @@ static void *protocolThread(void *arg) {
     const int asked = s->quit;
     pthread_mutex_unlock(&s->lock);
     s->connected = 0;
+    /* vento: before the disconnect, since no callback may follow `closed` and the
+       channel's own close comes with it: the client is told there is nothing to
+       send fingers to while there is still a connection to say it over. */
+    s->touchDue = 0;
+    syncTouchState(s);
 
     freerdp_disconnect(ctx->instance);
     const UINT32 err = freerdp_get_last_error(ctx);
@@ -2403,6 +2769,10 @@ vento_session *vento_freerdp_create(const vento_freerdp_config *cfg, const vento
     vento_sound_init(&s->audio, cfg->audio);
     s->base.ops = &OPS;
     s->cb = *cb;
+    /* vento: the touch channel's state is unknown until the connection reaches
+       the point where it would have opened, and saying so is what lets a client
+       tell "not yet" from "there is none". */
+    atomic_store(&s->rdpeiState, VENTO_TOUCH_INITIALIZING);
     pthread_mutex_init(&s->lock, NULL);
     pthread_cond_init(&s->cond, NULL);
     {
@@ -2574,6 +2944,46 @@ static void op_pointer(vento_session *base, int x, int y, int buttonMask) {
     post(sessionOfBase(base), &c);
 }
 
+/* vento: whether the session queued a touch, or why it did not. Nothing follows
+   from a refusal but the saying of it: the client drops that finger, and no mouse
+   event is sent in its place or after it. Answered on the caller's thread from the
+   channel's state, so that a finger is never aimed at a channel that has gone and
+   so that the fullness of a table is known at the landing rather than after it. */
+static int op_touch(vento_session *base, int flags, int finger, int x, int y) {
+    Session *s = sessionOfBase(base);
+    if (!touchReady(s)) {
+        return VENTO_TOUCH_NO;
+    }
+#if defined(CHANNEL_RDPEI_CLIENT)
+    /* The channel's table holds a limited number of contacts, and this is the
+       only place a refusal of the sixth can reach the client as an answer rather
+       than as silence. The limit is the client library's own public one; the
+       channel's table is larger, so a finger turned away here was never going to
+       fit anything downstream. */
+    if ((flags & FREERDP_TOUCH_DOWN)
+            && atomic_load(&s->rdpeiContacts) >= FREERDP_MAX_TOUCH_CONTACTS) {
+        /* The name for it is the point: the channel is up and the fingers it has
+           are still there, so the client says the table is full rather than that
+           the touch has gone. */
+        LOGW("rdpei: %d contacts are already open, so finger %d is refused",
+             FREERDP_MAX_TOUCH_CONTACTS, finger);
+        return VENTO_TOUCH_FULL;
+    }
+#endif
+    const INT64 packed = ((INT64) (unsigned) x << 32) | (unsigned) y;
+    Cmd c = {CMD_TOUCH, flags, finger, packed, NULL, 0};
+    post(s, &c);
+    return VENTO_TOUCH_OK;
+}
+
+/* vento: where the touch channel stands, in the `VENTO_TOUCH_*` the session
+   reports. A client reads it once when it starts taking fingers, since a channel
+   that opened and closed while it was not listening has nothing left to tell it,
+   and the state it is in now is what the next finger will meet. */
+static int op_touch_state(vento_session *base) {
+    return atomic_load(&sessionOfBase(base)->rdpeiState);
+}
+
 static void op_key_down(vento_session *base, uint32_t keysym, int64_t keyId) {
     Cmd c = {CMD_KEY_DOWN, (int) keysym, 0, keyId, NULL, 0};
     post(sessionOfBase(base), &c);
@@ -2597,6 +3007,12 @@ static void op_focus(vento_session *base, bool focused) {
 static void op_view_only(vento_session *base, bool viewOnly) {
     Session *s = sessionOfBase(base);
     s->viewOnly = viewOnly;
+    /* vento: touch stops being available the way everything else does, and the
+       client hears it as the pause it is rather than learning it from a finger
+       that went nowhere; the contacts on the channel are closed by the same
+       report that makes it. */
+    const Cmd state = {CMD_TOUCH_STATE, 0, 0, 0, NULL, 0};
+    post(s, &state);
     if (s->viewOnly) {
         /* Keys held at the far end were pressed by this session, so it
            releases them when it stops sending input. */
@@ -2876,4 +3292,7 @@ static const vento_session_ops OPS = {
         .destroy = op_destroy,
         .request_layout = op_request_layout,
         .decoder_status = op_decoder_status,
+        .touch = op_touch, /* vento */
+        .touch_state = op_touch_state, /* vento */
 };
+

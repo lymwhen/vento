@@ -20,7 +20,7 @@
 //! none of their libraries; each backend crate loads its own ([`library`]).
 
 use crate::backend::{Backend, ConnectionFact, Credentials, Facts, Monitor, Picture, Traffic};
-use crate::events::{Encryption, Identity, Mailbox, Severity};
+use crate::events::{Encryption, Identity, Mailbox, Severity, Touch, TouchSend};
 use crate::kind::Connect;
 use crate::options::Options;
 use std::ffi::{CStr, CString};
@@ -145,6 +145,11 @@ extern "C" fn cb_status(user: *mut c_void, text: *const c_char) {
     unsafe { mailbox(user) }.on_status(Some(&unsafe { string(text) }));
 }
 
+// vento: the touch channel's state, `VENTO_TOUCH_*`.
+extern "C" fn cb_touch_state(user: *mut c_void, state: c_int, why: c_int) {
+    unsafe { mailbox(user) }.on_touch(Touch::from_c(state), why);
+}
+
 extern "C" fn cb_clipboard(user: *mut c_void, utf8: *const c_char) {
     unsafe { mailbox(user) }.on_clipboard(&unsafe { string(utf8) });
 }
@@ -231,6 +236,7 @@ fn callbacks(user: *mut c_void) -> ffi::vento_callbacks {
         message: Some(cb_message),
         closed: Some(cb_closed),
         status: Some(cb_status),
+        touch_state: Some(cb_touch_state), /* vento */
     }
 }
 
@@ -367,6 +373,25 @@ impl CSession {
 
     fn pointer(&self, x: i32, y: i32, mask: i32) {
         self.call((), || unsafe { ((*self.ops()).pointer.unwrap())(self.session, x, y, mask) })
+    }
+
+    // vento: an optional member: Unavailable, with nothing sent, where the table
+    // predates it or the backend has no touch channel to put a finger on.
+    fn touch(&self, flags: i32, finger: i32, x: i32, y: i32) -> TouchSend {
+        self.call(TouchSend::Unavailable, || match optional!(self.ops(), touch) {
+            Some(touch) => TouchSend::from_c(unsafe { touch(self.session, flags, finger, x, y) }),
+            None => TouchSend::Unavailable,
+        })
+    }
+
+    // vento: a table that ends before the member is a backend with no touch
+    // channel, which is Initializing's other meaning; the answer a client acts
+    // on is the same either way, since neither takes a finger.
+    fn touch_state(&self) -> Touch {
+        self.call(Touch::Initializing, || match optional!(self.ops(), touch_state) {
+            Some(state) => Touch::from_c(unsafe { state(self.session) }),
+            None => Touch::Initializing,
+        })
     }
 
     fn key_down(&self, keysym: u32, key_id: i64) {
@@ -697,6 +722,18 @@ impl CBackend {
 impl Backend for CBackend {
     fn pointer(&self, x: i32, y: i32, button_mask: i32) {
         self.session.pointer(x, y, button_mask & 0x1ff);
+    }
+
+    // vento: the touch event the trait asked for. A backend with no channel for one
+    // answers Unavailable, which asks for nothing in return: the finger is dropped.
+    fn touch(&self, flags: i32, finger: i32, x: i32, y: i32) -> TouchSend {
+        self.session.touch(flags, finger, x, y)
+    }
+
+    // vento: the C session's channel state, for a client that asks rather than
+    // waits for the event.
+    fn touch_state(&self) -> Touch {
+        self.session.touch_state()
     }
 
     fn key_down(&self, keysym: u32, key_id: i64) {

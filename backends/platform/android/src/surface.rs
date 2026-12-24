@@ -97,6 +97,19 @@ pub const NATIVES: &[Native] = &[
         descriptor: "(JIII)V",
         params: &["handle", "dx", "dy", "buttonMask"],
     },
+    // vento: the RDP backends' touch event; the answer is the header's
+    // VENTO_TOUCH_OK or the reason it is not.
+    Native {
+        name: "touch",
+        descriptor: "(JIIII)I",
+        params: &["handle", "flags", "finger", "x", "y"],
+    },
+    // vento: the touch channel's state, as the header's VENTO_TOUCH_*.
+    Native {
+        name: "touchState",
+        descriptor: "(J)I",
+        params: &["handle"],
+    },
     Native {
         name: "keyDown",
         descriptor: "(JIJ)V",

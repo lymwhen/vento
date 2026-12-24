@@ -167,6 +167,29 @@ public final class CursorController implements MouseSink {
     }
 
     /**
+     * vento: put the cursor somewhere without asking the window to follow it, which
+     * is what a finger in {@code TouchMode.DIRECT} does. {@link #setPosition} is the
+     * centre-follow, and the centre-follow is the touchpad's whole trick for reaching
+     * past the edge of the screen: a finger aimed at a point it can already see does
+     * not want that point to move out from under it, and sliding the desktop would
+     * mean the place it pressed is no longer the place it pressed. Only this end's
+     * cursor moves, and the far end is told where it is, exactly as a move would.
+     *
+     * <p>Nothing here re-centres, so the focus the viewport derives its origin from
+     * stands: a pan made by {@link Viewport#panBy} survives, which is how a desktop
+     * bigger than the window is navigated in this mode at all.
+     */
+    public void placeAt(float dx, float dy) {
+        if (relative) {
+            return; // the far end owns the cursor, and this end's x and y are stale
+        }
+        x = Viewport.clamp(dx, 0, viewport.desktopWidth() - 1);
+        y = Viewport.clamp(dy, 0, viewport.desktopHeight() - 1);
+        post();
+        changed();
+    }
+
+    /**
      * The window the desktop gets has changed shape (an overlay came up, the
      * IME appeared, a system bar went away), and the picture must not jump.
      *

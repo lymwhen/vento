@@ -64,6 +64,9 @@ final class KeyIcons {
     static final String KEYBOARD = "keyboard";
     static final String MOUSE = "mouse";
     static final String GRIP = "grip";
+    // vento: the two the direct-touch toolbar adds; see PanKnob and TapRegions.
+    static final String MODE = "mode";
+    static final String PAN = "pan";
 
     private static final Map<String, Icon> CACHE = new HashMap<>();
 
@@ -103,6 +106,10 @@ final class KeyIcons {
             case KEYBOARD -> new Icon(keyboard(), 0.09f);
             case MOUSE -> new Icon(mouse(), 0.09f);
             case GRIP -> new Icon(grip(), 0.09f);
+        // vento: the direct-touch toolbar's two. The mode glyph is stroked
+        // like the cursor it replaces, the pan one like the arrow it invites.
+        case MODE -> new Icon(tap(), 0.09f);
+        case PAN -> new Icon(pan(), 0.10f);
             default -> null;
         };
     }
@@ -312,6 +319,44 @@ final class KeyIcons {
     }
 
     /** Two bars: the handle the column is dragged by. */
+    /** vento: a cursor arrow with a tap landing beside it: the mode switch,
+     *  which is about who the finger is, pointer or touch. */
+    private static Path tap() {
+        final Path p = new Path();
+        p.moveTo(0.14f, 0.08f);
+        p.lineTo(0.14f, 0.56f);
+        p.lineTo(0.28f, 0.44f);
+        p.lineTo(0.38f, 0.62f);
+        p.lineTo(0.46f, 0.57f);
+        p.lineTo(0.36f, 0.40f);
+        p.lineTo(0.52f, 0.40f);
+        p.close();
+        p.addCircle(0.70f, 0.68f, 0.17f, Path.Direction.CW);
+        return p;
+    }
+
+    /** vento: four arrowheads off a cross: the pan, the only thing the knob does. */
+    private static Path pan() {
+        final Path p = new Path();
+        p.moveTo(0.50f, 0.10f);
+        p.lineTo(0.50f, 0.90f);
+        p.moveTo(0.10f, 0.50f);
+        p.lineTo(0.90f, 0.50f);
+        p.moveTo(0.36f, 0.24f);
+        p.lineTo(0.50f, 0.10f);
+        p.lineTo(0.64f, 0.24f);
+        p.moveTo(0.36f, 0.76f);
+        p.lineTo(0.50f, 0.90f);
+        p.lineTo(0.64f, 0.76f);
+        p.moveTo(0.24f, 0.36f);
+        p.lineTo(0.10f, 0.50f);
+        p.lineTo(0.24f, 0.64f);
+        p.moveTo(0.76f, 0.36f);
+        p.lineTo(0.90f, 0.50f);
+        p.lineTo(0.76f, 0.64f);
+        return p;
+    }
+
     private static Path grip() {
         final Path p = new Path();
         p.moveTo(0.26f, 0.40f);

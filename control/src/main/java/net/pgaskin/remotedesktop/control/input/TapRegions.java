@@ -46,6 +46,12 @@ public final class TapRegions {
     public static final String KEYBOARD = "keyboard";
     public static final String MOUSE = "mouse";
 
+    /* vento: the two the toolbar gained for the input modes. They are host words
+       in the same namespace as the four above and reach the same one handler;
+       they are deliberately not bands of the glass, only buttons of the column. */
+    public static final String MODE = "mode";
+    public static final String PAN = "pan";
+
     private final List<Region> regions;
 
     public TapRegions(Region... regions) {

@@ -149,6 +149,97 @@ impl Severity {
     }
 }
 
+/// A session's touch channel, `VENTO_TOUCH_*`: what may be done with a finger
+/// right now. No state here means a finger may be sent some other way — the
+/// strict path the channel exists to allow has no other way to send one.
+/// `Ready` is the only state a finger goes out in; refused, a client drops that
+/// contact and says why rather than emulating it with the pointer.
+///
+/// Reported both as an event and as a polled answer because the channel's life
+/// and the client's listening are not the same span: a channel that opened and
+/// closed while nobody was reading the queue has still told the client something
+/// it needs to know before it takes a finger.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Touch {
+    /// No channel: none was offered, it failed, or it has gone since.
+    Unavailable,
+    /// The session has not reached the point where the channel's state is known.
+    Initializing,
+    /// Open, and taking contacts.
+    Ready,
+    /// Held: by the far end's own pause, or by this end watching rather than
+    /// using the desktop. A contact may still owe its close.
+    Paused,
+}
+
+impl Touch {
+    /// Why a channel is in the state it is, for the user to be told; never a
+    /// thing to act on. The numbers are the header's `VENTO_TOUCH_WHY_*`.
+    pub const NONE: i32 = 0;
+    pub const NOT_OFFERED: i32 = 1;
+    pub const CLOSED: i32 = 2;
+    pub const SEND_FAILED: i32 = 3;
+    pub const VIEW_ONLY: i32 = 4;
+    pub const SUSPENDED: i32 = 5;
+
+    /// As the number the C table and the interface carry, the header's enum.
+    pub fn as_c(self) -> i32 {
+        match self {
+            Touch::Unavailable => 0,
+            Touch::Initializing => 1,
+            Touch::Ready => 2,
+            Touch::Paused => 3,
+        }
+    }
+
+    pub fn from_c(value: i32) -> Touch {
+        match value {
+            1 => Touch::Initializing,
+            2 => Touch::Ready,
+            3 => Touch::Paused,
+            _ => Touch::Unavailable,
+        }
+    }
+}
+
+/// What a session answered a touch event with: the header's `VENTO_TOUCH_OK` and
+/// its three refusals. Only `Sent` sent anything, and no refusal asks for a
+/// replacement — `Full` is not a lost channel but the eleventh finger on a
+/// channel holding ten, which is the one case a plain yes-or-no could not tell
+/// apart from the channel being gone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TouchSend {
+    /// The event went out as touch.
+    Sent,
+    /// The channel takes no fingers in its state right now.
+    Unavailable,
+    /// It holds as many contacts as it can.
+    Full,
+    /// It would not take this event.
+    Error,
+}
+
+impl TouchSend {
+    pub fn from_c(value: i32) -> TouchSend {
+        match value {
+            0 => TouchSend::Sent,
+            2 => TouchSend::Full,
+            3 => TouchSend::Error,
+            _ => TouchSend::Unavailable,
+        }
+    }
+
+    /// As the number the trait and the JNI carry, which is the header's.
+    pub fn as_c(self) -> i32 {
+        match self {
+            TouchSend::Sent => 0,
+            TouchSend::Unavailable => 1,
+            TouchSend::Full => 2,
+            TouchSend::Error => 3,
+        }
+    }
+}
+
 /// The remote cursor's shape, `R, G, B, A` bytes with alpha from the
 /// protocol's mask, and the hotspot as a positive offset into it.
 ///
@@ -241,6 +332,12 @@ pub enum Event {
     /// line on the connecting screen, or `None` to clear it. A window drops
     /// it on `Connected` and `Closed`.
     Status(Option<String>),
+    /// vento: the session's touch channel changed state, with the reason for it
+    /// beside it (`Touch::NOT_OFFERED` and friends) for a client to show rather
+    /// than act on. Only a backend with a touch channel of its own ever sends it,
+    /// so a session that never mentions one is a session with none rather than one
+    /// that has not been asked.
+    Touch { state: Touch, why: i32 },
     /// Terminal, and the last event a session sends. `detail` is empty for a
     /// requested disconnect.
     Closed { detail: String },
@@ -263,6 +360,7 @@ impl Event {
                 | Event::Clipboard(_)
                 | Event::Sound(_)
                 | Event::Status(_)
+                | Event::Touch { .. }
         )
     }
 }
@@ -322,6 +420,8 @@ struct Inner {
     height: usize,
     state: State,
     pointer_relative: bool,
+    /// vento: the touch channel, as last reported; see [`Mailbox::touch`].
+    touch: Touch,
     /// `AcceptBell`, for the backends that have it; see
     /// [`Mailbox::accept_bell`].
     accept_bell: bool,
@@ -347,6 +447,7 @@ impl Mailbox {
                 height: 0,
                 state: State::Connecting,
                 pointer_relative: false,
+                touch: Touch::Initializing,
                 accept_bell: true,
             }),
             ready: Condvar::new(),
@@ -359,7 +460,9 @@ impl Mailbox {
             let mut inner = self.inner.lock().unwrap();
             // Checked under the lock that queues `Closed`, or a sound checked
             // just before `Closed` arrived could be queued after it.
-            if matches!(event, Event::Sound(_) | Event::Status(_)) && inner.state == State::Closed {
+            if matches!(event, Event::Sound(_) | Event::Status(_) | Event::Touch { .. })
+                && inner.state == State::Closed
+            {
                 return;
             }
             match &event {
@@ -373,6 +476,7 @@ impl Mailbox {
                     inner.height = *height;
                 }
                 Event::PointerMode { relative } => inner.pointer_relative = *relative,
+                Event::Touch { state, .. } => inner.touch = *state,
                 Event::Closed { .. } => inner.state = State::Closed,
                 _ => {}
             }
@@ -442,6 +546,16 @@ impl Mailbox {
 
     pub fn pointer_relative(&self) -> bool {
         self.inner.lock().unwrap().pointer_relative
+    }
+
+    /// vento: the touch channel's state, as far as the events read so far say.
+    /// `Initializing` is what is answered before any has arrived, which is also
+    /// what a session with no touch channel at all will go on answering; a client
+    /// that treats anything but `Ready` as "no fingers" loses nothing by the
+    /// difference, and `Backend::touch_state` gives the session's own answer for a
+    /// client that needs the one the backend has rather than the one it has read.
+    pub fn touch(&self) -> Touch {
+        self.inner.lock().unwrap().touch
     }
 
     /// How many `frame_end`s have arrived, including empty ones.
@@ -564,6 +678,12 @@ impl Mailbox {
     pub fn on_status(&self, text: Option<&str>) {
         let text = text.filter(|t| !t.is_empty()).map(str::to_string);
         self.push(Event::Status(text));
+    }
+
+    /// vento: the touch channel's state. Dropped once the session has closed, like
+    /// a status: a report about a channel that went with it is not news.
+    pub fn on_touch(&self, touch: Touch, why: i32) {
+        self.push(Event::Touch { state: touch, why });
     }
 
     pub fn on_credentials_needed(&self, needs_user: bool) {

@@ -14,7 +14,8 @@
 
 use api::c::{Behaviour, CSession, start};
 use api::backend::{Backend, ConnectionFact, Field, Traffic};
-use api::rdp::{desktop_size, monitor_count};
+// vento: orient_size, for the connection's screen shape.
+use api::rdp::{desktop_size, monitor_count, orient_size};
 use api::kind::{CONNECT_TIMEOUT_MS, Connect, Kind, Platform};
 use api::options::Options;
 use std::ffi::CString;
@@ -79,6 +80,11 @@ fn create(c: &Connect) -> Result<std::sync::Arc<dyn Backend>, String> {
     let o = c.options;
     let (domain, user) = c.domain_and_user();
     let (width, height) = desktop_size(o.get("DesktopSize"), c.screen, c.last_size);
+    // vento: the connection's shape, which is one of the two things its
+    // `Orientation` row answers. The C is not told: it reads the orientation back off
+    // the pair below, so the desktop's size and the desktop's orientation cannot be
+    // made to disagree by one of them being set and the other not.
+    let (width, height) = orient_size(o.get("Orientation"), (width, height));
     // The library sets up a certificate store here at connect and fails to
     // connect without a path for one. The store is never used.
     let store = c.dirs.state.join("freerdp");
@@ -123,7 +129,13 @@ fn create(c: &Connect) -> Result<std::sync::Arc<dyn Backend>, String> {
         video: std::ptr::null(),
         audio: std::ptr::null(),
     };
-    log::info!("connecting to {} ({}x{})", c.address, width, height);
+    log::info!(
+        "connecting to {} ({}x{}, orientation {})",
+        c.address,
+        width,
+        height,
+        o.get("Orientation")
+    );
     let backend = start(
         c,
         &BEHAVIOUR,

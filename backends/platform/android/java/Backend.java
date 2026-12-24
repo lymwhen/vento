@@ -115,6 +115,19 @@ public interface Backend {
         default void soundSwitch(int soundSwitch, boolean enabled, boolean playing) {
         }
 
+        /**
+         * Main thread. vento: the session's touch channel changed state, as a
+         * {@code TOUCH_*} with the reason beside it, a {@code TOUCH_WHY_*}. Only
+         * a backend with a channel of its own reports one, so a session that
+         * never mentions touch is a session with none.
+         *
+         * <p>A default, like the rest of what only some backends have. A screen
+         * shows it and stops taking fingers; it does not send them some other
+         * way, which is the whole point of the channel.
+         */
+        default void touchStateChanged(int state, int why) {
+        }
+
         /** Main thread. The remote's clipboard changed. */
         void clipboardFromRemote(String text);
 
@@ -376,6 +389,59 @@ public interface Backend {
      * override it is absolute.
      */
     default void pointerRelative(int dx, int dy, int buttonMask) {
+    }
+
+    /**
+     * vento: a session's touch channel, as the backend's {@code VENTO_TOUCH_*}.
+     * Ready is the only state a finger goes out in, and no state means a finger
+     * may be sent as a pointer event instead: the strict path {@code
+     * control.input.Contacts} is built on that, and it is why the numbers are
+     * here rather than a boolean.
+     */
+    int TOUCH_UNAVAILABLE = 0;
+    int TOUCH_INITIALIZING = 1;
+    int TOUCH_READY = 2;
+    int TOUCH_PAUSED = 3;
+
+    /** The reason for a state, as the backend's {@code VENTO_TOUCH_WHY_*}. */
+    int TOUCH_WHY_NONE = 0;
+    int TOUCH_WHY_NOT_OFFERED = 1;
+    int TOUCH_WHY_CLOSED = 2;
+    int TOUCH_WHY_SEND = 3;
+    int TOUCH_WHY_VIEW_ONLY = 4;
+    int TOUCH_WHY_SUSPENDED = 5;
+
+    /** What a session answered a touch event with: {@code VENTO_TOUCH_*}. */
+    int TOUCH_OK = 0;
+    int TOUCH_NO = 1;
+    int TOUCH_FULL = 2;
+    int TOUCH_ERROR = 3;
+
+    /**
+     * vento: a finger on the glass, as a touch event rather than as the
+     * pointer: the flags are FreeRDP's (1 down, 2 up, 4 motion, 8 cancel),
+     * {@code finger} is stable for one finger's life, and the position is in
+     * desktop pixels like {@link #pointer}'s. The answer is {@link #TOUCH_OK} or
+     * the reason it is not, and a reason asks for nothing in return: the caller
+     * drops that finger and says so, because the point of a touch channel is a
+     * far end that recognises the gesture itself rather than one handed our
+     * guess at it. Defaulted to the plain refusal because only an RDP backend
+     * with a negotiated channel can take a finger at all.
+     */
+    default int touch(int flags, int finger, int x, int y) {
+        return TOUCH_NO;
+    }
+
+    /**
+     * vento: where the session's touch channel stands, as a {@code
+     * TOUCH_*}. Reported as it changes through {@link
+     * Listener#touchStateChanged}; this is the answer for a screen that starts
+     * taking fingers partway into a session, after the reports that would have
+     * told it have come and gone. Defaulted to {@link #TOUCH_INITIALIZING},
+     * which a backend with no channel of its own will go on answering.
+     */
+    default int touchState() {
+        return TOUCH_INITIALIZING;
     }
 
     /**

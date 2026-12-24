@@ -527,7 +527,7 @@ public class ExtensionKeyboardTest {
         }
         h.up(1).up(0).advance(300);
 
-        assertTrue(Harness.count(h.mouse, "down WHEEL_DOWN") > 0);
+        assertTrue(Harness.count(h.mouse, "down WHEEL_UP") > 0); // vento: content follows the fingers (Config#twoFingerNatural)
         assertEquals(List.of(), h.keys);
         assertEquals(ExtensionKeyboard.Sticky.ONESHOT, sticky(h, "Ctrl"));
     }
