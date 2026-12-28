@@ -34,6 +34,7 @@ public final class InputSettings {
 
     public static final String FILE = "settings_input";
     public static final String KEY_JOYSTICK_VISIBILITY = "joystick.visibility";
+    public static final String KEY_KEYBOARD_INPUT_MODE = "keyboard.inputMode";
 
     /**
      * One field of {@link Config}, in both directions.
@@ -183,6 +184,16 @@ public final class InputSettings {
         prefs(ctx).edit().putString(KEY_JOYSTICK_VISIBILITY, value).apply();
     }
 
+    public static net.pgaskin.remotedesktop.control.input.KeyboardInputMode
+            keyboardInputMode(Context ctx) {
+        return net.pgaskin.remotedesktop.control.input.KeyboardInputMode.parse(
+                prefs(ctx).getString(KEY_KEYBOARD_INPUT_MODE, "smart"));
+    }
+
+    public static void setKeyboardInputMode(Context ctx, String value) {
+        prefs(ctx).edit().putString(KEY_KEYBOARD_INPUT_MODE, value).apply();
+    }
+
     /** Removes every override, restoring the defaults. */
     public static void clearOverrides(Context ctx) {
         final SharedPreferences.Editor e = prefs(ctx).edit();
@@ -190,6 +201,7 @@ public final class InputSettings {
             e.remove(t.key());
         }
         e.remove(KEY_JOYSTICK_VISIBILITY);
+        e.remove(KEY_KEYBOARD_INPUT_MODE);
         e.apply();
     }
 }

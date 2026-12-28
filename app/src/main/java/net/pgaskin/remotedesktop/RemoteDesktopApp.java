@@ -5,6 +5,8 @@ package net.pgaskin.remotedesktop;
 
 import android.app.Application;
 
+import androidx.appcompat.app.AppCompatDelegate;
+
 import com.google.android.material.color.DynamicColors;
 
 import net.pgaskin.remotedesktop.backend.Backends;
@@ -22,7 +24,15 @@ public final class RemoteDesktopApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
-        DynamicColors.applyToActivitiesIfAvailable(this);
+        final String theme = AppSettings.theme(this);
+        AppCompatDelegate.setDefaultNightMode(switch (theme) {
+            case "light" -> AppCompatDelegate.MODE_NIGHT_NO;
+            case "dark" -> AppCompatDelegate.MODE_NIGHT_YES;
+            default -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+        });
+        if (AppSettings.dynamicColor(this)) {
+            DynamicColors.applyToActivitiesIfAvailable(this);
+        }
 
         // Before anything queries the available backends, and here rather than
         // in an activity because the service is an entry point too.

@@ -701,6 +701,12 @@ public final class SessionActivity extends Activity
             leave();
             return;
         }
+        if (!AppSettings.confirmDisconnect(this)) {
+            savePreview();
+            session.disconnect();
+            leave();
+            return;
+        }
         leaving = dialogs.track(Dialogs.builder(this)
                 .setMessage(getString(R.string.session_disconnect_confirm))
                 .setNegativeButton(android.R.string.cancel, null)

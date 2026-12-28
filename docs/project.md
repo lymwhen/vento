@@ -32,7 +32,7 @@ ToRDP 是基于 [vento](https://github.com/pgaskin/vento) 代码库独立演进�
 - **RT（`TOUCH`）**：`RemoteTouch` 包装 `StrictTouch`。单指立即透传到 RDPEI；默认关闭远端多指时，第二指落下立即取消远端活动触点并交给本地视口缩放/平移，三指暂停变换，剩一指不恢复远端；开启远端多指后所有手指完整透传。RT 没有鼠标回退路径。
 - **TP（`TOUCHPAD`）**：`GestureRecognizer` 实现相对移指、轻点/双击/左键拖动、长按与双指右击、双指滚动/捏合、指针加速与惯性滚动，通过 `CursorController` 发送鼠标事件，不发送 RDPEI 触点。
 - **画面摇杆**：`Joystick` 作为 `TouchRouter.Claim` 在触摸模式之前抢占自己的触点，只平移本地视口；支持自动/显示/关闭、双击换位与横竖屏位置记忆。
-- **工具栏与虚拟按键条**：`Toolbar` 默认收起为单个模式图标，展开后提供模式、远端多指、键盘、摇杆、缩放、鼠标覆盖层、信息与断开；`ExtensionKeyboard.virtualKeys()` 提供设计文档中的虚拟按键条与 IME/关闭动作。
+- **工具栏与虚拟按键条**：`Toolbar` 默认收起为单个模式图标，展开后提供模式、远端多指、键盘、摇杆、缩放、鼠标覆盖层、信息与断开，并支持沿四边拖动吸附；`ExtensionKeyboard.virtualKeys()` 提供设计文档中的虚拟按键条，IME/关闭固定在右侧，不随左侧按键滚动。
 
 `StrictTouch` 是 RDPEI 模式：
 
@@ -88,7 +88,8 @@ FreeRDP shim 在连接后 3 秒内通道仍未打开时上报 `UNAVAILABLE/NOT_O
 - 远端触摸要求服务端接受 RDPEI（触摸重定向）。不提供 RDPEI 的服务器或网关会报告 `UNAVAILABLE/NOT_OFFERED`，没有回退模式。
 - 内部 Java 命名空间仍为 `net.pgaskin.remotedesktop`；本轮只改了应用名与 applicationId。
 - 设计文档中的 Compose Material 3 页面、Room/DataStore 存储与完整会话管理迁移尚未实施；当前外层页面仍为现有 XML/Material 实现。
-- 虚拟按键条的固定 IME/关闭按钮、工具栏四边吸附与完整按键输入策略仍按现有实现简化处理。
+- 会话记录仍沿用现有 JSON 结构：独立端口字段、自定义分辨率、按上次成功连接时间排序/分组尚未实现；地址仍以 `host:port` 形式保存。
+- 键盘输入策略的“优先 Unicode”已影响 IME 提交文本的发送路径，但后端仍会优先把可打印字符映射为 US 扫描码，尚未实现强制 Unicode 模式。
 
 ## 许可与归属
 

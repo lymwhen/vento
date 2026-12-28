@@ -382,6 +382,25 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     OptionScreen.switches(AppSettings.prefs(requireContext()));
             getPreferenceManager().setPreferenceDataStore(store);
             final PreferenceScreen screen = newScreen();
+            screen.addPreference(themePref());
+            final SwitchPreferenceCompat dynamicColor = switchPref(AppSettings.KEY_DYNAMIC_COLOR,
+                    R.string.settings_dynamic_color,
+                    R.string.settings_dynamic_color_summary, true);
+            dynamicColor.setOnPreferenceChangeListener((p, v) -> {
+                requireActivity().getWindow().getDecorView().post(requireActivity()::recreate);
+                return true;
+            });
+            screen.addPreference(dynamicColor);
+            screen.addPreference(defaultsResolutionPref());
+            screen.addPreference(defaultsScalePref());
+            screen.addPreference(defaultsOrientationPref());
+            screen.addPreference(defaultsInputModePref());
+            screen.addPreference(switchPref(AppSettings.KEY_DEFAULT_REMOTE_MULTITOUCH,
+                    R.string.settings_defaults_remote_multitouch,
+                    R.string.settings_defaults_remote_multitouch_summary, false));
+            screen.addPreference(switchPref(AppSettings.KEY_CONFIRM_DISCONNECT,
+                    R.string.settings_confirm_disconnect,
+                    R.string.settings_confirm_disconnect_summary, true));
             screen.addPreference(sessionTimeout());
             screen.addPreference(switchPref(AppSettings.KEY_HUD, R.string.settings_hud,
                     R.string.settings_hud_summary, false));
@@ -410,6 +429,11 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             screen.addPreference(switchPref(AppSettings.KEY_RELEASE_KEYS,
                     R.string.settings_release_keys,
                     R.string.settings_release_keys_summary, true));
+            screen.addPreference(link(R.string.settings_reset_positions,
+                    R.string.settings_reset_positions_summary, () -> {
+                        AppSettings.resetControlPositions(requireContext());
+                        said(R.string.settings_reset_positions_done);
+                    }));
 
             // Turning previews off deletes the existing ones too, not only
             // future ones: the previews already on disk are the reason to turn
@@ -433,6 +457,130 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                         R.string.settings_external_launch_summary, false));
             }
             store.built();
+        }
+
+        private ListPreference themePref() {
+            final ListPreference p = new ListPreference(requireContext());
+            p.setKey(AppSettings.KEY_THEME);
+            p.setTitle(R.string.settings_appearance_theme);
+            p.setDialogTitle(R.string.settings_appearance_theme);
+            p.setIconSpaceReserved(false);
+            p.setSingleLineTitle(false);
+            p.setEntryValues(new CharSequence[]{"system", "light", "dark"});
+            p.setEntries(new CharSequence[]{getString(R.string.theme_system),
+                    getString(R.string.theme_light), getString(R.string.theme_dark)});
+            p.setDefaultValue("system");
+            p.setSummaryProvider(x -> {
+                final String v = AppSettings.theme(requireContext());
+                final String label = switch (v) {
+                    case "light" -> getString(R.string.theme_light);
+                    case "dark" -> getString(R.string.theme_dark);
+                    default -> getString(R.string.theme_system);
+                };
+                return label + "\n" + getString(R.string.settings_appearance_theme_summary);
+            });
+            p.setOnPreferenceChangeListener((x, v) -> {
+                final String value = String.valueOf(v);
+                requireActivity().getWindow().getDecorView().post(() ->
+                        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(switch (value) {
+                            case "light" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO;
+                            case "dark" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES;
+                            default -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+                        }));
+                return true;
+            });
+            return p;
+        }
+
+        private ListPreference defaultsResolutionPref() {
+            final ListPreference p = new ListPreference(requireContext());
+            p.setKey(AppSettings.KEY_DEFAULT_RESOLUTION);
+            p.setTitle(R.string.settings_defaults_resolution);
+            p.setDialogTitle(R.string.settings_defaults_resolution);
+            p.setIconSpaceReserved(false);
+            p.setSingleLineTitle(false);
+            p.setEntryValues(new CharSequence[]{"auto", "1280x720", "1600x900",
+                    "1920x1080", "2560x1440", "3840x2160"});
+            p.setEntries(new CharSequence[]{getString(R.string.resolution_auto),
+                    getString(R.string.resolution_1280x720),
+                    getString(R.string.resolution_1600x900),
+                    getString(R.string.resolution_1920x1080),
+                    getString(R.string.resolution_2560x1440),
+                    getString(R.string.resolution_3840x2160)});
+            p.setDefaultValue("auto");
+            p.setSummaryProvider(x -> {
+                final String v = AppSettings.defaultResolution(requireContext());
+                final String label = switch (v) {
+                    case "1280x720" -> getString(R.string.resolution_1280x720);
+                    case "1600x900" -> getString(R.string.resolution_1600x900);
+                    case "1920x1080" -> getString(R.string.resolution_1920x1080);
+                    case "2560x1440" -> getString(R.string.resolution_2560x1440);
+                    case "3840x2160" -> getString(R.string.resolution_3840x2160);
+                    default -> getString(R.string.resolution_auto);
+                };
+                return label + "\n" + getString(R.string.settings_defaults_resolution_summary);
+            });
+            return p;
+        }
+
+        private ListPreference defaultsScalePref() {
+            final ListPreference p = new ListPreference(requireContext());
+            p.setKey(AppSettings.KEY_DEFAULT_DESKTOP_SCALE);
+            p.setTitle(R.string.settings_defaults_scale);
+            p.setDialogTitle(R.string.settings_defaults_scale);
+            p.setIconSpaceReserved(false);
+            p.setSingleLineTitle(false);
+            p.setEntryValues(new CharSequence[]{"100", "125", "150", "175", "200", "225", "250", "300"});
+            p.setEntries(new CharSequence[]{"100%", "125%", "150%", "175%", "200%", "225%", "250%", "300%"});
+            p.setDefaultValue("100");
+            p.setSummaryProvider(x -> AppSettings.defaultDesktopScale(requireContext())
+                    + "%\n" + getString(R.string.settings_defaults_scale_summary));
+            return p;
+        }
+
+        private ListPreference defaultsOrientationPref() {
+            final ListPreference p = new ListPreference(requireContext());
+            p.setKey(AppSettings.KEY_DEFAULT_ORIENTATION);
+            p.setTitle(R.string.settings_defaults_orientation);
+            p.setDialogTitle(R.string.settings_defaults_orientation);
+            p.setIconSpaceReserved(false);
+            p.setSingleLineTitle(false);
+            p.setEntryValues(new CharSequence[]{"auto", "landscape", "portrait"});
+            p.setEntries(new CharSequence[]{getString(R.string.orientation_auto),
+                    getString(R.string.orientation_landscape),
+                    getString(R.string.orientation_portrait)});
+            p.setDefaultValue("auto");
+            p.setSummaryProvider(x -> {
+                final String v = AppSettings.defaultOrientation(requireContext());
+                final String label = switch (v) {
+                    case "landscape" -> getString(R.string.orientation_landscape);
+                    case "portrait" -> getString(R.string.orientation_portrait);
+                    default -> getString(R.string.orientation_auto);
+                };
+                return label + "\n" + getString(R.string.settings_defaults_orientation_summary);
+            });
+            return p;
+        }
+
+        private ListPreference defaultsInputModePref() {
+            final ListPreference p = new ListPreference(requireContext());
+            p.setKey(AppSettings.KEY_DEFAULT_INPUT_MODE);
+            p.setTitle(R.string.settings_defaults_input_mode);
+            p.setDialogTitle(R.string.settings_defaults_input_mode);
+            p.setIconSpaceReserved(false);
+            p.setSingleLineTitle(false);
+            p.setEntryValues(new CharSequence[]{"touch", "touchpad"});
+            p.setEntries(new CharSequence[]{getString(R.string.input_mode_touch),
+                    getString(R.string.input_mode_touchpad)});
+            p.setDefaultValue("touch");
+            p.setSummaryProvider(x -> {
+                final String v = AppSettings.defaultInputMode(requireContext());
+                final String label = "touchpad".equals(v)
+                        ? getString(R.string.input_mode_touchpad)
+                        : getString(R.string.input_mode_touch);
+                return label + "\n" + getString(R.string.settings_defaults_input_mode_summary);
+            });
+            return p;
         }
 
         /** Which controls a session offers: toolbar, tap regions, or both. */
@@ -541,6 +689,29 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             });
             screen.addPreference(joystick);
 
+            final ListPreference keyboardMode = new ListPreference(requireContext());
+            keyboardMode.setKey(InputSettings.KEY_KEYBOARD_INPUT_MODE);
+            keyboardMode.setTitle(R.string.settings_keyboard_input_mode);
+            keyboardMode.setDialogTitle(R.string.settings_keyboard_input_mode);
+            keyboardMode.setIconSpaceReserved(false);
+            keyboardMode.setSingleLineTitle(false);
+            keyboardMode.setEntryValues(new CharSequence[]{"smart", "scancode", "unicode"});
+            keyboardMode.setEntries(new CharSequence[]{
+                    getString(R.string.keyboard_input_smart),
+                    getString(R.string.keyboard_input_scancode),
+                    getString(R.string.keyboard_input_unicode)});
+            keyboardMode.setDefaultValue("smart");
+            keyboardMode.setSummaryProvider(x -> {
+                final String v = InputSettings.keyboardInputMode(requireContext()).value();
+                final String label = switch (v) {
+                    case "scancode" -> getString(R.string.keyboard_input_scancode);
+                    case "unicode" -> getString(R.string.keyboard_input_unicode);
+                    default -> getString(R.string.keyboard_input_smart);
+                };
+                return label + "\n" + getString(R.string.settings_keyboard_input_mode_summary);
+            });
+            screen.addPreference(keyboardMode);
+
             // In a separate group, so the action does not look like one of the
             // values it resets.
             screen.addPreference(heading(0));
@@ -624,6 +795,14 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             screen.addPreference(heading(0));
             screen.addPreference(link(R.string.settings_reset_all,
                     R.string.settings_reset_all_summary, this::confirmResetAll));
+            screen.addPreference(link(R.string.settings_clear_passwords,
+                    R.string.settings_clear_passwords_summary,
+                    () -> confirm(R.string.settings_clear_passwords_confirm,
+                            R.string.settings_clear_passwords_summary,
+                            R.string.settings_clear, () -> {
+                                Connections.clearPasswords(requireContext());
+                                said(R.string.settings_clear_passwords_done);
+                            })));
             screen.addPreference(link(R.string.settings_delete_connections,
                     R.string.settings_delete_connections_summary,
                     this::confirmDeleteConnections));

@@ -160,6 +160,23 @@ public final class Connections {
         write(ctx, list);
     }
 
+    /** Remove every saved password, keeping the connection records. */
+    public static int clearPasswords(Context ctx) {
+        final List<Connection> list = all(ctx);
+        int cleared = 0;
+        for (int i = 0; i < list.size(); i++) {
+            final Connection c = list.get(i);
+            if (!c.sealedPassword().isEmpty()) {
+                list.set(i, c.withPassword(""));
+                cleared++;
+            }
+        }
+        if (cleared > 0) {
+            write(ctx, list);
+        }
+        return cleared;
+    }
+
     public static void delete(Context ctx, Collection<String> ids) {
         final List<Connection> list = all(ctx);
         list.removeIf(c -> ids.contains(c.id()));

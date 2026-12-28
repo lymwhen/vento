@@ -418,7 +418,12 @@ public final class Chrome {
         final float radius = cfg.dp(8);
         box.set(l, top, r, bottom);
         panel.setColor(alpha(0x8c0b0f14, fade));
-        edged(box, radius, toolbar.rightEdge() ? 0 : l, 0, viewWidth, viewHeight);
+        final Toolbar.Edge edge = toolbar.edge();
+        edged(box, radius,
+                edge == Toolbar.Edge.LEFT ? l : 0,
+                edge == Toolbar.Edge.TOP ? top : 0,
+                edge == Toolbar.Edge.RIGHT ? viewWidth : viewWidth,
+                edge == Toolbar.Edge.BOTTOM ? bottom : viewHeight);
         c.drawPath(path, panel);
 
         // An outline on three sides: at this opacity the panel's own edge is
@@ -426,25 +431,48 @@ public final class Chrome {
         // left open, where a line reads as a sliver of something rather than as
         // the edge of this.
         path.rewind();
-        if (toolbar.rightEdge()) {
-            path.moveTo(l + radius, top);
-            path.lineTo(r, top);
-            path.lineTo(r, bottom);
-            path.lineTo(l + radius, bottom);
-            box.set(l, bottom - 2 * radius, l + 2 * radius, bottom);
-            path.arcTo(box, 90, 90);
-            path.lineTo(l, top + radius);
-            box.set(l, top, l + 2 * radius, top + 2 * radius);
-            path.arcTo(box, 180, 90);
-        } else {
-            path.moveTo(l, top);
-            path.lineTo(r - radius, top);
-            box.set(r - 2 * radius, top, r, top + 2 * radius);
-            path.arcTo(box, 270, 90);
-            path.lineTo(r, bottom - radius);
-            box.set(r - 2 * radius, bottom - 2 * radius, r, bottom);
-            path.arcTo(box, 0, 90);
-            path.lineTo(l, bottom);
+        switch (edge) {
+            case LEFT -> {
+                path.moveTo(l, top);
+                path.lineTo(r - radius, top);
+                box.set(r - 2 * radius, top, r, top + 2 * radius);
+                path.arcTo(box, 270, 90);
+                path.lineTo(r, bottom - radius);
+                box.set(r - 2 * radius, bottom - 2 * radius, r, bottom);
+                path.arcTo(box, 0, 90);
+                path.lineTo(l, bottom);
+            }
+            case RIGHT -> {
+                path.moveTo(l + radius, top);
+                path.lineTo(r, top);
+                path.lineTo(r, bottom);
+                path.lineTo(l + radius, bottom);
+                box.set(l, bottom - 2 * radius, l + 2 * radius, bottom);
+                path.arcTo(box, 90, 90);
+                path.lineTo(l, top + radius);
+                box.set(l, top, l + 2 * radius, top + 2 * radius);
+                path.arcTo(box, 180, 90);
+            }
+            case TOP -> {
+                path.moveTo(l, top + radius);
+                path.lineTo(l, bottom - radius);
+                box.set(l, bottom - 2 * radius, l + 2 * radius, bottom);
+                path.arcTo(box, 90, 90);
+                path.lineTo(r - radius, bottom);
+                box.set(r - 2 * radius, bottom - 2 * radius, r, bottom);
+                path.arcTo(box, 0, 90);
+                path.lineTo(r, top + radius);
+            }
+            case BOTTOM -> {
+                path.moveTo(l, bottom - radius);
+                path.lineTo(l, top + radius);
+                box.set(l, top, l + 2 * radius, top + 2 * radius);
+                path.arcTo(box, 180, 90);
+                path.lineTo(r - radius, top);
+                box.set(r - 2 * radius, top, r, top + 2 * radius);
+                path.arcTo(box, 270, 90);
+                path.lineTo(r, bottom - radius);
+            }
         }
         marker.setColor(alpha(0x33ffffff, fade));
         c.drawPath(path, marker);

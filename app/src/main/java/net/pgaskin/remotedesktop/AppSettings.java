@@ -20,6 +20,14 @@ public final class AppSettings {
 
     public static final String FILE = "settings_app";
 
+    public static final String KEY_THEME = "appearance.theme";
+    public static final String KEY_DYNAMIC_COLOR = "appearance.dynamicColor";
+    public static final String KEY_DEFAULT_RESOLUTION = "defaults.resolution";
+    public static final String KEY_DEFAULT_DESKTOP_SCALE = "defaults.desktopScale";
+    public static final String KEY_DEFAULT_ORIENTATION = "defaults.orientation";
+    public static final String KEY_DEFAULT_INPUT_MODE = "defaults.inputMode";
+    public static final String KEY_DEFAULT_REMOTE_MULTITOUCH = "defaults.remoteMultitouch";
+    public static final String KEY_CONFIRM_DISCONNECT = "connection.confirmDisconnect";
     public static final String KEY_HUD = "hud";                 // the diagnostic readout
     public static final String KEY_KEEP_AWAKE = "keepAwake";
     public static final String KEY_IMMERSIVE = "immersive";     // hide the system bars
@@ -29,7 +37,7 @@ public final class AppSettings {
     public static final String KEY_MODIFIER_RESETS_IME = "modifierResetsIme";
     public static final String KEY_CONTROLS = "controls";          // which controls the session has
     public static final String KEY_TOOLBAR_POS = "toolbarPos";     // ... and where that one sits, %
-    public static final String KEY_TOOLBAR_SIDE = "toolbarSide";   // left or right edge
+    public static final String KEY_TOOLBAR_SIDE = "toolbarSide";   // left, right, top or bottom
     public static final String KEY_JOYSTICK_X = "joystickX";
     public static final String KEY_JOYSTICK_Y = "joystickY";
     public static final String KEY_JOYSTICK_X_LANDSCAPE = "joystickXLandscape";
@@ -58,6 +66,14 @@ public final class AppSettings {
 
     private static Map<String, Object> defaults() {
         final Map<String, Object> m = new LinkedHashMap<>();
+        m.put(KEY_THEME, "system");
+        m.put(KEY_DYNAMIC_COLOR, true);
+        m.put(KEY_DEFAULT_RESOLUTION, "auto");
+        m.put(KEY_DEFAULT_DESKTOP_SCALE, "100");
+        m.put(KEY_DEFAULT_ORIENTATION, "auto");
+        m.put(KEY_DEFAULT_INPUT_MODE, "touch");
+        m.put(KEY_DEFAULT_REMOTE_MULTITOUCH, false);
+        m.put(KEY_CONFIRM_DISCONNECT, true);
         m.put(KEY_HUD, false);
         m.put(KEY_KEEP_AWAKE, true);
         m.put(KEY_IMMERSIVE, true);
@@ -103,6 +119,39 @@ public final class AppSettings {
         return def instanceof Boolean b
                 ? prefs(ctx).getBoolean(key, b)
                 : prefs(ctx).getString(key, (String) def);
+    }
+
+    public static String theme(Context ctx) {
+        final String v = (String) value(ctx, KEY_THEME);
+        return "light".equals(v) || "dark".equals(v) ? v : "system";
+    }
+
+    public static boolean dynamicColor(Context ctx) {
+        return get(ctx, KEY_DYNAMIC_COLOR);
+    }
+
+    public static String defaultResolution(Context ctx) {
+        return (String) value(ctx, KEY_DEFAULT_RESOLUTION);
+    }
+
+    public static String defaultDesktopScale(Context ctx) {
+        return (String) value(ctx, KEY_DEFAULT_DESKTOP_SCALE);
+    }
+
+    public static String defaultOrientation(Context ctx) {
+        return (String) value(ctx, KEY_DEFAULT_ORIENTATION);
+    }
+
+    public static String defaultInputMode(Context ctx) {
+        return (String) value(ctx, KEY_DEFAULT_INPUT_MODE);
+    }
+
+    public static boolean defaultRemoteMultitouch(Context ctx) {
+        return get(ctx, KEY_DEFAULT_REMOTE_MULTITOUCH);
+    }
+
+    public static boolean confirmDisconnect(Context ctx) {
+        return get(ctx, KEY_CONFIRM_DISCONNECT);
     }
 
     public static boolean hud(Context ctx) {
@@ -265,12 +314,26 @@ public final class AppSettings {
                 String.valueOf(Math.round(Math.min(1, Math.max(0, fraction)) * 100))).apply();
     }
 
+    public static net.pgaskin.remotedesktop.control.input.Toolbar.Edge toolbarEdge(Context ctx) {
+        return net.pgaskin.remotedesktop.control.input.Toolbar.Edge.parse(
+                (String) value(ctx, KEY_TOOLBAR_SIDE));
+    }
+
+    public static void setToolbarEdge(Context ctx,
+            net.pgaskin.remotedesktop.control.input.Toolbar.Edge edge) {
+        prefs(ctx).edit().putString(KEY_TOOLBAR_SIDE,
+                (edge == null ? net.pgaskin.remotedesktop.control.input.Toolbar.Edge.RIGHT : edge)
+                        .value()).apply();
+    }
+
     public static boolean toolbarRight(Context ctx) {
-        return !"left".equals(value(ctx, KEY_TOOLBAR_SIDE));
+        return toolbarEdge(ctx) == net.pgaskin.remotedesktop.control.input.Toolbar.Edge.RIGHT;
     }
 
     public static void setToolbarRight(Context ctx, boolean right) {
-        prefs(ctx).edit().putString(KEY_TOOLBAR_SIDE, right ? "right" : "left").apply();
+        setToolbarEdge(ctx, right
+                ? net.pgaskin.remotedesktop.control.input.Toolbar.Edge.RIGHT
+                : net.pgaskin.remotedesktop.control.input.Toolbar.Edge.LEFT);
     }
 
     /** The joystick's saved normalized position, separately for portrait and landscape. */
@@ -289,6 +352,18 @@ public final class AppSettings {
         } catch (NumberFormatException e) {
             return def;
         }
+    }
+
+    /** Clear the saved toolbar and joystick positions, restoring their defaults. */
+    public static void resetControlPositions(Context ctx) {
+        prefs(ctx).edit()
+                .remove(KEY_TOOLBAR_POS)
+                .remove(KEY_TOOLBAR_SIDE)
+                .remove(KEY_JOYSTICK_X)
+                .remove(KEY_JOYSTICK_Y)
+                .remove(KEY_JOYSTICK_X_LANDSCAPE)
+                .remove(KEY_JOYSTICK_Y_LANDSCAPE)
+                .apply();
     }
 
     public static void setJoystickPosition(Context ctx, boolean landscape, float x, float y) {

@@ -168,6 +168,15 @@
             android:text="@string/home_delete"
             android:textColor="?attr/colorError" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/copy"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/editor_copy"
+            app:icon="@drawable/ic_copy" />
+
         <Space
             android:layout_width="0dp"
             android:layout_height="1dp"

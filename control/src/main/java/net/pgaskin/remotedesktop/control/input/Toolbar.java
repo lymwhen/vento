@@ -9,14 +9,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * A column of buttons over the desktop, on the left edge, that can be dragged up
- * and down: the affordance {@link TapRegions} deliberately is not.
- *
- * <p>The two are alternatives to each other and never meet (the regions are a
- * classification of <em>taps</em> inside the gesture layer, and this claims
- * pointers before the gesture layer sees them), so nothing arbitrates between
- * them and a host may run either, or both. What they do is the same, because
- * both hand the host a name and the host has one place it answers them.
+ * A floating toolbar over the desktop: collapsed to one mode icon, expanding
+ * into a row or column of buttons, draggable along and between the four edges.
  *
  * <p>This class is the <em>model</em> and draws nothing: the view asks for
  * {@link #items()} and {@link #grip()} and paints them.
@@ -24,10 +18,26 @@ import java.util.Set;
  * <p><b>It does not inset the desktop.</b> The picture runs underneath and the
  * pointer can reach the pixels behind it, which is the floating info bar's
  * bargain and the reason a drawer is expected to fade it as the pointer nears.
- * What that costs is the left edge's bump scroll wherever the column has been
- * dragged to, which is the second reason it moves.
  */
 public final class Toolbar implements TouchRouter.Claim {
+
+    public enum Edge {
+        LEFT, RIGHT, TOP, BOTTOM;
+
+        public static Edge parse(String value) {
+            final String v = value == null ? "" : value.trim();
+            for (Edge e : values()) {
+                if (e.name().equalsIgnoreCase(v)) {
+                    return e;
+                }
+            }
+            return RIGHT;
+        }
+
+        public String value() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
 
     /**
      * One button. {@code name} is the host's word (this package says nothing
@@ -44,15 +54,15 @@ public final class Toolbar implements TouchRouter.Claim {
         void toolbarAction(String name);
 
         /**
-         * The column was dragged and let go of, at this fraction of the band it
-         * may occupy. Called on the release rather than on every move, since
+         * The toolbar was dragged and let go of, at this fraction of the band
+         * it may occupy. Called on the release rather than on every move, since
          * what a host does with it is write it down.
          */
         default void toolbarMoved(float fraction) {
         }
 
-        /** The column was dragged to the other edge. */
-        default void toolbarEdgeChanged(boolean right) {
+        /** The toolbar was dragged to another edge. */
+        default void toolbarEdgeChanged(Edge edge) {
         }
     }
 
@@ -88,20 +98,20 @@ public final class Toolbar implements TouchRouter.Claim {
     private Bounds grip;
 
     private int viewW, viewH;
-    private float insetLeft, insetTop, insetBottom;
+    private float insetLeft, insetTop, insetRight, insetBottom;
     private boolean visible;
     private boolean collapsed;
-    private boolean rightEdge;
+    private Edge edge = Edge.LEFT;
 
-    /** Where the column sits in the band it may occupy, 0 at the top. */
-    private float fraction = 0.35f;
+    /** Where the toolbar sits along its edge, 0 at the start. */
+    private float fraction = 0.30f;
 
     private static final int NONE = Integer.MIN_VALUE;
 
     private int activeId = NONE;
     private Item activeItem;
     private boolean dragging;
-    private float pressX, pressY, pressTop, lastX;
+    private float pressX, pressY, pressLeft, pressTop, lastX, lastY;
     private long spare;         // extra fingers: claimed so they cannot reach the pad, then ignored
 
     public Toolbar(Config cfg) {
@@ -167,17 +177,21 @@ public final class Toolbar implements TouchRouter.Claim {
     }
 
     /**
-     * What the column may not sit in: the left edge's own inset, whatever is at
-     * the top of the window, and whatever covers the bottom of it (in practice
-     * the extension keyboard, which is drawn over the desktop rather than an
-     * inset of it).
+     * What the toolbar may not sit in: the window's edges and whatever covers
+     * the bottom (in practice the extension keyboard).
      */
     public void setInsets(float left, float top, float bottom) {
-        if (left == insetLeft && top == insetTop && bottom == insetBottom) {
+        setInsets(left, top, 0, bottom);
+    }
+
+    public void setInsets(float left, float top, float right, float bottom) {
+        if (left == insetLeft && top == insetTop
+                && right == insetRight && bottom == insetBottom) {
             return;
         }
         insetLeft = left;
         insetTop = top;
+        insetRight = right;
         insetBottom = bottom;
         layout();
         changed();
@@ -187,19 +201,28 @@ public final class Toolbar implements TouchRouter.Claim {
         return visible;
     }
 
-    /** Which edge the column is attached to. */
-    public void setRightEdge(boolean right) {
-        if (rightEdge == right) {
+    /** Which edge the toolbar is attached to. */
+    public void setEdge(Edge e) {
+        final Edge next = e == null ? Edge.RIGHT : e;
+        if (edge == next) {
             return;
         }
-        rightEdge = right;
+        edge = next;
         release();
         layout();
         changed();
     }
 
+    public Edge edge() {
+        return edge;
+    }
+
+    public void setRightEdge(boolean right) {
+        setEdge(right ? Edge.RIGHT : Edge.LEFT);
+    }
+
     public boolean rightEdge() {
-        return rightEdge;
+        return edge == Edge.RIGHT;
     }
 
     /** The toolbar starts as a single mode icon and expands into the menu. */
@@ -261,7 +284,7 @@ public final class Toolbar implements TouchRouter.Claim {
         return item != null && active.contains(item.name());
     }
 
-    /** Where the column sits, for a host that remembers it between sessions. */
+    /** Where the toolbar sits along its edge, for a host that remembers it. */
     public float position() {
         return fraction;
     }
@@ -278,7 +301,7 @@ public final class Toolbar implements TouchRouter.Claim {
         return items;
     }
 
-    /** The handle under the buttons, away from the one with no undo. */
+    /** The handle after the buttons, away from the one with no undo. */
     public Bounds grip() {
         return grip;
     }
@@ -288,7 +311,7 @@ public final class Toolbar implements TouchRouter.Claim {
         return dragging ? null : activeItem;
     }
 
-    /** True while a finger is on the column, dragging it or not. */
+    /** True while a finger is on the toolbar, dragging it or not. */
     public boolean touched() {
         return activeId != NONE;
     }
@@ -298,26 +321,45 @@ public final class Toolbar implements TouchRouter.Claim {
     }
 
     public float left() {
-        return rightEdge ? viewW - cfg.toolbarButtonPx : insetLeft;
+        return switch (edge) {
+            case LEFT -> insetLeft;
+            case RIGHT -> viewW - insetRight - cfg.toolbarButtonPx;
+            case TOP, BOTTOM -> insetLeft + fraction * band();
+        };
     }
 
     public float right() {
-        return left() + cfg.toolbarButtonPx;
+        return left() + width();
     }
 
     public float top() {
-        return insetTop + fraction * band();
+        return switch (edge) {
+            case TOP -> insetTop;
+            case BOTTOM -> viewH - insetBottom - cfg.toolbarButtonPx;
+            case LEFT, RIGHT -> insetTop + fraction * band();
+        };
     }
 
     public float bottom() {
         return top() + height();
     }
 
-    /** The whole column, buttons and grip. Zero while there is nothing in it. */
+    /** The whole toolbar, buttons and grip. Zero while there is nothing in it. */
+    public float width() {
+        if (defs.isEmpty()) {
+            return 0;
+        }
+        return edge == Edge.TOP || edge == Edge.BOTTOM ? along() : cfg.toolbarButtonPx;
+    }
+
     public float height() {
         if (defs.isEmpty()) {
             return 0;
         }
+        return edge == Edge.TOP || edge == Edge.BOTTOM ? cfg.toolbarButtonPx : along();
+    }
+
+    private float along() {
         return collapsed ? cfg.toolbarButtonPx
                 : defs.size() * cfg.toolbarButtonPx + cfg.toolbarGripPx;
     }
@@ -331,8 +373,11 @@ public final class Toolbar implements TouchRouter.Claim {
 
     // ---- layout ------------------------------------------------------------
 
-    /** How much room there is to move the column in, which may be none. */
+    /** How much room there is to move the toolbar in, which may be none. */
     private float band() {
+        if (edge == Edge.TOP || edge == Edge.BOTTOM) {
+            return Math.max(0, viewW - insetLeft - insetRight - width());
+        }
         return Math.max(0, viewH - insetTop - insetBottom - height());
     }
 
@@ -342,14 +387,24 @@ public final class Toolbar implements TouchRouter.Claim {
         if (viewW <= 0 || viewH <= 0 || defs.isEmpty()) {
             return;
         }
-        final float l = left(), r = right();
-        float y = top();
+        final float l = left(), t = top();
+        float x = l, y = t;
+        final boolean horizontal = edge == Edge.TOP || edge == Edge.BOTTOM;
         for (Item d : visibleDefs()) {
-            items.add(new Bounds(d, l, y, r, y + cfg.toolbarButtonPx));
-            y += cfg.toolbarButtonPx;
+            if (horizontal) {
+                items.add(new Bounds(d, x, y, x + cfg.toolbarButtonPx, y + cfg.toolbarButtonPx));
+                x += cfg.toolbarButtonPx;
+            } else {
+                items.add(new Bounds(d, x, y, x + cfg.toolbarButtonPx, y + cfg.toolbarButtonPx));
+                y += cfg.toolbarButtonPx;
+            }
         }
         if (!collapsed) {
-            grip = new Bounds(null, l, y, r, y + cfg.toolbarGripPx);
+            if (horizontal) {
+                grip = new Bounds(null, x, y, x + cfg.toolbarGripPx, y + cfg.toolbarButtonPx);
+            } else {
+                grip = new Bounds(null, x, y, x + cfg.toolbarButtonPx, y + cfg.toolbarGripPx);
+            }
         }
     }
 
@@ -362,7 +417,7 @@ public final class Toolbar implements TouchRouter.Claim {
             return false;
         }
         if (activeId != NONE) {
-            // A second finger on the column: claimed so it cannot reach the
+            // A second finger on the toolbar: claimed so it cannot reach the
             // touchpad behind it, and then ignored.
             spare |= bit(id);
             return true;
@@ -375,7 +430,8 @@ public final class Toolbar implements TouchRouter.Claim {
         // else it could be doing.
         dragging = activeItem == null;
         pressX = lastX = x;
-        pressY = y;
+        pressY = lastY = y;
+        pressLeft = left();
         pressTop = top();
         changed();
         return true;
@@ -387,14 +443,21 @@ public final class Toolbar implements TouchRouter.Claim {
             return;
         }
         lastX = x;
-        if (!dragging && Math.abs(y - pressY) > cfg.toolbarDragSlopPx) {
+        lastY = y;
+        if (!dragging && (Math.abs(x - pressX) > cfg.toolbarDragSlopPx
+                || Math.abs(y - pressY) > cfg.toolbarDragSlopPx)) {
             dragging = true;
             activeItem = null;  // it is a drag now, and the button does not fire
         }
         if (dragging) {
             final float b = band();
-            fraction = b <= 0 ? 0
-                    : clamp((pressTop + (y - pressY) - insetTop) / b, 0, 1);
+            if (edge == Edge.TOP || edge == Edge.BOTTOM) {
+                fraction = b <= 0 ? 0
+                        : clamp((pressLeft + (x - pressX) - insetLeft) / b, 0, 1);
+            } else {
+                fraction = b <= 0 ? 0
+                        : clamp((pressTop + (y - pressY) - insetTop) / b, 0, 1);
+            }
             layout();
             changed();
         }
@@ -416,16 +479,7 @@ public final class Toolbar implements TouchRouter.Claim {
         dragging = false;
 
         if (wasDragging) {
-            if (Math.abs(lastX - pressX) > cfg.toolbarDragSlopPx) {
-                final boolean right = lastX > viewW / 2.0f;
-                if (right != rightEdge) {
-                    rightEdge = right;
-                    layout();
-                    if (listener != null) {
-                        listener.toolbarEdgeChanged(right);
-                    }
-                }
-            }
+            snapToNearestEdge();
             if (listener != null) {
                 listener.toolbarMoved(fraction);
             }
@@ -441,6 +495,52 @@ public final class Toolbar implements TouchRouter.Claim {
             }
         }
         changed();
+    }
+
+    private void snapToNearestEdge() {
+        final float availL = insetLeft, availT = insetTop;
+        final float availR = viewW - insetRight, availB = viewH - insetBottom;
+        final float dl = Math.abs(lastX - availL);
+        final float dr = Math.abs(availR - lastX);
+        final float dt = Math.abs(lastY - availT);
+        final float db = Math.abs(availB - lastY);
+        Edge nearest = edge;
+        float best = switch (edge) {
+            case LEFT -> dl;
+            case RIGHT -> dr;
+            case TOP -> dt;
+            case BOTTOM -> db;
+        };
+        if (dl < best) {
+            best = dl;
+            nearest = Edge.LEFT;
+        }
+        if (dr < best) {
+            best = dr;
+            nearest = Edge.RIGHT;
+        }
+        if (dt < best) {
+            best = dt;
+            nearest = Edge.TOP;
+        }
+        if (db < best) {
+            nearest = Edge.BOTTOM;
+        }
+        if (nearest != edge) {
+            edge = nearest;
+            final float b = band();
+            if (edge == Edge.TOP || edge == Edge.BOTTOM) {
+                fraction = b <= 0 ? 0
+                        : clamp((lastX - width() / 2.0f - insetLeft) / b, 0, 1);
+            } else {
+                fraction = b <= 0 ? 0
+                        : clamp((lastY - height() / 2.0f - insetTop) / b, 0, 1);
+            }
+            layout();
+            if (listener != null) {
+                listener.toolbarEdgeChanged(edge);
+            }
+        }
     }
 
     @Override

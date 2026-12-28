@@ -3,9 +3,14 @@
 
 package net.pgaskin.remotedesktop.session;
 
+import android.app.Activity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
+
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
 import net.pgaskin.remotedesktop.control.input.MouseOverlay;
@@ -84,24 +89,48 @@ final class SoftInput {
         setKeyboardVisible(!keyboard.visible());
     }
 
-    /** The virtual key bar's IME button: toggle only the system keyboard. */
-    void toggleIme() {
-        if (!keyboard.visible()) {
+    private WindowInsetsControllerCompat controller() {
+        if (view.getContext() instanceof Activity a) {
+            return WindowCompat.getInsetsController(a.getWindow(), view);
+        }
+        return null;
+    }
+
+    private void requestIme(boolean show) {
+        final WindowInsetsControllerCompat c = controller();
+        if (c != null) {
+            if (show) {
+                c.show(WindowInsetsCompat.Type.ime());
+            } else {
+                c.hide(WindowInsetsCompat.Type.ime());
+            }
             return;
         }
         final InputMethodManager imm = view.getContext().getSystemService(InputMethodManager.class);
         if (imm == null) {
             return;
         }
+        if (show) {
+            imm.showSoftInput(view, 0);
+        } else {
+            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+        }
+    }
+
+    /** The virtual key bar's IME button: toggle only the system keyboard. */
+    void toggleIme() {
+        if (!keyboard.visible()) {
+            return;
+        }
         if (imeUp || imeRequested) {
             imeUserHidden = true;
             imeRequested = false;
-            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+            requestIme(false);
         } else {
             imeUserHidden = false;
             imeRequested = true;
             view.requestFocus();
-            imm.showSoftInput(view, 0);
+            requestIme(true);
         }
     }
 
@@ -161,19 +190,18 @@ final class SoftInput {
      * row.
      */
     void sync() {
-        final InputMethodManager imm = view.getContext().getSystemService(InputMethodManager.class);
         if (keyboard.visible() && !imeUserHidden) {
             view.requestFocus();
             // Requested and not yet shown: until the insets say it is up, an
             // inset saying it is down is stale.
             imeRequested = true;
-            imm.showSoftInput(view, 0);
+            requestIme(true);
         } else if (keyboard.visible()) {
             imeRequested = false;
-            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+            requestIme(false);
         } else {
             imeRequested = false;
-            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+            requestIme(false);
             if (overlayHiddenByKeyboard) {
                 overlayHiddenByKeyboard = false;
                 overlay.setVisible(true);
@@ -190,14 +218,15 @@ final class SoftInput {
      * once for this and its own changes together
      */
     boolean imeInsets(WindowInsets insets) {
-        final int ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
+        final WindowInsetsCompat compat = WindowInsetsCompat.toWindowInsetsCompat(insets);
+        final int ime = compat.getInsets(WindowInsetsCompat.Type.ime()).bottom;
         // Whether it is up, checked separately from how much of this window it
         // covers. In multi-window the two differ: the window is resized around
         // the IME rather than overlapped by it, so the inset stays 0 while it
         // is showing and never drops on dismissal. Detecting the dismissal from
         // the height alone left the extension row up after a back gesture
         // closed the system keyboard.
-        final boolean up = insets.isVisible(WindowInsets.Type.ime());
+        final boolean up = compat.isVisible(WindowInsetsCompat.Type.ime());
         if (ime == imeHeight && up == imeUp) {
             return false;
         }

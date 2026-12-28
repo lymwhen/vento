@@ -27,6 +27,17 @@
         -->
         <item name="android:windowBackground">?attr/colorSurfaceContainer</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay.RemoteDesktop</item>
+        <item name="colorPrimary">@color/tordp_primary</item>
+        <item name="colorOnPrimary">@color/tordp_on_primary</item>
+        <item name="colorPrimaryContainer">@color/tordp_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/tordp_on_primary_container</item>
+        <item name="colorSecondary">@color/tordp_secondary</item>
+        <item name="colorOnSecondary">@color/tordp_on_secondary</item>
+        <item name="colorSurface">@color/tordp_surface</item>
+        <item name="colorOnSurface">@color/tordp_on_surface</item>
+        <item name="colorSurfaceVariant">@color/tordp_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/tordp_on_surface_variant</item>
+        <item name="colorOutline">@color/tordp_outline</item>
     </style>
 
     <!--
@@ -135,7 +146,7 @@
         resource instead, which leaves it in Material 3's default purple.
     -->
     <style name="Theme.RemoteDesktop.EditorDialog"
-        parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
+        parent="Theme.RemoteDesktop">
         <item name="android:windowIsFloating">false</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

@@ -294,6 +294,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         cursor.setListener(this);
         gestures = new GestureRecognizer(cfg, cursor, this, scheduler);
         gestures.setRegions(tapRegions, this);
+        gestures.setPanSink((dx, dy) -> {
+            viewport.panBy(dx, dy);
+            invalidate();
+        });
         // vento: the strict touch mode, aimed through the same viewport the picture
         // is drawn with and sending to the session's touch channel and nowhere else.
         touch = new TouchChannel(getContext(), viewport, backend, new TouchChannel.Host() {
@@ -340,6 +344,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         overlay = new MouseOverlay(cfg, cursor.newButtonSource(), scheduler);
         router.addClaim(overlay);
         keyboard = new ExtensionKeyboard(cfg, this, scheduler, keyList(ctx));
+        keyboard.setFixedKeys(ExtensionKeyboard.virtualFixedKeys());
         router.addClaim(keyboard);
         // The three helpers the callbacks below delegate to, built before the
         // overlay and keyboard listeners are set: measuring the row counts as a
@@ -356,12 +361,15 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         toolbar = new Toolbar(cfg);
         toolbar.setItems(Toolbar.session());
         toolbar.setCollapsed(true);
-        toolbar.setRightEdge(AppSettings.toolbarRight(ctx));
+        toolbar.setEdge(AppSettings.toolbarEdge(ctx));
         toolbar.setPosition(AppSettings.toolbarPosition(ctx));
         router.addClaim(toolbar);
         joystick.setListener(new Joystick.Listener() {
             @Override
             public void joystickChanged() {
+                if (joystick.panning()) {
+                    gestures.stopEdgePan();
+                }
                 syncToolbarState();
                 applyGestureExclusion();
                 invalidate();
@@ -486,10 +494,12 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     public void applyKeyList() {
         final List<ExtensionKeyboard.Key> want = keyList(getContext());
-        if (want.equals(keyboard.allKeys())) {
+        final List<ExtensionKeyboard.Key> fixed = ExtensionKeyboard.virtualFixedKeys();
+        if (want.equals(keyboard.allKeys()) && fixed.equals(keyboard.fixedKeys())) {
             return;
         }
         keyboard.setKeys(want);
+        keyboard.setFixedKeys(fixed);
         applyInsets();
         invalidate();
     }
@@ -1061,7 +1071,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             public Set<Integer> heldModifiers() {
                 return keyboard.heldModifiers();
             }
-        });
+        }, InputSettings.keyboardInputMode(getContext()));
     }
 
     /**
@@ -1234,7 +1244,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // a widget over the picture, and a column indented by a corner radius
         // looks detached. Only the top and bottom are kept clear, since that is
         // where the bars and cutouts are.
-        toolbar.setInsets(0, windowEdges[1],
+        toolbar.setInsets(0, windowEdges[1], windowEdges[2],
                 Math.max(windowEdges[3], keyboard.heightPx()));
         joystick.setInsets(0, windowEdges[1], 0,
                 Math.max(windowEdges[3], keyboard.heightPx()));
@@ -1399,8 +1409,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     }
 
     @Override
-    public void toolbarEdgeChanged(boolean right) {
-        AppSettings.setToolbarRight(getContext(), right);
+    public void toolbarEdgeChanged(Toolbar.Edge edge) {
+        AppSettings.setToolbarEdge(getContext(), edge);
     }
 
     /**

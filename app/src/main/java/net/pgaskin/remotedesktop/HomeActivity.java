@@ -15,6 +15,8 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.appcompat.widget.SearchView;
+
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -54,6 +56,9 @@ public final class HomeActivity extends AppCompatActivity {
 
     private RecyclerView list;
     private View empty;
+    private TextView emptyTitle;
+    private TextView emptyMessage;
+    private String query = "";
     private MaterialToolbar toolbar;
     private FloatingActionButton add;
     private final Adapter adapter = new Adapter();
@@ -88,6 +93,8 @@ public final class HomeActivity extends AppCompatActivity {
         toolbar = findViewById(R.id.toolbar);
         list = findViewById(R.id.list);
         empty = findViewById(R.id.empty);
+        emptyTitle = findViewById(R.id.empty_title);
+        emptyMessage = findViewById(R.id.empty_message);
         add = findViewById(R.id.add);
         add.setOnClickListener(v -> addConnection());
 
@@ -273,6 +280,36 @@ public final class HomeActivity extends AppCompatActivity {
         toolbar.getMenu().clear();
         toolbar.inflateMenu(R.menu.home);
         showViewMode();
+        final MenuItem searchItem = toolbar.getMenu().findItem(R.id.action_search);
+        if (searchItem != null && searchItem.getActionView() instanceof SearchView search) {
+            search.setQueryHint(getString(R.string.home_search));
+            search.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+                @Override
+                public boolean onQueryTextSubmit(String text) {
+                    return true;
+                }
+
+                @Override
+                public boolean onQueryTextChange(String text) {
+                    query = text == null ? "" : text.trim().toLowerCase(java.util.Locale.ROOT);
+                    adapter.reload();
+                    return true;
+                }
+            });
+            searchItem.setOnActionExpandListener(new MenuItem.OnActionExpandListener() {
+                @Override
+                public boolean onMenuItemActionExpand(MenuItem item) {
+                    return true;
+                }
+
+                @Override
+                public boolean onMenuItemActionCollapse(MenuItem item) {
+                    query = "";
+                    adapter.reload();
+                    return true;
+                }
+            });
+        }
         toolbar.setOnMenuItemClickListener(item -> {
             final int id = item.getItemId();
             if (id == R.id.action_view_mode) {
@@ -364,7 +401,12 @@ public final class HomeActivity extends AppCompatActivity {
      * on {@link #onResume}, which a dialog does not trigger.
      */
     private void editConnection(String id) {
-        editor = ConnectionEditorPanel.show(this, id, adapter::reload);
+        editor = ConnectionEditorPanel.show(this, id, adapter::reload, () -> {
+            if (editor != null) {
+                editor.dismiss();
+            }
+            editor = ConnectionEditorPanel.copy(this, id, adapter::reload, null);
+        });
     }
 
     /**
@@ -440,11 +482,24 @@ public final class HomeActivity extends AppCompatActivity {
         @SuppressLint("NotifyDataSetChanged")
         void reload() {
             items.clear();
-            items.addAll(Connections.all(HomeActivity.this));
+            final List<Connection> all = Connections.all(HomeActivity.this);
+            if (query.isEmpty()) {
+                items.addAll(all);
+            } else {
+                for (Connection c : all) {
+                    if (matches(c, query)) {
+                        items.add(c);
+                    }
+                }
+            }
             // Based on the connections alone: "no connections" is still true
             // with a plugin card above it, and setting up a plugin is often
             // the first thing to do.
             empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+            emptyTitle.setText(query.isEmpty() ? R.string.home_empty_title
+                    : R.string.home_no_matches_title);
+            emptyMessage.setText(query.isEmpty() ? R.string.home_empty
+                    : R.string.home_no_matches);
             // Whether there is an order to change depends on the list, so it is
             // updated whenever the list is read.
             showReorder();
@@ -484,6 +539,15 @@ public final class HomeActivity extends AppCompatActivity {
                 });
             }
             return null;
+        }
+
+        private boolean matches(Connection c, String q) {
+            return contains(c.title(), q) || contains(c.address(), q)
+                    || contains(c.userName(), q) || contains(c.backendId(), q);
+        }
+
+        private boolean contains(String value, String q) {
+            return value != null && value.toLowerCase(java.util.Locale.ROOT).contains(q);
         }
 
         private int indexOf(String id) {

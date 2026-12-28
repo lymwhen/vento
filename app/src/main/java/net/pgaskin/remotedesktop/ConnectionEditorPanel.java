@@ -85,6 +85,8 @@ final class ConnectionEditorPanel {
     private final View optionsTitle;
     private final TextView title;
     private final MaterialButton delete;
+    private final MaterialButton copy;
+    private final Runnable onCopy;
     private final MaterialButton credentials;
     private final TextView credentialsSummary;
     private final MaterialButton pin;
@@ -118,14 +120,29 @@ final class ConnectionEditorPanel {
      *                  editor can show the change
      */
     static ConnectionEditorPanel show(Activity activity, String id, Runnable onChanged) {
-        final ConnectionEditorPanel panel = new ConnectionEditorPanel(activity, id, onChanged);
+        return show(activity, id, onChanged, null);
+    }
+
+    static ConnectionEditorPanel show(Activity activity, String id, Runnable onChanged,
+                                      Runnable onCopy) {
+        final ConnectionEditorPanel panel = new ConnectionEditorPanel(activity, id, onChanged,
+                false, onCopy);
+        panel.dialog.show();
+        return panel;
+    }
+
+    static ConnectionEditorPanel copy(Activity activity, String id, Runnable onChanged,
+                                      Runnable onCopy) {
+        final ConnectionEditorPanel panel = new ConnectionEditorPanel(activity, id, onChanged,
+                true, onCopy);
         panel.dialog.show();
         return panel;
     }
 
     /** Re-open one across a rotation, from {@link #saveState}. */
     static ConnectionEditorPanel restore(Activity activity, Bundle state, Runnable onChanged) {
-        final ConnectionEditorPanel panel = new ConnectionEditorPanel(activity, null, onChanged);
+        final ConnectionEditorPanel panel = new ConnectionEditorPanel(activity, null, onChanged,
+                false, null);
         panel.id = state.getString("id", panel.id);
         panel.existing = state.getBoolean("existing", false);
         replace(panel.record, fromJson(state.getString("record", "{}")));
@@ -216,23 +233,28 @@ final class ConnectionEditorPanel {
     // window supplies the layout parameters and the ones in the file are not read.
     @SuppressWarnings("deprecation")
     @SuppressLint("InflateParams")
-    private ConnectionEditorPanel(Activity activity, String id, Runnable onChanged) {
+    private ConnectionEditorPanel(Activity activity, String id, Runnable onChanged,
+                                  boolean copying, Runnable onCopy) {
         this.activity = activity;
         this.onChanged = onChanged;
+        this.onCopy = onCopy;
 
         final Connection conn = id == null ? null : Connections.byId(activity, id);
-        this.existing = conn != null;
-        this.id = conn != null ? conn.id() : UUID.randomUUID().toString();
-        this.pinned = conn != null && conn.pinned();
+        this.existing = !copying && conn != null;
+        this.id = copying || conn == null ? UUID.randomUUID().toString() : conn.id();
+        this.pinned = !copying && conn != null && conn.pinned();
         if (conn != null) {
-            record.put(NAME, conn.name());
+            record.put(NAME, copying
+                    ? activity.getString(R.string.editor_copy_name, conn.title())
+                    : conn.name());
             record.put(ADDRESS, conn.address());
             record.put(USER, conn.userName());
-            record.put(PASSWORD, conn.password());
+            record.put(PASSWORD, copying ? "" : conn.password());
             record.put(BACKEND, conn.backendId());
             chosen.putAll(conn.options());
         } else {
             record.put(BACKEND, Backends.ids().isEmpty() ? "" : Backends.ids().get(0));
+            applyNewConnectionDefaults();
         }
         openedRecord.putAll(record);
         openedChosen.putAll(chosen);
@@ -276,6 +298,12 @@ final class ConnectionEditorPanel {
         title = content.findViewById(R.id.title);
         delete = content.findViewById(R.id.delete);
         delete.setOnClickListener(v -> confirmDelete());
+        copy = content.findViewById(R.id.copy);
+        copy.setOnClickListener(v -> {
+            if (onCopy != null) {
+                onCopy.run();
+            }
+        });
         homeScreen = content.findViewById(R.id.home_screen);
         canPin = Shortcuts.canPin(activity);
         homeScreen.setTooltipText(activity.getString(R.string.editor_home_screen));
@@ -322,6 +350,7 @@ final class ConnectionEditorPanel {
     private void applyIdentity() {
         title.setText(existing ? R.string.editor_edit : R.string.editor_new);
         delete.setVisibility(existing ? View.VISIBLE : View.GONE);
+        copy.setVisibility(existing ? View.VISIBLE : View.GONE);
         // Nothing to pin until the record exists, as with delete.
         pin.setVisibility(existing ? View.VISIBLE : View.GONE);
         // The checked state rather than a second icon: the button shows
@@ -369,6 +398,16 @@ final class ConnectionEditorPanel {
         credentials.setEnabled(any);
         credentialsSummary.setText(any
                 ? R.string.editor_credentials_saved : R.string.editor_credentials_none);
+    }
+
+    private void applyNewConnectionDefaults() {
+        final String res = AppSettings.defaultResolution(activity);
+        chosen.put("DesktopSize", res);
+        chosen.put("Scale", AppSettings.defaultDesktopScale(activity));
+        chosen.put("Orientation", AppSettings.defaultOrientation(activity));
+        chosen.put(AppOptions.TOUCH_MODE, AppSettings.defaultInputMode(activity));
+        chosen.put(AppOptions.REMOTE_MULTITOUCH,
+                Boolean.toString(AppSettings.defaultRemoteMultitouch(activity)));
     }
 
     /**

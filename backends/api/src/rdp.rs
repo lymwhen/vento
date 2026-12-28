@@ -29,7 +29,7 @@ pub fn parse_size(value: &str) -> Option<(u32, u32)> {
 pub fn desktop_size(value: &str, screen: Option<(u32, u32)>, last: Option<(u32, u32)>) -> (u32, u32) {
     match value {
         "remote" => last.filter(|&(w, h)| w > 0 && h > 0).unwrap_or(FALLBACK_SIZE),
-        "device" => screen
+        "auto" | "device" => screen
             .filter(|&(w, h)| (200..=4096).contains(&w) && (200..=4096).contains(&h))
             .unwrap_or(FALLBACK_SIZE),
         _ => parse_size(value).unwrap_or(FALLBACK_SIZE),
@@ -102,6 +102,7 @@ mod tests {
         assert_eq!(desktop_size("remote", None, Some((1279, 800))), (1279, 800));
         assert_eq!(desktop_size("1366x768", None, Some((1279, 800))), (1366, 768));
         assert_eq!(desktop_size("device", Some((2560, 1440)), None), (2560, 1440));
+        assert_eq!(desktop_size("auto", Some((2560, 1440)), None), (2560, 1440));
         assert_eq!(desktop_size("device", Some((100, 100)), None), FALLBACK_SIZE);
         assert_eq!(desktop_size("device", None, None), FALLBACK_SIZE);
         assert_eq!(desktop_size("nonsense", None, None), FALLBACK_SIZE);

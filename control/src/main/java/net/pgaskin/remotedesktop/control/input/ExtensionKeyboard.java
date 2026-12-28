@@ -183,6 +183,7 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     private final KeySink sink;
     private final Scheduler scheduler;
     private List<Key> keyList;
+    private List<Key> fixedKeys = List.of();
     /**
      * Where each key sits in {@link #keyList}, which is its state slot and its
      * id at the far end. A map rather than {@code indexOf}: the row is drawn
@@ -287,6 +288,18 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         changed();
     }
 
+    /** Keys pinned to the right edge, outside the scrolling row. */
+    public void setFixedKeys(List<Key> keys) {
+        release();
+        fixedKeys = keys == null ? List.of() : List.copyOf(keys);
+        layout();
+        changed();
+    }
+
+    public List<Key> fixedKeys() {
+        return fixedKeys;
+    }
+
     /** Take the list as it is: state, index, modifiers and the line count. */
     private void adopt(List<Key> keys) {
         this.keyList = List.copyOf(keys);
@@ -371,9 +384,14 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         k.add(Key.icon("Up", "arrow_up", Keysym.UP, 4).repeating());
         k.add(Key.icon("Down", "arrow_down", Keysym.DOWN, 4).repeating());
         k.add(Key.icon("Right", "arrow_right", Keysym.RIGHT, 4).repeating());
-        k.add(Key.action("IME", "ime", ACTION_IME, 5));
-        k.add(Key.action("Close", "close", ACTION_CLOSE, 6));
         return k;
+    }
+
+    /** The two fixed buttons at the right end of the virtual key bar. */
+    public static List<Key> virtualFixedKeys() {
+        return List.of(
+                Key.action("IME", "ime", ACTION_IME, 0),
+                Key.action("Close", "close", ACTION_CLOSE, 1));
     }
 
     /**
@@ -677,6 +695,8 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         final List<int[]> runs = new ArrayList<>();    // {from, to} of each group
         final List<float[]> cols = new ArrayList<>();  // its column widths
 
+        final float fixedWidth = fixedWidth();
+        final float scrollViewW = Math.max(0, viewW - fixedWidth);
         contentWidth = 0;
         for (int i = 0; i < n; ) {
             final int group = keyList.get(i).group();
@@ -697,11 +717,11 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         }
 
         final float origin;
-        if (contentWidth <= viewW) {
+        if (contentWidth <= scrollViewW) {
             scrollX = 0;
-            origin = (viewW - contentWidth) / 2.0f;
+            origin = (scrollViewW - contentWidth) / 2.0f;
         } else {
-            scrollX = clamp(scrollX, 0, contentWidth - viewW);
+            scrollX = clamp(scrollX, 0, contentWidth - scrollViewW);
             origin = -scrollX;
         }
 
@@ -729,6 +749,20 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
                 x += cw;
             }
         }
+        float fx = viewW - fixedWidth;
+        for (Key k : fixedKeys) {
+            final float kw = widthOf(k);
+            keys.add(new Bounds(k, fx, top, fx + kw, top + height));
+            fx += kw;
+        }
+    }
+
+    private float fixedWidth() {
+        float w = 0;
+        for (Key k : fixedKeys) {
+            w += widthOf(k);
+        }
+        return w;
     }
 
     /** The column widths of the group of keys {@code [from, to)}. */
@@ -760,11 +794,12 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     }
 
     private void scrollBy(float dx) {
-        if (contentWidth <= viewW) {
+        final float scrollViewW = Math.max(0, viewW - fixedWidth());
+        if (contentWidth <= scrollViewW) {
             return;
         }
         final float before = scrollX;
-        scrollX = clamp(scrollX - dx, 0, contentWidth - viewW);
+        scrollX = clamp(scrollX - dx, 0, contentWidth - scrollViewW);
         if (scrollX != before) {
             layout();
         }
@@ -811,7 +846,9 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         if (id != activeId) {
             return;
         }
-        if (!scrolling && activePart == null && Math.abs(x - pressX) > cfg.keyboardScrollSlopPx) {
+        if (!scrolling && activePart == null
+                && (activeKey == null || !fixedKeys.contains(activeKey))
+                && Math.abs(x - pressX) > cfg.keyboardScrollSlopPx) {
             // Dragging, not tapping: give up on the key and scroll the row under
             // it. This is why keys fire on release rather than on press.
             scrolling = true;
@@ -907,7 +944,9 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
 
     /** Is the row scrolled as far as it goes? Then a fling has nowhere to run. */
     private boolean atScrollLimit() {
-        return contentWidth <= viewW || scrollX <= 0 || scrollX >= contentWidth - viewW;
+        final float scrollViewW = Math.max(0, viewW - fixedWidth());
+        return contentWidth <= scrollViewW || scrollX <= 0
+                || scrollX >= contentWidth - scrollViewW;
     }
 
     /** True while the row is still gliding after a flick. */
