@@ -237,6 +237,17 @@ public final class Config {
     public float toolbarGripPx;
     public float toolbarDragSlopPx;   // movement that turns a button press into a drag
 
+    // ---- the on-screen joystick (ours) ------------------------------------
+
+    public float joystickBasePx;
+    public float joystickKnobPx;
+    public float joystickTouchPx;
+    public float joystickDeadzonePx;
+    public float joystickOffsetPx;
+    public float joystickSpeedPx;     // dp/s at speed 1.0
+    public float joystickEdgePx;
+    public float joystickSpeed = 1.0f;
+
     // ---- momentum ----------------------------------------------------------
 
     public boolean inertiaEnabled = true;
@@ -348,7 +359,7 @@ public final class Config {
 
     /**
      * Whether that hold means right. The only way to a context menu with one
-     * finger in direct touch, whose second finger pinches or scrolls rather than
+     * finger in TP mode, whose second finger pinches or scrolls rather than
      * clicks.
      */
     public boolean longPressRight = true;
@@ -405,6 +416,13 @@ public final class Config {
         this.toolbarButtonPx = dp(44);
         this.toolbarGripPx = dp(24);
         this.toolbarDragSlopPx = dp(8);
+        this.joystickBasePx = dp(32);
+        this.joystickKnobPx = dp(24);
+        this.joystickTouchPx = dp(48);
+        this.joystickDeadzonePx = dp(4);
+        this.joystickOffsetPx = dp(9);
+        this.joystickSpeedPx = dp(360);
+        this.joystickEdgePx = dp(6);
         this.keyboardFlingMinPx = dp(0.3f);
         this.keyboardFlingStopPx = dp(0.02f);
     }
@@ -472,6 +490,14 @@ public final class Config {
         toolbarButtonPx = o.toolbarButtonPx;
         toolbarGripPx = o.toolbarGripPx;
         toolbarDragSlopPx = o.toolbarDragSlopPx;
+        joystickBasePx = o.joystickBasePx;
+        joystickKnobPx = o.joystickKnobPx;
+        joystickTouchPx = o.joystickTouchPx;
+        joystickDeadzonePx = o.joystickDeadzonePx;
+        joystickOffsetPx = o.joystickOffsetPx;
+        joystickSpeedPx = o.joystickSpeedPx;
+        joystickEdgePx = o.joystickEdgePx;
+        joystickSpeed = o.joystickSpeed;
         keyboardFlingTickMs = o.keyboardFlingTickMs;
         keyboardFlingDecay = o.keyboardFlingDecay;
         keyboardFlingMinPx = o.keyboardFlingMinPx;

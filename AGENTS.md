@@ -5,7 +5,8 @@
 - 本仓库是 **ToRDP**：基于 vento 代码库独立演进的 Android RDP 客户端，**不再跟踪上游 vento**，不合并 `upstream`，也不维护「相对上游变更清单」。
 - **仅保留 FreeRDP 后端**：不得重新引入 IronRDP、RFB、LibVNC、TigerVNC、RealVNC、SPICE、RustDesk 等协议模块、端口、补丁、子模块或脚本。
 - **仅保留 Android 平台**：不得恢复 `linux/`、`plugins/`、桌面构建或相关 CI。
-- **当前触摸交互仅保留远端触摸（RDPEI）路径**：RT 路径不得增加鼠标回退、滚轮模拟或本地手势兜底。`TouchMode` / `TouchModes` 是未来模式的扩展点，新增模式（如设计文档中的 TP）沿用枚举与分发器接入，不复用 RT 的 RDPEI 通道，也不得让 RT 回退为鼠标。
+- **触摸交互按 `docs/` 设计文档实现 RT 与 TP 两种模式**：RT（RDPEI 远端触摸）不得增加鼠标回退、滚轮模拟或本地手势兜底；TP（触摸板）只走鼠标输入路径，不发送 RDPEI 触点。`TouchMode` / `TouchModes` 是模式扩展点，新增模式沿用枚举与分发器接入，不复用 RT 的 RDPEI 通道，也不得让 RT 回退为鼠标。
+- **设计文档优先级最高**：`docs/` 中的交互设计优先于现有实现；文档未涉及的音视频、传输等能力沿用现有工程实现。
 - 应用名 `ToRDP`，`applicationId` 为 `com.haiyiya.tordp`，Gradle rootProject 为 `tordp`。内部 Java 包名暂保留 `net.pgaskin.remotedesktop.*`，避免破坏 JNI 与生成代码。
 - 设计文档位于 `docs/`：实现前先核对 `docs/project.md` 与相关设计文档；文档与代码冲突时以用户确认的目标为准，并同步修正文档。
 

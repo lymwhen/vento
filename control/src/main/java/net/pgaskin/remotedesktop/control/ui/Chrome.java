@@ -12,6 +12,7 @@ import android.graphics.RectF;
 
 import net.pgaskin.remotedesktop.control.input.Config;
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
+import net.pgaskin.remotedesktop.control.input.Joystick;
 import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
 import net.pgaskin.remotedesktop.control.input.Toolbar;
@@ -365,6 +366,28 @@ public final class Chrome {
         return BAR_FADE_MIN + (1f - BAR_FADE_MIN) * (d / ramp);
     }
 
+    // ---- the joystick ------------------------------------------------------
+
+    /** The floating joystick: a base ring and a knob that follows the finger. */
+    public void drawJoystick(Canvas c, Joystick joystick) {
+        if (!joystick.visible()) {
+            return;
+        }
+        final float bx = joystick.baseX(), by = joystick.baseY();
+        final float br = joystick.baseRadius();
+        final float kr = joystick.knobRadius();
+        panel.setColor(joystick.repositioning() ? 0x664a5a70 : 0x40151a20);
+        c.drawCircle(bx, by, br, panel);
+        marker.setColor(joystick.repositioning() ? 0xccffffff : 0x66ffffff);
+        marker.setStrokeWidth(cfg.dp(1.5f));
+        c.drawCircle(bx, by, br, marker);
+        marker.setStrokeWidth(1f);
+        panel.setColor(joystick.panning() ? 0xcc6a7a90 : 0x994a5a70);
+        c.drawCircle(joystick.knobX(), joystick.knobY(), kr, panel);
+        marker.setColor(0x99ffffff);
+        c.drawCircle(joystick.knobX(), joystick.knobY(), kr, marker);
+    }
+
     // ---- the toolbar --------------------------------------------------------
 
     /**
@@ -395,22 +418,34 @@ public final class Chrome {
         final float radius = cfg.dp(8);
         box.set(l, top, r, bottom);
         panel.setColor(alpha(0x8c0b0f14, fade));
-        edged(box, radius, l, 0, viewWidth, viewHeight);
+        edged(box, radius, toolbar.rightEdge() ? 0 : l, 0, viewWidth, viewHeight);
         c.drawPath(path, panel);
 
         // An outline on three sides: at this opacity the panel's own edge is
-        // lost against a dark picture, and the left one is against the side of
-        // the screen, where a line reads as a sliver of something rather than as
+        // lost against a dark picture, and the side against the screen edge is
+        // left open, where a line reads as a sliver of something rather than as
         // the edge of this.
         path.rewind();
-        path.moveTo(l, top);
-        path.lineTo(r - radius, top);
-        box.set(r - 2 * radius, top, r, top + 2 * radius);
-        path.arcTo(box, 270, 90);
-        path.lineTo(r, bottom - radius);
-        box.set(r - 2 * radius, bottom - 2 * radius, r, bottom);
-        path.arcTo(box, 0, 90);
-        path.lineTo(l, bottom);
+        if (toolbar.rightEdge()) {
+            path.moveTo(l + radius, top);
+            path.lineTo(r, top);
+            path.lineTo(r, bottom);
+            path.lineTo(l + radius, bottom);
+            box.set(l, bottom - 2 * radius, l + 2 * radius, bottom);
+            path.arcTo(box, 90, 90);
+            path.lineTo(l, top + radius);
+            box.set(l, top, l + 2 * radius, top + 2 * radius);
+            path.arcTo(box, 180, 90);
+        } else {
+            path.moveTo(l, top);
+            path.lineTo(r - radius, top);
+            box.set(r - 2 * radius, top, r, top + 2 * radius);
+            path.arcTo(box, 270, 90);
+            path.lineTo(r, bottom - radius);
+            box.set(r - 2 * radius, bottom - 2 * radius, r, bottom);
+            path.arcTo(box, 0, 90);
+            path.lineTo(l, bottom);
+        }
         marker.setColor(alpha(0x33ffffff, fade));
         c.drawPath(path, marker);
         marker.setColor(0x66ffffff);

@@ -6,10 +6,10 @@ package net.pgaskin.remotedesktop.control.input;
 /**
  * How a finger on the session's surface becomes input at the far end.
  *
- * <p>ToRDP currently ships one mode, {@link #TOUCH}: the strict RDPEI touch
- * channel, where every finger is a contact on the far end and nothing is
- * interpreted on the way through. The enum is kept so that future interaction
- * modes can be added beside it and selected per connection.
+ * <p>ToRDP ships two modes: {@link #TOUCH}, the strict RDPEI touch channel,
+ * and {@link #TOUCHPAD}, the relative pointer mode. The enum is kept so that
+ * future interaction modes can be added beside them and selected per
+ * connection.
  *
  * <p>A mode says nothing about the <em>controls</em> (the toolbar, the tap
  * regions, the mouse overlay, the extension keyboard, a physical mouse or
@@ -26,7 +26,15 @@ public enum TouchMode {
      * Where the far end does not take touch, the mode says so rather than
      * becoming something else.
      */
-    TOUCH("touch");
+    TOUCH("touch"),
+
+    /**
+     * The touchpad: the whole picture is a relative pointer surface. A finger
+     * moves the pointer, taps click at the pointer's current position, two
+     * fingers scroll or pinch the local viewport. It never sends RDPEI
+     * contacts.
+     */
+    TOUCHPAD("touchpad");
 
     private final String label;
 

@@ -38,6 +38,9 @@ public final class AppOptions {
      */
     public static final String TOUCH_MODE = "app.TouchMode";
 
+    /** RT remote multitouch: forward every finger to the RDPEI channel. */
+    public static final String REMOTE_MULTITOUCH = "app.RemoteMultitouch";
+
     private AppOptions() {
     }
 
@@ -60,7 +63,13 @@ public final class AppOptions {
                         // vento: the strict touch channel, which needs a far end that takes
                         // touch and says so when it does not.
                         new BackendOption.Choice(TouchMode.TOUCH.value(),
-                                ctx.getString(R.string.touch_mode_touch), null, null))));
+                                ctx.getString(R.string.touch_mode_touch), null, null),
+                        new BackendOption.Choice(TouchMode.TOUCHPAD.value(),
+                                ctx.getString(R.string.touch_mode_touchpad), null, null)),
+                BackendOption.bool(REMOTE_MULTITOUCH,
+                        ctx.getString(R.string.option_remote_multitouch),
+                        ctx.getString(R.string.option_remote_multitouch_summary),
+                        false, BackendOption.Scope.CONNECTION, false)));
         return List.copyOf(out);
     }
 
@@ -71,5 +80,9 @@ public final class AppOptions {
     /** The touch mode, defaulting to the strict RDPEI channel. */
     public static TouchMode touchMode(Map<String, String> options) {
         return TouchMode.parse(options.get(TOUCH_MODE));
+    }
+
+    public static boolean remoteMultitouch(Map<String, String> options) {
+        return Boolean.parseBoolean(options.getOrDefault(REMOTE_MULTITOUCH, "false"));
     }
 }

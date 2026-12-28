@@ -13,24 +13,32 @@ package net.pgaskin.remotedesktop.control.input;
  * mean a second listener counting fingers for itself; exactly one mode is fed
  * at a time.
  *
- * <p>ToRDP ships only {@link TouchMode#TOUCH}, the strict RDPEI channel. The
- * dispatcher is kept so future modes can be added beside it.
- *
  * <p>Switching mid-gesture is not offered as a fall-through: everything a mode
  * holds is let go first, because a contact or button held by the mode being
  * left behind would otherwise be held by nobody at the far end.
  */
 public final class TouchModes implements TouchRouter.Listener {
 
-    /** vento: the strict touch channel, which wants nothing to do with the cursor. */
-    private final StrictTouch touch;
+    public interface Listener {
+        void modeChanged(TouchMode mode);
+    }
+
+    private final GestureRecognizer touchpad;
+    private final RemoteTouch touch;
+    private Listener listener;
 
     private TouchMode mode = TouchMode.TOUCH;
     private TouchMode wanted = TouchMode.TOUCH;
+    private int active;
 
-    public TouchModes(StrictTouch touch) {
+    public TouchModes(GestureRecognizer touchpad, RemoteTouch touch) {
+        this.touchpad = touchpad;
         this.touch = touch;
         touch.setActive(true);
+    }
+
+    public void setListener(Listener l) {
+        listener = l;
     }
 
     public TouchMode mode() {
@@ -48,28 +56,56 @@ public final class TouchModes implements TouchRouter.Listener {
      * @return the mode now in force
      */
     public TouchMode setMode(TouchMode wanted) {
-        this.wanted = wanted;
-        final TouchMode next = wanted == null ? TouchMode.TOUCH : wanted;
-        if (next == mode) {
-            return mode;
+        this.wanted = wanted == null ? TouchMode.TOUCH : wanted;
+        if (active == 0) {
+            applyMode();
         }
-        touch.cancelAll();
-        mode = next;
-        touch.setActive(mode == TouchMode.TOUCH);
         return mode;
     }
 
-    /** The size of the surface, for future modes' slop, bands and edges. */
+    private void applyMode() {
+        if (wanted == mode) {
+            return;
+        }
+        touchpad.cancelAll(0);
+        touch.cancelAll(0);
+        mode = wanted;
+        touch.setActive(mode == TouchMode.TOUCH);
+        if (listener != null) {
+            listener.modeChanged(mode);
+        }
+    }
+
+    /** The size of the surface, for the touchpad's slop, bands and edges. */
     public void setViewSize(int w, int h) {
+        touchpad.setViewSize(w, h);
+    }
+
+    /** Which end owns the pointer, from the same place the host learns it. */
+    public void setRelative(boolean relative) {
+        touchpad.setRelative(relative);
+    }
+
+    /** The far end changed its cursor's shape: only the touchpad listens. */
+    public void remoteCursorChanged(long t) {
+        touchpad.remoteCursorChanged(t);
+    }
+
+    /** Something outside the modes is holding a button: the touchpad's bump scroll. */
+    public void setExternalButtonHeld(boolean held) {
+        touchpad.setExternalButtonHeld(held);
     }
 
     /** Stop everything the mode can still be doing with no finger on the glass. */
     public void cancelAll(long t) {
-        touch.cancelAll();
+        touchpad.cancelAll(t);
+        touch.cancelAll(t);
+        active = 0;
+        applyMode();
     }
 
     /**
-     * vento: the session's touch channel changed state, as a {@code Contacts}
+     * The session's touch channel changed state, as a {@code Contacts}
      * constant. Given to the strict mode, which closes what the channel can no
      * longer hold and remembers the state for its next finger.
      */
@@ -77,15 +113,34 @@ public final class TouchModes implements TouchRouter.Listener {
         touch.setChannel(state);
     }
 
-    /** vento: the strict mode, for the screen's readouts. */
+    /** The remote multitouch setting, applied to the RT mode. */
+    public void setRemoteMultitouch(boolean on) {
+        touch.setRemoteMultitouch(on);
+    }
+
+    /** The strict mode, for the screen's readouts. */
     public StrictTouch touch() {
+        return touch.strict();
+    }
+
+    /** The RT mode, for the host's readouts and tests. */
+    public RemoteTouch remoteTouch() {
         return touch;
+    }
+
+    /** The touchpad mode, for the host's readouts and tests. */
+    public GestureRecognizer touchpad() {
+        return touchpad;
     }
 
     // ---- TouchRouter.Listener --------------------------------------------
 
     @Override
     public void touchBegan(int id, float x, float y, long t) {
+        if (active == 0) {
+            applyMode();
+        }
+        active++;
         current().touchBegan(id, x, y, t);
     }
 
@@ -97,14 +152,22 @@ public final class TouchModes implements TouchRouter.Listener {
     @Override
     public void touchEnded(int id, float prevX, float prevY, float x, float y, long t) {
         current().touchEnded(id, prevX, prevY, x, y, t);
+        if (active > 0) {
+            active--;
+        }
+        if (active == 0) {
+            applyMode();
+        }
     }
 
     @Override
     public void touchCancelled(long t) {
         current().touchCancelled(t);
+        active = 0;
+        applyMode();
     }
 
     private TouchRouter.Listener current() {
-        return touch;
+        return mode == TouchMode.TOUCHPAD ? touchpad : touch;
     }
 }

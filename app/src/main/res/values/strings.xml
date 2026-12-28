@@ -126,10 +126,6 @@
     <string name="controls_toolbar">Toolbar</string>
     <string name="controls_regions">Touch regions</string>
     <string name="controls_both">Toolbar and touch regions</string>
-    <string name="settings_two_line_keys">Use two-row extension keyboard</string>
-    <string name="settings_two_line_keys_summary">Reduces the amount of horizontal scrolling for the extension keyboard.</string>
-    <string name="settings_mac_keys">Show additional modifiers</string>
-    <string name="settings_mac_keys_summary">Show the Option and Command keys in the extension keyboard.</string>
     <string name="settings_clipboard_out">Send clipboard</string>
     <string name="settings_clipboard_out_summary">Send locally copied text to the remote machine.</string>
     <string name="settings_clipboard_in">Receive clipboard</string>
@@ -248,6 +244,14 @@
     <string name="option_touch_mode">Touch mode</string>
     <string name="option_touch_mode_summary">How a finger on the screen reaches the remote desktop.</string>
     <string name="touch_mode_touch">Remote touch (RDPEI)</string>
+    <string name="touch_mode_touchpad">Touchpad (TP)</string>
+    <string name="option_remote_multitouch">Remote multitouch</string>
+    <string name="option_remote_multitouch_summary">RT only: forward every finger to the remote touch channel instead of using two fingers to zoom and pan locally.</string>
+    <string name="settings_joystick_visibility">On-screen joystick</string>
+    <string name="settings_joystick_visibility_summary">When the floating joystick is shown. Auto shows it only when the desktop can be panned.</string>
+    <string name="joystick_visibility_auto">Auto</string>
+    <string name="joystick_visibility_always">Always</string>
+    <string name="joystick_visibility_off">Off</string>
 
     <!-- vento: the touch channel's report. A finger is sent as a contact or not at
          all, so each line says what the user has to know in its place. The state

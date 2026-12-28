@@ -100,13 +100,13 @@ public final class StrictTouch implements TouchRouter.Listener, TouchRouter.Clai
     /**
      * Whether this mode is the one in force. {@link TouchRouter} asks every
      * claimant about every new pointer whatever the mode, and the bands mean
-     * something different to each of the three: the touchpad decides a band on
-     * release and direct touch asks before it presses, both through their own
-     * code. So the claim is offered only while this mode is running, and a finger
-     * that lands during another mode stays that mode's business.
+     * something different to each of the two: the touchpad decides a band on
+     * release and RT asks before it presses, both through their own code. So the
+     * claim is offered only while this mode is running, and a finger that lands
+     * during another mode stays that mode's business.
      * <p>On at the start, because a {@code StrictTouch} wired straight to a router
      * is that router's listener and the whole of it. {@link TouchModes}, which owns
-     * the choice among three, says otherwise for it: a mode behind a switch has to
+     * the choice among two, says otherwise for it: a mode behind a switch has to
      * be told which side is thrown, including before the first switch.
      */
     private boolean active = true;

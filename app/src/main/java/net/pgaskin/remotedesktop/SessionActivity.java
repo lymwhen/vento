@@ -32,8 +32,10 @@ import android.widget.Toast;
 import net.pgaskin.remotedesktop.backend.Backend;
 import net.pgaskin.remotedesktop.backend.Backends;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
+import net.pgaskin.remotedesktop.control.input.TouchMode;
 import net.pgaskin.remotedesktop.session.SessionView;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -200,6 +202,7 @@ public final class SessionActivity extends Activity
                 ? connection.options() : optionsFromIntent();
         view.setFollowWindow(AppOptions.followWindow(chosen));
         view.setTouchMode(AppOptions.touchMode(chosen));
+        view.setRemoteMultitouch(AppOptions.remoteMultitouch(chosen));
         setRequestedOrientation(SessionOrientation.requestedFrom(chosen));
         // The setting, or --ez hud true for a session started from the command
         // line.
@@ -657,6 +660,29 @@ public final class SessionActivity extends Activity
 
 
     // ---- SessionView.Host ---------------------------------------------------
+
+    @Override
+    public void touchModeChanged(TouchMode mode) {
+        updateConnectionOption(AppOptions.TOUCH_MODE, mode.value());
+    }
+
+    @Override
+    public void remoteMultitouchChanged(boolean on) {
+        updateConnectionOption(AppOptions.REMOTE_MULTITOUCH, Boolean.toString(on));
+    }
+
+    private void updateConnectionOption(String key, String value) {
+        if (connection == null) {
+            return;
+        }
+        final Map<String, String> opts = new LinkedHashMap<>(connection.options());
+        if (value.equals(opts.get(key))) {
+            return;
+        }
+        opts.put(key, value);
+        connection = connection.withOptions(opts);
+        Connections.save(this, connection);
+    }
 
     /**
      * Both ways out of a session, the tap region and the back gesture, share

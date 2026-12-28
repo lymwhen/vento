@@ -50,6 +50,10 @@ public final class Toolbar implements TouchRouter.Claim {
          */
         default void toolbarMoved(float fraction) {
         }
+
+        /** The column was dragged to the other edge. */
+        default void toolbarEdgeChanged(boolean right) {
+        }
     }
 
     /** One target, in view pixels; {@code item} is null for the grip. */
@@ -86,6 +90,8 @@ public final class Toolbar implements TouchRouter.Claim {
     private int viewW, viewH;
     private float insetLeft, insetTop, insetBottom;
     private boolean visible;
+    private boolean collapsed;
+    private boolean rightEdge;
 
     /** Where the column sits in the band it may occupy, 0 at the top. */
     private float fraction = 0.35f;
@@ -95,7 +101,7 @@ public final class Toolbar implements TouchRouter.Claim {
     private int activeId = NONE;
     private Item activeItem;
     private boolean dragging;
-    private float pressY, pressTop;
+    private float pressX, pressY, pressTop, lastX;
     private long spare;         // extra fingers: claimed so they cannot reach the pad, then ignored
 
     public Toolbar(Config cfg) {
@@ -112,6 +118,24 @@ public final class Toolbar implements TouchRouter.Claim {
                 new Item(TapRegions.INFORMATION, "info"),
                 new Item(TapRegions.KEYBOARD, "keyboard"),
                 new Item(TapRegions.MOUSE, "mouse"));
+    }
+
+    /**
+     * The session toolbar: the mode switch, keyboard, joystick, zoom and the
+     * existing information/disconnect controls.
+     */
+    public static List<Item> session() {
+        return List.of(
+                new Item(TapRegions.MODE, "mode"),
+                new Item(TapRegions.REMOTE_MULTITOUCH, "multitouch"),
+                new Item(TapRegions.KEYBOARD, "keyboard"),
+                new Item(TapRegions.JOYSTICK, "joystick"),
+                new Item(TapRegions.ZOOM_IN, "zoom_in"),
+                new Item(TapRegions.ZOOM_OUT, "zoom_out"),
+                new Item(TapRegions.ZOOM_FIT, "zoom_fit"),
+                new Item(TapRegions.MOUSE, "mouse"),
+                new Item(TapRegions.INFORMATION, "info"),
+                new Item(TapRegions.DISCONNECT, "disconnect"));
     }
 
     public void setListener(Listener l) {
@@ -161,6 +185,53 @@ public final class Toolbar implements TouchRouter.Claim {
 
     public boolean visible() {
         return visible;
+    }
+
+    /** Which edge the column is attached to. */
+    public void setRightEdge(boolean right) {
+        if (rightEdge == right) {
+            return;
+        }
+        rightEdge = right;
+        release();
+        layout();
+        changed();
+    }
+
+    public boolean rightEdge() {
+        return rightEdge;
+    }
+
+    /** The toolbar starts as a single mode icon and expands into the menu. */
+    public void setCollapsed(boolean collapsed) {
+        if (this.collapsed == collapsed) {
+            return;
+        }
+        this.collapsed = collapsed;
+        release();
+        layout();
+        changed();
+    }
+
+    public boolean collapsed() {
+        return collapsed;
+    }
+
+    public boolean expanded() {
+        return visible && !collapsed;
+    }
+
+    public void collapse() {
+        setCollapsed(true);
+    }
+
+    public void expand() {
+        setCollapsed(false);
+    }
+
+    public boolean contains(float x, float y) {
+        return visible && !defs.isEmpty()
+                && x >= left() && x < right() && y >= top() && y < bottom();
     }
 
     public void setVisible(boolean v) {
@@ -227,11 +298,11 @@ public final class Toolbar implements TouchRouter.Claim {
     }
 
     public float left() {
-        return insetLeft;
+        return rightEdge ? viewW - cfg.toolbarButtonPx : insetLeft;
     }
 
     public float right() {
-        return insetLeft + cfg.toolbarButtonPx;
+        return left() + cfg.toolbarButtonPx;
     }
 
     public float top() {
@@ -244,7 +315,18 @@ public final class Toolbar implements TouchRouter.Claim {
 
     /** The whole column, buttons and grip. Zero while there is nothing in it. */
     public float height() {
-        return defs.isEmpty() ? 0 : defs.size() * cfg.toolbarButtonPx + cfg.toolbarGripPx;
+        if (defs.isEmpty()) {
+            return 0;
+        }
+        return collapsed ? cfg.toolbarButtonPx
+                : defs.size() * cfg.toolbarButtonPx + cfg.toolbarGripPx;
+    }
+
+    private List<Item> visibleDefs() {
+        if (!collapsed) {
+            return defs;
+        }
+        return defs.isEmpty() ? List.of() : List.of(defs.get(0));
     }
 
     // ---- layout ------------------------------------------------------------
@@ -262,11 +344,13 @@ public final class Toolbar implements TouchRouter.Claim {
         }
         final float l = left(), r = right();
         float y = top();
-        for (Item d : defs) {
+        for (Item d : visibleDefs()) {
             items.add(new Bounds(d, l, y, r, y + cfg.toolbarButtonPx));
             y += cfg.toolbarButtonPx;
         }
-        grip = new Bounds(null, l, y, r, y + cfg.toolbarGripPx);
+        if (!collapsed) {
+            grip = new Bounds(null, l, y, r, y + cfg.toolbarGripPx);
+        }
     }
 
     // ---- TouchRouter.Claim -------------------------------------------------
@@ -290,6 +374,7 @@ public final class Toolbar implements TouchRouter.Claim {
         // on the grip is dragging from the first pixel, since there is nothing
         // else it could be doing.
         dragging = activeItem == null;
+        pressX = lastX = x;
         pressY = y;
         pressTop = top();
         changed();
@@ -301,6 +386,7 @@ public final class Toolbar implements TouchRouter.Claim {
         if (id != activeId) {
             return;
         }
+        lastX = x;
         if (!dragging && Math.abs(y - pressY) > cfg.toolbarDragSlopPx) {
             dragging = true;
             activeItem = null;  // it is a drag now, and the button does not fire
@@ -330,14 +416,29 @@ public final class Toolbar implements TouchRouter.Claim {
         dragging = false;
 
         if (wasDragging) {
+            if (Math.abs(lastX - pressX) > cfg.toolbarDragSlopPx) {
+                final boolean right = lastX > viewW / 2.0f;
+                if (right != rightEdge) {
+                    rightEdge = right;
+                    layout();
+                    if (listener != null) {
+                        listener.toolbarEdgeChanged(right);
+                    }
+                }
+            }
             if (listener != null) {
                 listener.toolbarMoved(fraction);
             }
-        } else if (item != null && item == itemAt(x, y) && listener != null) {
-            // Still on the button it started on, which is the extension row's
-            // rule and an ordinary click's: lifting somewhere else is how a
-            // mis-aimed button is abandoned.
-            listener.toolbarAction(item.name());
+        } else if (item != null && item == itemAt(x, y)) {
+            if (collapsed) {
+                collapsed = false;
+                layout();
+            } else if (listener != null) {
+                // Still on the button it started on, which is the extension row's
+                // rule and an ordinary click's: lifting somewhere else is how a
+                // mis-aimed button is abandoned.
+                listener.toolbarAction(item.name());
+            }
         }
         changed();
     }

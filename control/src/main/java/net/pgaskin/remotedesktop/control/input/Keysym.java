@@ -27,6 +27,7 @@ public final class Keysym {
     public static final int ISO_LEVEL3_SHIFT = 0xfe03;    // 65027, AltGr / macOS Option
 
     // Editing and navigation.
+    public static final int SPACE = 0x0020;
     public static final int BACKSPACE = 0xff08;
     public static final int TAB = 0xff09;
     public static final int RETURN = 0xff0d;

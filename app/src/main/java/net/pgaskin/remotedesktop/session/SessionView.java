@@ -36,10 +36,13 @@ import net.pgaskin.remotedesktop.control.input.AndroidScheduler;
 import net.pgaskin.remotedesktop.control.input.Button;
 import net.pgaskin.remotedesktop.control.input.Config;
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
+import net.pgaskin.remotedesktop.control.input.GestureRecognizer;
+import net.pgaskin.remotedesktop.control.input.Joystick;
 import net.pgaskin.remotedesktop.control.input.KeySink;
 import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
+import net.pgaskin.remotedesktop.control.input.RemoteTouch;
 import net.pgaskin.remotedesktop.control.input.StrictTouch;
 import net.pgaskin.remotedesktop.control.input.RegionSink;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
@@ -143,6 +146,14 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         default void touchProblem(String text) {
         }
 
+        /** The effective touch mode changed; persist it for this connection. */
+        default void touchModeChanged(TouchMode mode) {
+        }
+
+        /** The RT remote multitouch preference changed. */
+        default void remoteMultitouchChanged(boolean on) {
+        }
+
         /**
          * The session's sound switch changed: offered, withdrawn, toggled, or
          * its sound started or stopped. The switch is on the connection panel,
@@ -176,6 +187,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     /** vento: the strict RDPEI path: the mode, its desktop, and its report. */
     private final TouchChannel touch;
+    private final GestureRecognizer gestures;
+    private final RemoteTouch remoteTouch;
+    private final Joystick joystick;
     private final TouchModes modes;
     private final TapRegions tapRegions = TapRegions.standard();
     private final MouseOverlay overlay;
@@ -221,6 +235,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     // is only replaced on the main thread, which is also where onDraw runs.
     private volatile Mirror mirror;
     private int tileSize; // 0 is Mirror.DEFAULT_TILE
+
+    private Bitmap cursorShape;
+    private int cursorHotX, cursorHotY;
+    private boolean joystickLandscape;
+    private boolean remoteMultitouchWanted;
 
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
@@ -273,6 +292,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         viewport = new Viewport(cfg.density);
         cursor = new CursorController(cfg, viewport, this, scheduler);
         cursor.setListener(this);
+        gestures = new GestureRecognizer(cfg, cursor, this, scheduler);
+        gestures.setRegions(tapRegions, this);
         // vento: the strict touch mode, aimed through the same viewport the picture
         // is drawn with and sending to the session's touch channel and nowhere else.
         touch = new TouchChannel(getContext(), viewport, backend, new TouchChannel.Host() {
@@ -296,7 +317,23 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 host.touchProblem(text);
             }
         });
-        modes = new TouchModes(touch.mode());
+        remoteTouch = new RemoteTouch(touch.mode(), this,
+                (dx, dy) -> {
+                    viewport.panBy(dx, dy);
+                    invalidate();
+                });
+        modes = new TouchModes(gestures, remoteTouch);
+        modes.setListener(mode -> host.touchModeChanged(mode));
+        joystickLandscape = isLandscape();
+        joystick = new Joystick(cfg,
+                (dx, dy) -> {
+                    viewport.panBy(dx, dy);
+                    invalidate();
+                },
+                scheduler, SystemClock::uptimeMillis);
+        joystick.setVisibility(InputSettings.joystickVisibility(ctx));
+        joystick.setPosition(AppSettings.joystickX(ctx, joystickLandscape),
+                AppSettings.joystickY(ctx, joystickLandscape));
         router = new TouchRouter(modes);
         // Its own button source, so a tap on the touchpad during an
         // overlay-held drag cannot release what the overlay is holding.
@@ -317,12 +354,25 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         overlay.setListener(this);
         keyboard.setListener(this);
         toolbar = new Toolbar(cfg);
-        // vento: the full column from the first frame: the mode switch and the
-        // pan ride on top of the four upstream buttons (syncToolbarState
-        // shortens it again for a view-only session).
-        toolbar.setItems(Toolbar.standard());
+        toolbar.setItems(Toolbar.session());
+        toolbar.setCollapsed(true);
+        toolbar.setRightEdge(AppSettings.toolbarRight(ctx));
         toolbar.setPosition(AppSettings.toolbarPosition(ctx));
         router.addClaim(toolbar);
+        joystick.setListener(new Joystick.Listener() {
+            @Override
+            public void joystickChanged() {
+                syncToolbarState();
+                applyGestureExclusion();
+                invalidate();
+            }
+
+            @Override
+            public void joystickMoved(float x, float y) {
+                AppSettings.setJoystickPosition(getContext(), joystickLandscape, x, y);
+            }
+        });
+        router.addClaim(joystick);
 
         // vento: last of the claims, and self-limiting: it only takes a finger
         // while its own mode is the one in force, and only one that landed on a
@@ -364,7 +414,21 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     public void setTouchMode(TouchMode mode) {
         modes.setMode(mode);
+        if (mode == TouchMode.TOUCH) {
+            touch.prime();
+        }
         syncToolbarState();
+        invalidate();
+    }
+
+    /** RT remote multitouch: every finger is forwarded to the RDPEI channel. */
+    public void setRemoteMultitouch(boolean on) {
+        if (on == remoteMultitouchWanted) {
+            return;
+        }
+        remoteMultitouchWanted = on;
+        modes.setRemoteMultitouch(on);
+        host.remoteMultitouchChanged(on);
         invalidate();
     }
 
@@ -393,8 +457,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     public void applySettings(Config now) {
         cfg.copyFrom(now);
+        joystick.setVisibility(InputSettings.joystickVisibility(getContext()));
         syncPointerCapture();
         applyInsets();
+        syncToolbarState();
     }
 
     /**
@@ -407,13 +473,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * far end is the app's concern.
      */
     private static List<ExtensionKeyboard.Key> keyList(Context ctx) {
-        final List<ExtensionKeyboard.Key> keys = new ArrayList<>(AppSettings.twoLineKeys(ctx)
-                ? ExtensionKeyboard.twoLineKeys()
-                : ExtensionKeyboard.standardKeys());
-        if (!AppSettings.macKeys(ctx)) {
-            keys.removeIf(k -> "Option".equals(k.label()) || "CMD".equals(k.label()));
-        }
-        return keys;
+        return new ArrayList<>(ExtensionKeyboard.virtualKeys());
     }
 
     /**
@@ -518,6 +578,12 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     @Override
     public void cursor(Bitmap shape, int hotX, int hotY) {
+        if (shape != cursorShape) {
+            modes.remoteCursorChanged(SystemClock.uptimeMillis());
+        }
+        cursorShape = shape;
+        cursorHotX = hotX;
+        cursorHotY = hotY;
         invalidate();
     }
 
@@ -556,6 +622,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     @Override
     public void pointerMode(boolean relative) {
         cursor.setRelative(relative);
+        modes.setRelative(relative);
         invalidate();
     }
 
@@ -698,6 +765,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         final long now = SystemClock.uptimeMillis();
         router.cancel(now);
         modes.cancelAll(now);
+        joystick.claimCancelled(now);
         keyboard.clearModifiers();
         // Not touches, but the same problem: a mouse button or key held when
         // the session leaves the screen never gets its release either.
@@ -710,10 +778,18 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         super.onSizeChanged(w, h, oldw, oldh);
         viewport.setViewSize(w, h);
         modes.setViewSize(w, h);
+        joystick.setViewSize(w, h);
         overlay.setViewSize(w, h);
         keyboard.setViewSize(w, h);
         toolbar.setViewSize(w, h);
+        final boolean landscape = isLandscape();
+        if (landscape != joystickLandscape) {
+            joystickLandscape = landscape;
+            joystick.setPosition(AppSettings.joystickX(getContext(), landscape),
+                    AppSettings.joystickY(getContext(), landscape));
+        }
         place();
+        updateJoystickPannable();
         // On any window size change rather than only orientation changes: a
         // split screen being resized needs the same, and this activity handles
         // its own configuration changes, so it is not recreated.
@@ -754,6 +830,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             viewport.centreOn(cursor.x(), cursor.y(), viewport.snapScale(viewport.getScale()));
         }
         baseScale = viewport.getScale();
+        updateJoystickPannable();
         invalidate();
     }
 
@@ -763,6 +840,13 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // An uncaptured mouse with a button down arrives as touch, and must not
         // reach the gesture layer: its buttons are already unambiguous.
         if (PhysicalMouse.isMouse(ev) && mouse.onTouchEvent(ev)) {
+            return true;
+        }
+        // Tapping outside the expanded menu closes it without sending the tap
+        // to the desktop.
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && toolbar.expanded()
+                && !toolbar.contains(ev.getX(), ev.getY())) {
+            toolbar.collapse();
             return true;
         }
         return router.onTouchEvent(ev);
@@ -873,6 +957,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         if (cfg.recentreCursorOnZoom) {
             cursor.centreCursor(true);
         }
+        updateJoystickPannable();
         invalidate();
     }
 
@@ -1039,6 +1124,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     @Override
     public void overlayChanged() {
+        modes.setExternalButtonHeld((overlay.heldMask() & Button.DRAG_MASK) != 0);
         softInput.overlayChanged();
         invalidate();
     }
@@ -1094,10 +1180,13 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     @Override
     public void keyAction(String name) {
-        if (!ExtensionKeyboard.ACTION_PASTE.equals(name)) {
-            return;
+        if (ExtensionKeyboard.ACTION_PASTE.equals(name)) {
+            pasteClipboard();
+        } else if (ExtensionKeyboard.ACTION_IME.equals(name)) {
+            softInput.toggleIme();
+        } else if (ExtensionKeyboard.ACTION_CLOSE.equals(name)) {
+            softInput.closeKeyboard();
         }
-        pasteClipboard();
     }
 
     /**
@@ -1147,6 +1236,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // where the bars and cutouts are.
         toolbar.setInsets(0, windowEdges[1],
                 Math.max(windowEdges[3], keyboard.heightPx()));
+        joystick.setInsets(0, windowEdges[1], 0,
+                Math.max(windowEdges[3], keyboard.heightPx()));
+        updateJoystickPannable();
         baseScale = viewport.getScale();
         invalidate();
     }
@@ -1238,6 +1330,47 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 }
                 softInput.toggleKeyboard();
             }
+            case TapRegions.MODE -> {
+                if (backend.viewOnly()) {
+                    return false;
+                }
+                final TouchMode next = modes.requested() == TouchMode.TOUCHPAD
+                        ? TouchMode.TOUCH : TouchMode.TOUCHPAD;
+                setTouchMode(next);
+            }
+            case TapRegions.REMOTE_MULTITOUCH -> {
+                if (backend.viewOnly() || modes.mode() != TouchMode.TOUCH) {
+                    return false;
+                }
+                setRemoteMultitouch(!remoteMultitouchWanted);
+                syncToolbarState();
+            }
+            case TapRegions.JOYSTICK -> {
+                final Joystick.Visibility next = switch (joystick.visibility()) {
+                    case AUTO -> Joystick.Visibility.ALWAYS;
+                    case ALWAYS -> Joystick.Visibility.OFF;
+                    case OFF -> Joystick.Visibility.AUTO;
+                };
+                InputSettings.setJoystickVisibility(getContext(), next.value());
+                joystick.setVisibility(next);
+                syncToolbarState();
+                invalidate();
+            }
+            case TapRegions.ZOOM_IN -> {
+                viewport.zoomIn();
+                updateJoystickPannable();
+                invalidate();
+            }
+            case TapRegions.ZOOM_OUT -> {
+                viewport.zoomOut();
+                updateJoystickPannable();
+                invalidate();
+            }
+            case TapRegions.ZOOM_FIT -> {
+                viewport.zoomToFit();
+                updateJoystickPannable();
+                invalidate();
+            }
             default -> {
                 return false;
             }
@@ -1265,6 +1398,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         AppSettings.setToolbarPosition(getContext(), fraction);
     }
 
+    @Override
+    public void toolbarEdgeChanged(boolean right) {
+        AppSettings.setToolbarRight(getContext(), right);
+    }
+
     /**
      * The left edge has the system back gesture, and claiming the pointer does
      * not prevent it: the platform decides before this view gets the events. So
@@ -1279,6 +1417,12 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                     (int) toolbar.right(), (int) toolbar.bottom());
             exclusions.add(exclusion);
         }
+        if (joystick.visible()) {
+            final float r = joystick.touchRadius();
+            second.set((int) (joystick.baseX() - r), (int) (joystick.baseY() - r),
+                    (int) (joystick.baseX() + r), (int) (joystick.baseY() + r));
+            exclusions.add(second);
+        }
         setSystemGestureExclusionRects(exclusions);
     }
 
@@ -1289,6 +1433,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     public void applyControls() {
         final Context ctx = getContext();
+        gestures.setRegions(AppSettings.regionsShown(ctx) ? tapRegions : null, this);
         toolbar.setVisible(AppSettings.toolbarShown(ctx));
         syncToolbarState();
         invalidate();
@@ -1301,11 +1446,20 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * info bar shows an armed modifier.
      */
     private void syncToolbarState() {
-        toolbar.setItems(backend.viewOnly()
-                ? List.of(Toolbar.standard().get(0), Toolbar.standard().get(1))
-                : Toolbar.standard());
+        if (backend.viewOnly()) {
+            toolbar.setItems(List.of(Toolbar.standard().get(0), Toolbar.standard().get(1)));
+        } else {
+            final List<Toolbar.Item> items = new ArrayList<>(Toolbar.session());
+            if (modes.mode() == TouchMode.TOUCHPAD) {
+                items.removeIf(i -> TapRegions.REMOTE_MULTITOUCH.equals(i.name()));
+            }
+            toolbar.setItems(items);
+        }
         toolbar.setActive(TapRegions.MOUSE, overlay.visible());
         toolbar.setActive(TapRegions.KEYBOARD, keyboard.visible());
+        toolbar.setActive(TapRegions.MODE, modes.mode() == TouchMode.TOUCHPAD);
+        toolbar.setActive(TapRegions.REMOTE_MULTITOUCH, remoteMultitouchWanted);
+        toolbar.setActive(TapRegions.JOYSTICK, joystick.visible());
     }
 
     /**
@@ -1340,6 +1494,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             c.scale(viewport.getScale(), viewport.getScale());
             mirror.draw(c, bitmapPaint);
             c.restoreToCount(save);
+            drawCursor(c);
             // Here rather than on the backend's frame notification, which is
             // also sent when the desktop size arrives, before there are any
             // pixels.
@@ -1355,6 +1510,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         if (keyboard.visible() && chrome.drawKeyboard(c, keyboard, getWidth(), cursor.screenY())) {
             postInvalidateOnAnimation();
         }
+        chrome.drawJoystick(c, joystick);
         if (chrome.drawToolbar(c, toolbar, getWidth(), getHeight(),
                 cursor.screenX(), cursor.screenY())) {
             postInvalidateOnAnimation();
@@ -1375,6 +1531,39 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     }
 
     /**
+     * The remote cursor, capped at 32 logical pixels as in the original, with
+     * the hotspot already un-negated by the backend. Only the touchpad mode
+     * draws a local pointer: RT's finger is the pointer, and a relative cursor
+     * is already drawn by the far end into the picture.
+     */
+    private void drawCursor(Canvas c) {
+        if (modes.mode() != TouchMode.TOUCHPAD || cursor.isRelative()) {
+            return;
+        }
+        chrome.drawCursor(c, cursorShape, cursorHotX, cursorHotY,
+                cursor.screenX(), cursor.screenY(), bitmapPaint);
+    }
+
+    private boolean isLandscape() {
+        if (getWidth() > 0 && getHeight() > 0) {
+            return getWidth() > getHeight();
+        }
+        return getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    private boolean canPan() {
+        final float sw = viewport.desktopWidth() * viewport.getScale();
+        final float sh = viewport.desktopHeight() * viewport.getScale();
+        return sw > viewport.contentWidth() + 0.5f
+                || sh > viewport.contentHeight() + 0.5f;
+    }
+
+    private void updateJoystickPannable() {
+        joystick.setPannable(canPan());
+    }
+
+    /**
      * vento: the strict mode has no timer to run down and no button of its own to
      * let go, but it does have contacts on the far end's channel, and a view going
      * away mid-press leaves a finger held at the desktop by nobody. {@link
@@ -1383,6 +1572,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     public void release() {
         touch.sessionGone();
+        joystick.claimCancelled(SystemClock.uptimeMillis());
         if (mirror != null) {
             mirror.release();
             mirror = null;

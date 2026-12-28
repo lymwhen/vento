@@ -64,6 +64,15 @@ final class KeyIcons {
     static final String KEYBOARD = "keyboard";
     static final String MOUSE = "mouse";
     static final String GRIP = "grip";
+    static final String MODE = "mode";
+    static final String JOYSTICK = "joystick";
+    static final String ZOOM_IN = "zoom_in";
+    static final String ZOOM_OUT = "zoom_out";
+    static final String ZOOM_FIT = "zoom_fit";
+    static final String SPACE = "space";
+    static final String IME = "ime";
+    static final String CLOSE = "close";
+    static final String MULTITOUCH = "multitouch";
 
     private static final Map<String, Icon> CACHE = new HashMap<>();
 
@@ -103,8 +112,15 @@ final class KeyIcons {
             case KEYBOARD -> new Icon(keyboard(), 0.09f);
             case MOUSE -> new Icon(mouse(), 0.09f);
             case GRIP -> new Icon(grip(), 0.09f);
-        // vento: the direct-touch toolbar's two. The mode glyph is stroked
-        // like the cursor it replaces, the pan one like the arrow it invites.
+            case MODE -> new Icon(mode(), 0.09f);
+            case JOYSTICK -> new Icon(joystick(), 0.09f);
+            case ZOOM_IN -> new Icon(zoom(true), 0.09f);
+            case ZOOM_OUT -> new Icon(zoom(false), 0.09f);
+            case ZOOM_FIT -> new Icon(zoomFit(), 0.09f);
+            case SPACE -> new Icon(space(), 0.09f);
+            case IME -> new Icon(ime(), 0.09f);
+            case CLOSE -> new Icon(close(), 0.09f);
+            case MULTITOUCH -> new Icon(multitouch(), 0.09f);
             default -> null;
         };
     }
@@ -314,17 +330,112 @@ final class KeyIcons {
     }
 
     /** Two bars: the handle the column is dragged by. */
-    /** vento: a cursor arrow with a tap landing beside it: the mode switch,
-     *  which is about who the finger is, pointer or touch. */
-
-    /** vento: four arrowheads off a cross: the pan, the only thing the knob does. */
-
     private static Path grip() {
         final Path p = new Path();
         p.moveTo(0.26f, 0.40f);
         p.lineTo(0.74f, 0.40f);
         p.moveTo(0.26f, 0.60f);
         p.lineTo(0.74f, 0.60f);
+        return p;
+    }
+
+    /** A pointer arrow with a touch ring: the RT/TP mode switch. */
+    private static Path mode() {
+        final Path p = new Path();
+        p.moveTo(0.16f, 0.08f);
+        p.lineTo(0.16f, 0.78f);
+        p.lineTo(0.36f, 0.60f);
+        p.lineTo(0.52f, 0.94f);
+        p.lineTo(0.66f, 0.88f);
+        p.lineTo(0.50f, 0.54f);
+        p.lineTo(0.78f, 0.54f);
+        p.close();
+        p.addCircle(0.78f, 0.24f, 0.16f, Path.Direction.CW);
+        return p;
+    }
+
+    /** A base ring and a knob: the on-screen joystick. */
+    private static Path joystick() {
+        final Path p = new Path();
+        p.addCircle(0.50f, 0.50f, 0.42f, Path.Direction.CW);
+        p.addCircle(0.50f, 0.50f, 0.16f, Path.Direction.CW);
+        return p;
+    }
+
+    /** A magnifier with a plus or minus in the lens. */
+    private static Path zoom(boolean plus) {
+        final Path p = new Path();
+        p.addCircle(0.42f, 0.42f, 0.32f, Path.Direction.CW);
+        p.moveTo(0.66f, 0.66f);
+        p.lineTo(0.94f, 0.94f);
+        p.moveTo(0.26f, 0.42f);
+        p.lineTo(0.58f, 0.42f);
+        if (plus) {
+            p.moveTo(0.42f, 0.26f);
+            p.lineTo(0.42f, 0.58f);
+        }
+        return p;
+    }
+
+    /** Four corner brackets: fit the desktop to the viewport. */
+    private static Path zoomFit() {
+        final Path p = new Path();
+        p.moveTo(0.08f, 0.34f);
+        p.lineTo(0.08f, 0.08f);
+        p.lineTo(0.34f, 0.08f);
+        p.moveTo(0.66f, 0.08f);
+        p.lineTo(0.92f, 0.08f);
+        p.lineTo(0.92f, 0.34f);
+        p.moveTo(0.92f, 0.66f);
+        p.lineTo(0.92f, 0.92f);
+        p.lineTo(0.66f, 0.92f);
+        p.moveTo(0.34f, 0.92f);
+        p.lineTo(0.08f, 0.92f);
+        p.lineTo(0.08f, 0.66f);
+        return p;
+    }
+
+    /** Two fingers: remote multitouch. */
+    private static Path multitouch() {
+        final Path p = new Path();
+        p.addCircle(0.34f, 0.36f, 0.16f, Path.Direction.CW);
+        p.addCircle(0.66f, 0.64f, 0.16f, Path.Direction.CW);
+        p.moveTo(0.34f, 0.52f);
+        p.lineTo(0.34f, 0.88f);
+        p.moveTo(0.66f, 0.12f);
+        p.lineTo(0.66f, 0.48f);
+        return p;
+    }
+
+    /** A wide slot: the space bar. */
+    private static Path space() {
+        final Path p = new Path();
+        final RectF r = new RectF(0.06f, 0.34f, 0.94f, 0.66f);
+        p.addRoundRect(r, 0.10f, 0.10f, Path.Direction.CW);
+        return p;
+    }
+
+    /** A small keyboard with an arrow: the system IME toggle. */
+    private static Path ime() {
+        final Path p = new Path();
+        final RectF r = new RectF(0.06f, 0.16f, 0.94f, 0.72f);
+        p.addRoundRect(r, 0.08f, 0.08f, Path.Direction.CW);
+        p.moveTo(0.24f, 0.34f);
+        p.lineTo(0.76f, 0.34f);
+        p.moveTo(0.24f, 0.50f);
+        p.lineTo(0.60f, 0.50f);
+        p.moveTo(0.50f, 0.82f);
+        p.lineTo(0.50f, 0.96f);
+        return p;
+    }
+
+    /** A cross: close the key bar. */
+    private static Path close() {
+        final Path p = new Path();
+        p.moveTo(0.22f, 0.22f);
+        p.lineTo(0.78f, 0.78f);
+        p.moveTo(0.78f, 0.22f);
+        p.lineTo(0.22f, 0.78f);
         return p;
     }
 

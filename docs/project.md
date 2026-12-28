@@ -8,7 +8,7 @@ ToRDP 是基于 [vento](https://github.com/pgaskin/vento) 代码库独立演进�
 | --- | --- |
 | 协议 | 仅 FreeRDP。IronRDP、RFB、LibVNC、TigerVNC、RealVNC、SPICE、RustDesk 的模块、端口、补丁、子模块与脚本均已移除。 |
 | 平台 | 仅 Android。Linux 客户端、其平台 crate、FFmpeg/dav1d/libva/winit 子模块与 Linux CI 任务均已移除。 |
-| 触摸 | 仅远端触摸（RDPEI）。触摸板手势识别器与直接点按模式已移除；`TouchMode` 与 `TouchModes` 保留为未来模式的扩展点。 |
+| 触摸 | 按设计文档实现 RT（RDPEI 远端触摸）与 TP（触摸板）两种模式；RT 仅走 RDPEI，TP 仅走鼠标输入路径；直接点按模式已移除，`TouchMode` 与 `TouchModes` 保留为扩展点。 |
 | 身份 | 应用名 `ToRDP`，`applicationId` 为 `com.haiyiya.tordp`，Gradle rootProject 为 `tordp`。内部 Java 包名暂保留 `net.pgaskin.remotedesktop.*`，以保持 JNI 类名与生成代码稳定。 |
 | 上游 | 不跟踪上游 remote，不维护「相对上游变更清单」；仓库以 ToRDP 身份独立开发。 |
 
@@ -27,7 +27,14 @@ ToRDP 是基于 [vento](https://github.com/pgaskin/vento) 代码库独立演进�
 
 ## 触摸模式架构
 
-`TouchMode` 当前只有一个值 `TOUCH`。`TouchModes` 是 `TouchRouter` 唯一的 `TouchRouter.Listener`，负责把事件分发给当前模式，也是后续新增模式的接入点。`StrictTouch` 是 RDPEI 模式：
+`TouchMode` 当前有 `TOUCH`（RT）与 `TOUCHPAD`（TP）两个值。`TouchModes` 是 `TouchRouter` 唯一的 `TouchRouter.Listener`，负责把事件分发给当前模式，并在画面触点组结束后应用待切换的模式；它也是后续新增模式的接入点。
+
+- **RT（`TOUCH`）**：`RemoteTouch` 包装 `StrictTouch`。单指立即透传到 RDPEI；默认关闭远端多指时，第二指落下立即取消远端活动触点并交给本地视口缩放/平移，三指暂停变换，剩一指不恢复远端；开启远端多指后所有手指完整透传。RT 没有鼠标回退路径。
+- **TP（`TOUCHPAD`）**：`GestureRecognizer` 实现相对移指、轻点/双击/左键拖动、长按与双指右击、双指滚动/捏合、指针加速与惯性滚动，通过 `CursorController` 发送鼠标事件，不发送 RDPEI 触点。
+- **画面摇杆**：`Joystick` 作为 `TouchRouter.Claim` 在触摸模式之前抢占自己的触点，只平移本地视口；支持自动/显示/关闭、双击换位与横竖屏位置记忆。
+- **工具栏与虚拟按键条**：`Toolbar` 默认收起为单个模式图标，展开后提供模式、远端多指、键盘、摇杆、缩放、鼠标覆盖层、信息与断开；`ExtensionKeyboard.virtualKeys()` 提供设计文档中的虚拟按键条与 IME/关闭动作。
+
+`StrictTouch` 是 RDPEI 模式：
 
 - **无客户端手势**：`StrictTouch` 与 `Contacts` 中没有阈值或定时器。手指按下/移动/抬起对应 `DOWN`/`MOTION`/`UP`，取消的触摸流对应 `CANCEL`。
 - **坐标**：屏幕坐标在事件入口经 `Viewport` 转换并向下取整一次；FreeRDP shim 再将其钳位到桌面范围。
@@ -64,7 +71,7 @@ FreeRDP shim 在连接后 3 秒内通道仍未打开时上报 `UNAVAILABLE/NOT_O
 - [RT 模式实现方案](./RT模式实现方案.md)
 - [TP 模式实现方案](./TP模式实现方案.md)
 
-这些文档描述后续交互设计。当前代码只实现 RT（RDPEI）路径；设计文档中的 TP 模式、悬浮工具栏、虚拟按键条与画面摇杆等交互尚未按这些文档实现，新增模式时沿用 `TouchMode` 枚举与 `TouchModes` 分发器。
+交互设计（RT、TP、悬浮工具栏、虚拟按键条、画面摇杆与相关设置项）已按这些文档接入现有 Android 应用。外层页面与持久化仍沿用现有 XML/Material 与 SharedPreferences/JSON 架构；设计文档中的 Compose Material 3 页面重写、Room/DataStore 存储与完整会话管理迁移尚未实施。新增模式时沿用 `TouchMode` 枚举与 `TouchModes` 分发器。
 
 ## 构建与 CI
 
@@ -80,7 +87,8 @@ FreeRDP shim 在连接后 3 秒内通道仍未打开时上报 `UNAVAILABLE/NOT_O
 - 只有 FreeRDP 后端；连接记录若指定其他后端，会显示为不支持。
 - 远端触摸要求服务端接受 RDPEI（触摸重定向）。不提供 RDPEI 的服务器或网关会报告 `UNAVAILABLE/NOT_OFFERED`，没有回退模式。
 - 内部 Java 命名空间仍为 `net.pgaskin.remotedesktop`；本轮只改了应用名与 applicationId。
-- Playground 与手势 fixture 测试已随触摸板/直接点按模式移除；新增交互测试应随未来的 `TouchMode` 值一起补充。
+- 设计文档中的 Compose Material 3 页面、Room/DataStore 存储与完整会话管理迁移尚未实施；当前外层页面仍为现有 XML/Material 实现。
+- 虚拟按键条的固定 IME/关闭按钮、工具栏四边吸附与完整按键输入策略仍按现有实现简化处理。
 
 ## 许可与归属
 

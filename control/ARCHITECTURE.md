@@ -558,8 +558,8 @@ when the last lets go.
 
 These are additions, not corrections. The ones that change how the cursor moves
 were measured against every recorded gesture before being turned on, and then
-judged on a device against the original running beside them; the measurement is
-`AccelSweepTest`, which is checked in, and the verdicts are recorded here as
+judged on a device against the original running beside them; the gesture tests
+in `control/src/test` cover the behaviour, and the verdicts are recorded here as
 *Source* lines.
 
 ### 3.1 Adaptive acceleration

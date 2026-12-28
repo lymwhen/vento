@@ -69,6 +69,9 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
 
     /** The one action {@link #standardKeys()} carries; the host implements it. */
     public static final String ACTION_PASTE = "paste";
+    /** The virtual key bar's IME toggle and close actions. */
+    public static final String ACTION_IME = "ime";
+    public static final String ACTION_CLOSE = "close";
 
     /** Measures a label, since a plain-JVM model cannot. */
     public interface LabelWidth {
@@ -345,6 +348,31 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         for (int i = 1; i <= 12; i++) {
             k.add(Key.wide("F" + i, Keysym.f(i), 6));
         }
+        return k;
+    }
+
+    /**
+     * ToRDP's virtual key bar: the modifiers, editing keys, arrows and the two
+     * fixed local actions (IME toggle and close) described in the design doc.
+     */
+    public static List<Key> virtualKeys() {
+        final List<Key> k = new ArrayList<>();
+        k.add(Key.modifier("Win", "windows", Keysym.SUPER_L, 0));
+        k.add(Key.modifier("Ctrl", null, Keysym.CONTROL_L, 0));
+        k.add(Key.modifier("Shift", "shift", Keysym.SHIFT_L, 0));
+        k.add(Key.modifier("Alt", null, Keysym.ALT_L, 0));
+        k.add(Key.normal("Esc", Keysym.ESCAPE, 1));
+        k.add(Key.normal("Tab", Keysym.TAB, 1).repeating());
+        k.add(Key.icon("Enter", "return", Keysym.RETURN, 2));
+        k.add(Key.icon("Space", "space", Keysym.SPACE, 2).repeating());
+        k.add(Key.icon("Backspace", "backspace", Keysym.BACKSPACE, 3).repeating());
+        k.add(Key.normal("Del", Keysym.DELETE, 3).repeating());
+        k.add(Key.icon("Left", "arrow_left", Keysym.LEFT, 4).repeating());
+        k.add(Key.icon("Up", "arrow_up", Keysym.UP, 4).repeating());
+        k.add(Key.icon("Down", "arrow_down", Keysym.DOWN, 4).repeating());
+        k.add(Key.icon("Right", "arrow_right", Keysym.RIGHT, 4).repeating());
+        k.add(Key.action("IME", "ime", ACTION_IME, 5));
+        k.add(Key.action("Close", "close", ACTION_CLOSE, 6));
         return k;
     }
 

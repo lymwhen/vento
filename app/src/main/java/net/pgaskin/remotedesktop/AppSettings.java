@@ -27,10 +27,13 @@ public final class AppSettings {
     public static final String KEY_PREVIEWS = "previews";       // a picture on the home card
     public static final String KEY_LIST_VIEW = "listView";      // the home screen as rows
     public static final String KEY_MODIFIER_RESETS_IME = "modifierResetsIme";
-    public static final String KEY_TWO_LINE_KEYS = "twoLineKeys";  // the extension row's shape
-    public static final String KEY_MAC_KEYS = "macKeys";           // Option and CMD on it
     public static final String KEY_CONTROLS = "controls";          // which controls the session has
     public static final String KEY_TOOLBAR_POS = "toolbarPos";     // ... and where that one sits, %
+    public static final String KEY_TOOLBAR_SIDE = "toolbarSide";   // left or right edge
+    public static final String KEY_JOYSTICK_X = "joystickX";
+    public static final String KEY_JOYSTICK_Y = "joystickY";
+    public static final String KEY_JOYSTICK_X_LANDSCAPE = "joystickXLandscape";
+    public static final String KEY_JOYSTICK_Y_LANDSCAPE = "joystickYLandscape";
     public static final String KEY_CLIPBOARD_OUT = "clipboardOut";
     public static final String KEY_CLIPBOARD_IN = "clipboardIn";
     public static final String KEY_REGION_HINTS = "regionHints";  // where the controls are
@@ -62,10 +65,13 @@ public final class AppSettings {
         m.put(KEY_PREVIEWS, true);
         m.put(KEY_LIST_VIEW, true);
         m.put(KEY_MODIFIER_RESETS_IME, true);
-        m.put(KEY_TWO_LINE_KEYS, false);
-        m.put(KEY_MAC_KEYS, true);
         m.put(KEY_CONTROLS, CONTROLS_REGIONS);
-        m.put(KEY_TOOLBAR_POS, "35");
+        m.put(KEY_TOOLBAR_POS, "30");
+        m.put(KEY_TOOLBAR_SIDE, "right");
+        m.put(KEY_JOYSTICK_X, "16");
+        m.put(KEY_JOYSTICK_Y, "52");
+        m.put(KEY_JOYSTICK_X_LANDSCAPE, "16");
+        m.put(KEY_JOYSTICK_Y_LANDSCAPE, "52");
         m.put(KEY_CLIPBOARD_OUT, true);
         m.put(KEY_CLIPBOARD_IN, true);
         m.put(KEY_REGION_HINTS, true);
@@ -150,36 +156,6 @@ public final class AppSettings {
      */
     public static boolean modifierResetsIme(Context ctx) {
         return get(ctx, KEY_MODIFIER_RESETS_IME);
-    }
-
-    /**
-     * Whether the extension keyboard is drawn as two lines of keys grouped as on
-     * a physical keyboard, rather than as one scrolling line.
-     *
-     * <p>Off by default: the second line covers 40 dp of the desktop, and the
-     * benefit (the F-keys without scrolling) only matters to users of those
-     * keys.
-     */
-    public static boolean twoLineKeys(Context ctx) {
-        return get(ctx, KEY_TWO_LINE_KEYS);
-    }
-
-    /**
-     * Whether the extension keyboard keeps the two modifiers that are there for
-     * a Mac at the far end: Option and Command.
-     *
-     * <p>Removing them has different effects. Command is {@code XK_Super_L}, as is
-     * Windows, so removing it removes a label rather than a capability. Option is
-     * {@code XK_ISO_Level3_Shift}, which is AltGr and only a Mac key in RealVNC
-     * Viewer's labelling. It is the only key here that is actually lost: on a
-     * German or French desktop there is no other way to send it, since neither
-     * the soft keyboard nor a physical keyboard on the phone produces that
-     * keysym. This is why the row names the two keys instead of saying "Mac".
-     *
-     * <p>On by default, so existing installs keep their behaviour.
-     */
-    public static boolean macKeys(Context ctx) {
-        return get(ctx, KEY_MAC_KEYS);
     }
 
     /**
@@ -280,13 +256,48 @@ public final class AppSettings {
             final int pc = Integer.parseInt((String) value(ctx, KEY_TOOLBAR_POS));
             return Math.min(100, Math.max(0, pc)) / 100f;
         } catch (NumberFormatException e) {
-            return 0.35f;
+            return 0.30f;
         }
     }
 
     public static void setToolbarPosition(Context ctx, float fraction) {
         prefs(ctx).edit().putString(KEY_TOOLBAR_POS,
                 String.valueOf(Math.round(Math.min(1, Math.max(0, fraction)) * 100))).apply();
+    }
+
+    public static boolean toolbarRight(Context ctx) {
+        return !"left".equals(value(ctx, KEY_TOOLBAR_SIDE));
+    }
+
+    public static void setToolbarRight(Context ctx, boolean right) {
+        prefs(ctx).edit().putString(KEY_TOOLBAR_SIDE, right ? "right" : "left").apply();
+    }
+
+    /** The joystick's saved normalized position, separately for portrait and landscape. */
+    public static float joystickX(Context ctx, boolean landscape) {
+        return joystickCoord(ctx, landscape ? KEY_JOYSTICK_X_LANDSCAPE : KEY_JOYSTICK_X, 0.16f);
+    }
+
+    public static float joystickY(Context ctx, boolean landscape) {
+        return joystickCoord(ctx, landscape ? KEY_JOYSTICK_Y_LANDSCAPE : KEY_JOYSTICK_Y, 0.52f);
+    }
+
+    private static float joystickCoord(Context ctx, String key, float def) {
+        try {
+            final float v = Float.parseFloat((String) value(ctx, key));
+            return Float.isFinite(v) ? Math.min(1f, Math.max(0f, v)) : def;
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    public static void setJoystickPosition(Context ctx, boolean landscape, float x, float y) {
+        prefs(ctx).edit()
+                .putString(landscape ? KEY_JOYSTICK_X_LANDSCAPE : KEY_JOYSTICK_X,
+                        String.valueOf(Math.min(1f, Math.max(0f, x))))
+                .putString(landscape ? KEY_JOYSTICK_Y_LANDSCAPE : KEY_JOYSTICK_Y,
+                        String.valueOf(Math.min(1f, Math.max(0f, y))))
+                .apply();
     }
 
     /**

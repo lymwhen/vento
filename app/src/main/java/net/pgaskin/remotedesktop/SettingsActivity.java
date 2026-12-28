@@ -394,12 +394,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             screen.addPreference(switchPref(AppSettings.KEY_MODIFIER_RESETS_IME,
                     R.string.settings_modifier_resets_ime,
                     R.string.settings_modifier_resets_ime_summary, true));
-            screen.addPreference(switchPref(AppSettings.KEY_TWO_LINE_KEYS,
-                    R.string.settings_two_line_keys,
-                    R.string.settings_two_line_keys_summary, false));
-            screen.addPreference(switchPref(AppSettings.KEY_MAC_KEYS,
-                    R.string.settings_mac_keys,
-                    R.string.settings_mac_keys_summary, true));
             // The two rows about the session's controls, next to each other:
             // which controls it has, and whether the first frame explains them
             // (and offers the same choice again).
@@ -523,6 +517,29 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
 
             OptionScreen.addTunables(screen, InputSettings.tunables(),
                     InputSettings.defaults(getResources().getDisplayMetrics().density));
+
+            final ListPreference joystick = new ListPreference(requireContext());
+            joystick.setKey(InputSettings.KEY_JOYSTICK_VISIBILITY);
+            joystick.setTitle(R.string.settings_joystick_visibility);
+            joystick.setDialogTitle(R.string.settings_joystick_visibility);
+            joystick.setIconSpaceReserved(false);
+            joystick.setSingleLineTitle(false);
+            joystick.setEntryValues(new CharSequence[]{"auto", "always", "off"});
+            joystick.setEntries(new CharSequence[]{
+                    getString(R.string.joystick_visibility_auto),
+                    getString(R.string.joystick_visibility_always),
+                    getString(R.string.joystick_visibility_off)});
+            joystick.setDefaultValue("auto");
+            joystick.setSummaryProvider(x -> {
+                final String v = InputSettings.joystickVisibility(requireContext()).value();
+                final String label = switch (v) {
+                    case "always" -> getString(R.string.joystick_visibility_always);
+                    case "off" -> getString(R.string.joystick_visibility_off);
+                    default -> getString(R.string.joystick_visibility_auto);
+                };
+                return label + "\n" + getString(R.string.settings_joystick_visibility_summary);
+            });
+            screen.addPreference(joystick);
 
             // In a separate group, so the action does not look like one of the
             // values it resets.

@@ -47,6 +47,7 @@ final class SoftInput {
     private int imeHeight;                    // the system IME's, from the window insets
     private boolean imeUp;                    // tracked separately from the height
     private boolean imeRequested;             // requested and not shown yet
+    private boolean imeUserHidden;            // the user hid the IME while the bar stayed
 
     SoftInput(View view, ExtensionKeyboard keyboard, MouseOverlay overlay, Listener listener) {
         this.view = view;
@@ -72,6 +73,7 @@ final class SoftInput {
         if (show) {
             overlayHiddenByKeyboard = overlay.visible();
             overlay.setVisible(false);
+            imeUserHidden = false;
         }
         // Everything else happens in keyboardChanged(), because the model can
         // also hide itself from its own ✕.
@@ -80,6 +82,34 @@ final class SoftInput {
 
     void toggleKeyboard() {
         setKeyboardVisible(!keyboard.visible());
+    }
+
+    /** The virtual key bar's IME button: toggle only the system keyboard. */
+    void toggleIme() {
+        if (!keyboard.visible()) {
+            return;
+        }
+        final InputMethodManager imm = view.getContext().getSystemService(InputMethodManager.class);
+        if (imm == null) {
+            return;
+        }
+        if (imeUp || imeRequested) {
+            imeUserHidden = true;
+            imeRequested = false;
+            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+        } else {
+            imeUserHidden = false;
+            imeRequested = true;
+            view.requestFocus();
+            imm.showSoftInput(view, 0);
+        }
+    }
+
+    /** The virtual key bar's close button: hide the bar and release its keys. */
+    void closeKeyboard() {
+        imeUserHidden = false;
+        setKeyboardVisible(false);
+        keyboard.clearModifiers();
     }
 
     void toggleOverlay() {
@@ -132,12 +162,15 @@ final class SoftInput {
      */
     void sync() {
         final InputMethodManager imm = view.getContext().getSystemService(InputMethodManager.class);
-        if (keyboard.visible()) {
+        if (keyboard.visible() && !imeUserHidden) {
             view.requestFocus();
             // Requested and not yet shown: until the insets say it is up, an
             // inset saying it is down is stale.
             imeRequested = true;
             imm.showSoftInput(view, 0);
+        } else if (keyboard.visible()) {
+            imeRequested = false;
+            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
         } else {
             imeRequested = false;
             imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
@@ -178,6 +211,9 @@ final class SoftInput {
         final boolean closed = imeUp && !up && view.hasWindowFocus() && !imeRequested;
         if (up) {
             imeRequested = false;
+            imeUserHidden = false;
+        } else if (closed) {
+            imeUserHidden = true;
         }
         imeHeight = ime;
         imeUp = up;

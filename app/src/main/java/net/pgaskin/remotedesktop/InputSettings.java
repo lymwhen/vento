@@ -33,6 +33,7 @@ import java.util.function.Function;
 public final class InputSettings {
 
     public static final String FILE = "settings_input";
+    public static final String KEY_JOYSTICK_VISIBILITY = "joystick.visibility";
 
     /**
      * One field of {@link Config}, in both directions.
@@ -70,6 +71,10 @@ public final class InputSettings {
                         // value; refusing to start over a typo would be worse.
                     }
                 });
+    }
+
+    private static float clamp(float v, float lo, float hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
     }
 
     /** "3" rather than "3.0", since these are shown in an editable text box. */
@@ -118,7 +123,25 @@ public final class InputSettings {
             number("overlayWheelStartDelayTicks", "Scroll bar repeat delay (ticks)",
                     "Ticks before the first scroll event repeats, so a tap is a single scroll.",
                     c -> (float) c.overlayWheelStartDelayTicks,
-                    (c, v) -> c.overlayWheelStartDelayTicks = (int) (float) v));
+                    (c, v) -> c.overlayWheelStartDelayTicks = (int) (float) v),
+            number("tp.pointerSpeed", "Touchpad pointer speed",
+                    "Multiplier for touchpad pointer movement (0.25 to 3.00).",
+                    c -> c.padSpeed, (c, v) -> c.padSpeed = clamp(v, 0.25f, 3.0f)),
+            number("tp.scrollSpeed", "Touchpad scroll speed",
+                    "Multiplier for two-finger touchpad scrolling (0.25 to 3.00).",
+                    c -> c.scrollSpeed, (c, v) -> c.scrollSpeed = clamp(v, 0.25f, 3.0f)),
+            bool("tp.naturalScroll", "Touchpad natural scrolling",
+                    "Invert the two-finger scroll direction on the touchpad.",
+                    c -> c.twoFingerNatural, (c, v) -> c.twoFingerNatural = v),
+            bool("tp.pointerAcceleration", "Touchpad pointer acceleration",
+                    "Scale touchpad pointer movement with speed.",
+                    c -> c.accelEnabled, (c, v) -> c.accelEnabled = v),
+            bool("tp.inertialScroll", "Touchpad inertial scrolling",
+                    "Keep scrolling briefly after a two-finger flick.",
+                    c -> c.inertiaEnabled, (c, v) -> c.inertiaEnabled = v),
+            number("joystick.speed", "Joystick speed",
+                    "Multiplier for the on-screen joystick pan speed (0.25 to 3.00).",
+                    c -> c.joystickSpeed, (c, v) -> c.joystickSpeed = clamp(v, 0.25f, 3.0f)));
 
     private InputSettings() {
     }
@@ -149,12 +172,24 @@ public final class InputSettings {
         return c;
     }
 
+    /** The joystick visibility preference, shared by the toolbar and settings. */
+    public static net.pgaskin.remotedesktop.control.input.Joystick.Visibility
+            joystickVisibility(Context ctx) {
+        return net.pgaskin.remotedesktop.control.input.Joystick.Visibility.parse(
+                prefs(ctx).getString(KEY_JOYSTICK_VISIBILITY, "auto"));
+    }
+
+    public static void setJoystickVisibility(Context ctx, String value) {
+        prefs(ctx).edit().putString(KEY_JOYSTICK_VISIBILITY, value).apply();
+    }
+
     /** Removes every override, restoring the defaults. */
     public static void clearOverrides(Context ctx) {
         final SharedPreferences.Editor e = prefs(ctx).edit();
         for (Tunable t : TUNABLES) {
             e.remove(t.key());
         }
+        e.remove(KEY_JOYSTICK_VISIBILITY);
         e.apply();
     }
 }
