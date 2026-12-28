@@ -3,7 +3,9 @@
 
 package net.pgaskin.remotedesktop;
 
+import android.app.Activity;
 import android.app.Application;
+import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatDelegate;
 
@@ -30,9 +32,42 @@ public final class RemoteDesktopApp extends Application {
             case "dark" -> AppCompatDelegate.MODE_NIGHT_YES;
             default -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
         });
-        if (AppSettings.dynamicColor(this)) {
-            DynamicColors.applyToActivitiesIfAvailable(this);
-        }
+        registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            @Override
+            public void onActivityPreCreated(Activity activity, Bundle savedInstanceState) {
+                if (AppSettings.dynamicColor(RemoteDesktopApp.this)) {
+                    DynamicColors.applyToActivityIfAvailable(activity);
+                }
+            }
+
+            @Override
+            public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
+            }
+
+            @Override
+            public void onActivityStarted(Activity activity) {
+            }
+
+            @Override
+            public void onActivityResumed(Activity activity) {
+            }
+
+            @Override
+            public void onActivityPaused(Activity activity) {
+            }
+
+            @Override
+            public void onActivityStopped(Activity activity) {
+            }
+
+            @Override
+            public void onActivitySaveInstanceState(Activity activity, Bundle outState) {
+            }
+
+            @Override
+            public void onActivityDestroyed(Activity activity) {
+            }
+        });
 
         // Before anything queries the available backends, and here rather than
         // in an activity because the service is an entry point too.

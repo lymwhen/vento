@@ -237,7 +237,8 @@ final class SoftInput {
         // windows, so closing the connection panel would bring back the system
         // keyboard without the row. The back gesture this rule handles happens
         // with the session focused and no request outstanding.
-        final boolean closed = imeUp && !up && view.hasWindowFocus() && !imeRequested;
+        final boolean closed = imeUp && !up && view.hasWindowFocus() && !imeRequested
+                && !imeUserHidden;
         if (up) {
             imeRequested = false;
             imeUserHidden = false;

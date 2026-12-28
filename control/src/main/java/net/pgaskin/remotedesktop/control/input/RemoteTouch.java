@@ -77,8 +77,10 @@ public final class RemoteTouch implements TouchRouter.Listener {
         this.active = active;
         strict.setActive(active);
         if (!active) {
+            strict.cancelAll();
             endLocalMulti();
             count = 0;
+            remoteMultitouch = wantedRemoteMultitouch;
         }
     }
 
@@ -102,12 +104,14 @@ public final class RemoteTouch implements TouchRouter.Listener {
         strict.forgetSession();
         endLocalMulti();
         count = 0;
+        remoteMultitouch = wantedRemoteMultitouch;
     }
 
     public void cancelAll(long t) {
         strict.cancelAll();
         endLocalMulti();
         count = 0;
+        remoteMultitouch = wantedRemoteMultitouch;
     }
 
     // ---- TouchRouter.Listener --------------------------------------------
@@ -116,6 +120,9 @@ public final class RemoteTouch implements TouchRouter.Listener {
     public void touchBegan(int id, float x, float y, long t) {
         if (!active) {
             return;
+        }
+        if (count == 0) {
+            remoteMultitouch = wantedRemoteMultitouch;
         }
         if (remoteMultitouch) {
             add(id, x, y);
@@ -193,6 +200,9 @@ public final class RemoteTouch implements TouchRouter.Listener {
         remove(slot);
         if (!localMulti) {
             strict.touchEnded(id, prevX, prevY, x, y, t);
+            if (count == 0) {
+                remoteMultitouch = wantedRemoteMultitouch;
+            }
             return;
         }
         if (count == 0) {

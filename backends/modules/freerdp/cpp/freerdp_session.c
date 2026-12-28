@@ -191,7 +191,11 @@ struct Session {
        the places that get to notice it. */
     _Atomic int rdpeiOpen;
     _Atomic(RdpeiClientContext *) rdpei;
+    pthread_mutex_t rdpeiLock; /* guards the interface pointer and its use */
     _Atomic int rdpeiState;
+    /* Set when the channel goes away, so the protocol thread reports the loss
+       even if the channel is opened again before it drains the notice. */
+    _Atomic int rdpeiReset;
     /* Whether the far end has asked for touch to pause, from the channel's own
        suspend and resume PDUs: the channel stays open through it, and its
        handlers are this session's, so the answer lives here rather than in the
@@ -293,7 +297,8 @@ struct Session {
     UINT32 osMajorType;
     char *configPath;
     int width, height, monitors, keyboardLayout;
-    int scale; /* percent; the scale the far end is asked to draw its interface at */
+    int scale; /* desktop scale percent; the scale the far end draws its interface at */
+    int deviceScale; /* device scale percent; 100, 140 or 180 */
     int compression;
     int connectTimeoutMs;
 };
@@ -486,6 +491,12 @@ static void reportTouchState(Session *s, int state, int why) {
    should hear about for the same reason it hears about the server's. */
 static void syncTouchState(Session *s) {
 #if defined(CHANNEL_RDPEI_CLIENT)
+    if (atomic_exchange(&s->rdpeiReset, 0)) {
+        /* The channel went away since the last report; say so before folding
+           in whatever state it is in now, so a quick reconnect still drops the
+           contacts the client was holding on the old channel. */
+        reportTouchState(s, VENTO_TOUCH_UNAVAILABLE, VENTO_TOUCH_WHY_CLOSED);
+    }
     if (s->viewOnly) {
         /* Watched and not used: the channel may be up, but nothing goes out. */
         reportTouchState(s, VENTO_TOUCH_PAUSED, VENTO_TOUCH_WHY_VIEW_ONLY);
@@ -887,8 +898,8 @@ static UINT onGfxResetGraphics(RdpgfxClientContext *context,
    each way and its width is even. When that changes a screen's size, the
    screens to its right or below move by the same amount, so adjacent screens
    stay adjacent. Returns how many were written. */
-static int buildLayout(const int32_t *rects, int n, int scale, DISPLAY_CONTROL_MONITOR_LAYOUT *out,
-                       int32_t *asked) {
+static int buildLayout(const int32_t *rects, int n, int scale, int deviceScale,
+                       DISPLAY_CONTROL_MONITOR_LAYOUT *out, int32_t *asked) {
     n = n > VENTO_MAX_MONITORS ? VENTO_MAX_MONITORS : n;
     int32_t w[VENTO_MAX_MONITORS], h[VENTO_MAX_MONITORS];
     for (int i = 0; i < n; i++) {
@@ -935,7 +946,7 @@ static int buildLayout(const int32_t *rects, int n, int scale, DISPLAY_CONTROL_M
         /* The connection's scale, not 100: a layout restates everything, so
            the default would undo the scale the session was opened with. */
         m->DesktopScaleFactor = (UINT32) scale;
-        m->DeviceScaleFactor = (UINT32) scale;
+        m->DeviceScaleFactor = (UINT32) deviceScale;
         asked[4 * i + 0] = x[i] - left;
         asked[4 * i + 1] = y[i] - top;
         asked[4 * i + 2] = w[i];
@@ -962,7 +973,7 @@ static void sendLayout(Session *s, const int32_t *rects, int n) {
     }
     DISPLAY_CONTROL_MONITOR_LAYOUT layout[VENTO_MAX_MONITORS];
     int32_t asked[4 * VENTO_MAX_MONITORS];
-    n = buildLayout(rects, n, s->scale, layout, asked);
+    n = buildLayout(rects, n, s->scale, s->deviceScale, layout, asked);
     uint64_t area = 0;
     for (int i = 0; i < n; i++) {
         area += (uint64_t) layout[i].Width * layout[i].Height;
@@ -1340,15 +1351,18 @@ static void onChannelConnected(void *context, const ChannelConnectedEventArgs *e
            pause has to reach the client as the pause it is, since the only thing
            a client may do about it is stop sending and say so. */
         RdpeiClientContext *rdpei = (RdpeiClientContext *) e->pInterface;
-        s->ctx->client.rdpei = rdpei;
-        atomic_store(&s->rdpei, rdpei);
+        UINT32 version;
+        pthread_mutex_lock(&s->rdpeiLock);
         rdpei->custom = s;
         rdpei->SuspendTouch = onRdpeiSuspend;
         rdpei->ResumeTouch = onRdpeiResume;
+        s->ctx->client.rdpei = rdpei;
         atomic_store(&s->rdpeiOpen, 1);
         atomic_store(&s->rdpeiContacts, 0); /* a reopened channel is a new table */
-        LOGI("rdpei: the server opened the touch channel (protocol 0x%08x)",
-             rdpei->GetVersion ? rdpei->GetVersion(rdpei) : 0u);
+        atomic_store(&s->rdpei, rdpei);
+        version = rdpei->GetVersion ? rdpei->GetVersion(rdpei) : 0u;
+        pthread_mutex_unlock(&s->rdpeiLock);
+        LOGI("rdpei: the server opened the touch channel (protocol 0x%08x)", version);
         /* Reported by the protocol thread rather than here, so that the client
            hears of a channel it is being given after it hears of the connection
            the channel belongs to, in the order the rest of a session's news is
@@ -1408,6 +1422,7 @@ static void onChannelDisconnected(void *context, const ChannelDisconnectedEventA
         atomic_store(&s->dispMonitors, 0);
 #if defined(CHANNEL_RDPEI_CLIENT)
     } else if (strcmp(e->name, RDPEI_DVC_CHANNEL_NAME) == 0) {
+        pthread_mutex_lock(&s->rdpeiLock);
         s->ctx->client.rdpei = NULL; /* vento: see the connected handler */
         atomic_store(&s->rdpei, NULL); /* vento: see the connected handler */
         atomic_store(&s->rdpeiOpen, 0);
@@ -1415,6 +1430,8 @@ static void onChannelDisconnected(void *context, const ChannelDisconnectedEventA
            opens again is a new table: the fingers held now are not put on it. */
         atomic_store(&s->rdpeiContacts, 0);
         atomic_store(&s->rdpeiPaused, 0);
+        atomic_store(&s->rdpeiReset, 1);
+        pthread_mutex_unlock(&s->rdpeiLock);
         {
             const Cmd c = {CMD_TOUCH_STATE, 0, 0, 0, NULL, 0};
             post(s, &c);
@@ -1896,8 +1913,10 @@ static void doPointer(Session *s, int x, int y, UINT16 mask) {
    the picture is still a finger on the desktop at the edge of it, and a
    coordinate past the desktop means nothing to the far end's touch engine. */
 static void clampToDesktop(Session *s, int *x, int *y) {
+    pthread_rwlock_rdlock(&s->fbLock);
     const int w = s->fbW > 0 ? s->fbW : 1;
     const int h = s->fbH > 0 ? s->fbH : 1;
+    pthread_rwlock_unlock(&s->fbLock);
     if (*x < 0) {
         *x = 0;
     } else if (*x >= w) {
@@ -1921,54 +1940,60 @@ static void noteContactClosed(Session *s) {
 
 static void doTouch(Session *s, int flags, int finger, int x, int y) {
 #if defined(CHANNEL_RDPEI_CLIENT)
+    pthread_mutex_lock(&s->rdpeiLock);
     RdpeiClientContext *rdpei = atomic_load(&s->rdpei);
     if (!touchReady(s) || rdpei == NULL) {
+        pthread_mutex_unlock(&s->rdpeiLock);
         return;
     }
     clampToDesktop(s, &x, &y);
     int contactId = -1;
-    UINT error;
+    UINT error = CHANNEL_RC_OK;
+    int handled = 1;
     if (flags & FREERDP_TOUCH_DOWN) {
         if (rdpei->TouchBegin == NULL) {
-            return;
-        }
-        error = rdpei->TouchBegin(rdpei, finger, x, y, &contactId);
-        /* The channel answers a finger it has no room for with no error and no
-           contact id, which is the only way it says so. */
-        if (error == CHANNEL_RC_OK && contactId >= 0) {
-            atomic_fetch_add(&s->rdpeiContacts, 1);
-        } else if (error == CHANNEL_RC_OK) {
-            LOGW("rdpei: the channel holds no more contacts, so finger %d is dropped",
-                 finger);
+            handled = 0;
+        } else {
+            error = rdpei->TouchBegin(rdpei, finger, x, y, &contactId);
+            /* The channel answers a finger it has no room for with no error and
+               no contact id, which is the only way it says so. */
+            if (error == CHANNEL_RC_OK && contactId >= 0) {
+                atomic_fetch_add(&s->rdpeiContacts, 1);
+            } else if (error == CHANNEL_RC_OK) {
+                LOGW("rdpei: the channel holds no more contacts, so finger %d is dropped",
+                     finger);
+            }
         }
     } else if (flags & FREERDP_TOUCH_UP) {
         if (rdpei->TouchEnd == NULL) {
-            return;
-        }
-        error = rdpei->TouchEnd(rdpei, finger, x, y, &contactId);
-        if (error == CHANNEL_RC_OK && contactId >= 0) {
+            handled = 0;
+        } else {
+            error = rdpei->TouchEnd(rdpei, finger, x, y, &contactId);
+            /* The finger is gone from this end even if the close did not reach
+               the server; keeping it counted would eventually fill the table. */
             noteContactClosed(s);
         }
     } else if (flags & FREERDP_TOUCH_CANCEL) {
         if (rdpei->TouchCancel == NULL) {
-            return;
-        }
-        error = rdpei->TouchCancel(rdpei, finger, x, y, &contactId);
-        if (error == CHANNEL_RC_OK && contactId >= 0) {
+            handled = 0;
+        } else {
+            error = rdpei->TouchCancel(rdpei, finger, x, y, &contactId);
             noteContactClosed(s);
         }
     } else if (flags & FREERDP_TOUCH_MOTION) {
         if (rdpei->TouchUpdate == NULL) {
-            return;
+            handled = 0;
+        } else {
+            error = rdpei->TouchUpdate(rdpei, finger, x, y, &contactId);
         }
-        error = rdpei->TouchUpdate(rdpei, finger, x, y, &contactId);
     } else {
-        return;
+        handled = 0;
     }
-    if (error != CHANNEL_RC_OK) {
+    if (handled && error != CHANNEL_RC_OK) {
         LOGW("rdpei: the channel refused a contact (finger %d, flags 0x%x, 0x%08x)",
              finger, flags, error);
     }
+    pthread_mutex_unlock(&s->rdpeiLock);
 #else
     (void) s;
     (void) flags;
@@ -2459,12 +2484,13 @@ static void applySettings(Session *s, rdpSettings *settings) {
 
     /* The scale the far end draws its interface at. The protocol allows
        100–500 for the desktop factor and exactly 100, 140 or 180 for the
-       device factor, and a value outside either range makes a server ignore
-       both, so one option sets both to the same three values. These are the
-       values in the client core data, which Windows reads and ignores; the
-       ones it uses are in the monitor block below. */
+       device factor; the desktop factor carries the chosen percentage, while
+       the device factor stays at 100 unless the choice is one of the three
+       values the protocol accepts. These are the values in the client core
+       data, which Windows reads and ignores; the ones it uses are in the
+       monitor block below. */
     freerdp_settings_set_uint32(settings, FreeRDP_DesktopScaleFactor, (UINT32) s->scale);
-    freerdp_settings_set_uint32(settings, FreeRDP_DeviceScaleFactor, (UINT32) s->scale);
+    freerdp_settings_set_uint32(settings, FreeRDP_DeviceScaleFactor, (UINT32) s->deviceScale);
 
     /* How much of the link the remote machine may spend on visual effects.
        The flags are a hint it may ignore, and it decides some of the rest
@@ -2554,7 +2580,7 @@ static void applySettings(Session *s, rdpSettings *settings) {
                 m->attributes.orientation =
                         s->height > s->width ? ORIENTATION_PORTRAIT : ORIENTATION_LANDSCAPE;
                 m->attributes.desktopScaleFactor = (UINT32) s->scale;
-                m->attributes.deviceScaleFactor = (UINT32) s->scale;
+                m->attributes.deviceScaleFactor = (UINT32) s->deviceScale;
             }
         }
         /* The connection's layout is the first requested layout, used until
@@ -2701,6 +2727,7 @@ static void freeSession(Session *s) {
     free(s->credDomain);
     free(s->credPass);
     pthread_mutex_destroy(&s->lock);
+    pthread_mutex_destroy(&s->rdpeiLock);
     pthread_cond_destroy(&s->cond);
     pthread_cond_destroy(&s->statusCond);
     pthread_rwlock_destroy(&s->fbLock);
@@ -2774,6 +2801,7 @@ vento_session *vento_freerdp_create(const vento_freerdp_config *cfg, const vento
        tell "not yet" from "there is none". */
     atomic_store(&s->rdpeiState, VENTO_TOUCH_INITIALIZING);
     pthread_mutex_init(&s->lock, NULL);
+    pthread_mutex_init(&s->rdpeiLock, NULL);
     pthread_cond_init(&s->cond, NULL);
     {
         pthread_condattr_t monotonic;
@@ -2814,8 +2842,9 @@ vento_session *vento_freerdp_create(const vento_freerdp_config *cfg, const vento
     s->configPath = dupOrNull(cfg->config_path);
     s->compression = cfg->compression;
     /* A server ignores a scale outside the protocol's range, so an invalid
-       value becomes 100. */
-    s->scale = cfg->scale == 140 || cfg->scale == 180 ? cfg->scale : 100;
+       value becomes 100. The device factor only accepts 100, 140 or 180. */
+    s->scale = cfg->scale >= 100 && cfg->scale <= 500 ? cfg->scale : 100;
+    s->deviceScale = s->scale == 140 || s->scale == 180 ? s->scale : 100;
     s->width = cfg->width;
     s->height = cfg->height;
     s->monitors = cfg->monitors;

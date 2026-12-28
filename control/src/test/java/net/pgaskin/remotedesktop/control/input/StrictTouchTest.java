@@ -276,6 +276,33 @@ public class StrictTouchTest {
     }
 
     @Test
+    public void aRefusedLiftStillTriesToCancelTheContact() {
+        down(0, 400.0f, 600.0f);
+        desktop.refuseNext(Contacts.NO);
+        up(0, 400.0f, 600.0f);
+        assertEquals(List.of("down 0 200,300", "up 0 200,300", "cancel 0 200,300"),
+                desktop.log);
+        assertEquals(Contacts.UNAVAILABLE, touch.state());
+        assertEquals(0, touch.contacts().owed());
+    }
+
+    @Test
+    public void anOwedCloseFreesItsPlaceForTheNextFinger() {
+        down(0, 400.0f, 600.0f);
+        down(1, 800.0f, 600.0f);
+        touch.setChannel(Contacts.PAUSED);
+        up(0, 400.0f, 610.0f);
+        touch.setChannel(Contacts.READY);
+        assertEquals(List.of("down 0 200,300", "down 1 400,300", "up 0 200,305"),
+                desktop.log);
+        desktop.clear();
+        down(0, 400.0f, 600.0f);
+        assertEquals("the slot released by the owed close is reusable",
+                List.of("down 0 200,300"), desktop.log);
+        assertEquals(2, touch.contacts().owed());
+    }
+
+    @Test
     public void aReconnectedChannelStartsFromNoContactsAtAll() {
         down(0, 400.0f, 600.0f);
         down(1, 800.0f, 600.0f);

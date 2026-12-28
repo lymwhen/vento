@@ -367,6 +367,11 @@ public final class GestureRecognizer implements TouchRouter.Listener {
             curX[s] = x;
             curY[s] = y;
             slotId[s] = -1;
+            if (down > 2) {
+                // A third finger is still down but was never tracked; do not
+                // let the lifted slot's old position drive a two-finger move.
+                slotMoved[s] = false;
+            }
         }
         upTime = t; // vento: Config#longPressMs, read by release()
         release(false);

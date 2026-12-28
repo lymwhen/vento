@@ -195,4 +195,27 @@ public class RemoteTouchTest {
         up(1, 600, 300);
         assertTrue(remote.remoteMultitouch());
     }
+
+    @Test
+    public void theSettingTakesEffectAfterASingleFingerLifts() {
+        down(0, 400, 300);
+        remote.setRemoteMultitouch(true);
+        assertFalse("the current gesture keeps its setting", remote.remoteMultitouch());
+        up(0, 400, 300);
+        assertTrue(remote.remoteMultitouch());
+        desktop.clear();
+        down(0, 400, 300);
+        down(1, 600, 300);
+        assertEquals("the next gesture forwards every finger",
+                List.of("down 0 200,150", "down 1 300,150"), desktop.log);
+    }
+
+    @Test
+    public void deactivatingCancelsTheRemoteContact() {
+        down(0, 400, 300);
+        remote.setActive(false);
+        assertEquals(List.of("down 0 200,150", "cancel 0 200,150"), desktop.log);
+        assertFalse(remote.active());
+        assertEquals(0, strict.contacts().active());
+    }
 }

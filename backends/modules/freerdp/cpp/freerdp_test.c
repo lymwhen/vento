@@ -67,6 +67,7 @@ static rdpContext fakeContext;
 static Session *testSession(void) {
     Session *s = calloc(1, sizeof(Session));
     pthread_mutex_init(&s->lock, NULL);
+    pthread_mutex_init(&s->rdpeiLock, NULL);
     pthread_cond_init(&s->cond, NULL);
     pthread_rwlock_init(&s->fbLock, NULL);
     fakeContext.input = (rdpInput *) &fakeContext;
@@ -75,6 +76,7 @@ static Session *testSession(void) {
     s->connected = 1;
     s->serverCount = -1;
     s->scale = 100;
+    s->deviceScale = 100;
     s->wake = CreateEventA(NULL, TRUE, FALSE, NULL);
     return s;
 }
@@ -85,6 +87,7 @@ static void freeTestSession(Session *s) {
     }
     CloseHandle(s->wake);
     pthread_mutex_destroy(&s->lock);
+    pthread_mutex_destroy(&s->rdpeiLock);
     pthread_cond_destroy(&s->cond);
     pthread_rwlock_destroy(&s->fbLock);
     free(s);
@@ -385,16 +388,16 @@ static void testBuildLayout(void) {
     /* Too narrow and odd, too wide, too short: clamped, and the screen to the
        right of the widened one moves by the same amount. */
     const int32_t rects[] = {0, 0, 151, 300, 151, 0, 9000, 100};
-    CHECK(buildLayout(rects, 2, 150, out, asked) == 2);
+    CHECK(buildLayout(rects, 2, 150, 100, out, asked) == 2);
     CHECK(out[0].Width == 200 && out[0].Height == 300 && out[0].Left == 0 && out[0].Top == 0);
     CHECK(out[0].Flags == DISPLAY_CONTROL_MONITOR_PRIMARY && out[1].Flags == 0);
     CHECK(out[1].Width == 8192 && out[1].Height == 200 && out[1].Left == 200);
-    CHECK(out[0].DesktopScaleFactor == 150 && out[1].DeviceScaleFactor == 150);
+    CHECK(out[0].DesktopScaleFactor == 150 && out[1].DeviceScaleFactor == 100);
     CHECK(asked[4] == 200 && asked[6] == 8192);
 
     /* The primary is the origin, even with a screen to its left. */
     const int32_t left[] = {1920, 0, 1920, 1080, 0, 0, 1920, 1080};
-    CHECK(buildLayout(left, 2, 100, out, asked) == 2);
+    CHECK(buildLayout(left, 2, 100, 100, out, asked) == 2);
     CHECK(out[0].Left == 0 && out[1].Left == -1920);
     CHECK(asked[0] == 1920 && asked[4] == 0);
 }

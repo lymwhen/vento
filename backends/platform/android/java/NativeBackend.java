@@ -270,6 +270,7 @@ public final class NativeBackend implements Backend {
 
     private Listener listener;
     private Prompt.Handler prompts;
+    private Prompt lastPrompt;
 
     /** Guards {@link #handle} against being freed under a read in flight. */
     private final Object pixels = new Object();
@@ -380,6 +381,14 @@ public final class NativeBackend implements Backend {
     @Override
     public void destroy() {
         dead = true;
+        main.post(() -> {
+            final Prompt p = lastPrompt;
+            lastPrompt = null;
+            asking = null;
+            if (p != null) {
+                p.withdraw();
+            }
+        });
         final long h;
         // Retire it first: a read that has already got past this point is
         // holding the framebuffer's lock, and destroy waits for the protocol
@@ -660,6 +669,9 @@ public final class NativeBackend implements Backend {
     // ---- events (one at a time, nearly always the protocol thread's) -------
 
     void onConnected(int width, int height) {
+        if (dead) {
+            return;
+        }
         Log.i(tag, "connected: " + width + "x" + height);
         desktopWidth = width;
         desktopHeight = height;
@@ -684,11 +696,17 @@ public final class NativeBackend implements Backend {
     }
 
     void onDesktopSize(int width, int height) {
+        if (dead) {
+            return;
+        }
         Log.i(tag, "desktop size: " + width + "x" + height);
         desktopWidth = width;
         desktopHeight = height;
         hooks.desktopSize(width, height);
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             if (listener != null) {
                 listener.desktopSize(width, height);
             }
@@ -697,6 +715,9 @@ public final class NativeBackend implements Backend {
 
     /** One frame: every rectangle that changed in it, four ints each. */
     void onFrame(int[] rects) {
+        if (dead) {
+            return;
+        }
         final Listener l = listener;
         if (l == null) {
             return;
@@ -715,8 +736,14 @@ public final class NativeBackend implements Backend {
      *             so an unchanged shape costs no bitmap at all
      */
     void onCursor(int[] argb, int width, int height, int hotX, int hotY, long hash) {
+        if (dead) {
+            return;
+        }
         final Bitmap shape = cursors.shape(hash, argb, width, height);
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             if (listener != null) {
                 listener.cursor(shape, hotX, hotY);
             }
@@ -724,7 +751,13 @@ public final class NativeBackend implements Backend {
     }
 
     void onPointerMode(boolean relative) {
+        if (dead) {
+            return;
+        }
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             if (listener != null) {
                 listener.pointerMode(relative);
             }
@@ -739,11 +772,17 @@ public final class NativeBackend implements Backend {
      * that attaches later.
      */
     void onSound(int soundSwitch, boolean enabled, boolean muted, boolean playing) {
+        if (dead) {
+            return;
+        }
         final boolean started = playing != soundPlaying;
         this.soundSwitch = soundSwitch;
         this.soundEnabled = enabled;
         this.soundPlaying = playing;
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             if (listener != null) {
                 listener.soundSwitch(soundSwitch, enabled, playing);
                 if (started) {
@@ -755,7 +794,13 @@ public final class NativeBackend implements Backend {
 
     /** Already filtered by {@code AcceptBell}, which the session applies. */
     void onBell() {
+        if (dead) {
+            return;
+        }
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             if (listener != null) {
                 listener.bell();
             }
@@ -770,6 +815,9 @@ public final class NativeBackend implements Backend {
      * touching a view.
      */
     void onTouchState(int state, int why) {
+        if (dead) {
+            return;
+        }
         Log.i(tag, "touch channel: " + state + " (" + why + ")");
         main.post(() -> {
             if (listener != null && !dead) {
@@ -779,6 +827,9 @@ public final class NativeBackend implements Backend {
     }
 
     void onStatus(String text) {
+        if (dead) {
+            return;
+        }
         if (text != null) {
             Log.i(tag, "status: " + text);
         }
@@ -790,10 +841,13 @@ public final class NativeBackend implements Backend {
     }
 
     void onClipboard(String text) {
-        if (text == null) {
+        if (dead || text == null) {
             return;
         }
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             if (listener != null) {
                 listener.clipboardFromRemote(text);
             }
@@ -809,8 +863,14 @@ public final class NativeBackend implements Backend {
      *             domain written into it
      */
     void onCredentialsNeeded(boolean needsUserName, String user) {
+        if (dead) {
+            return;
+        }
         Log.i(tag, "credentials wanted (user name: " + needsUserName + ")");
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             asking = null;
             final Prompt.Handler h = prompts;
             final Prompt.Credentials prompt = new Prompt.Credentials(address,
@@ -819,13 +879,14 @@ public final class NativeBackend implements Backend {
                 @Override
                 protected void deliver(boolean ok, String user, String secret) {
                     final long session = handle;
-                    if (session != 0) {
+                    if (!dead && session != 0) {
                         natives.answerCredentials(session, user == null ? "" : user,
                                 ok ? secret : null);
                     }
                 }
             };
             asking = prompt;
+            lastPrompt = prompt;
             if (h == null) {
                 prompt.cancel();
             } else {
@@ -839,8 +900,14 @@ public final class NativeBackend implements Backend {
      * without an answer. Posted, like the question, so it follows it.
      */
     void onPromptWithdrawn() {
+        if (dead) {
+            return;
+        }
         Log.i(tag, "the credentials prompt is withdrawn");
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             final Prompt.Credentials prompt = asking;
             asking = null;
             if (prompt != null) {
@@ -866,7 +933,13 @@ public final class NativeBackend implements Backend {
      * @param matchingAddress the key it is pinned under elsewhere, or empty
      */
     void onTrustNeeded(String key, String fingerprint, String identity, String matchingAddress) {
+        if (dead) {
+            return;
+        }
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             final Prompt.Handler h = prompts;
             final Prompt.Trust prompt = new Prompt.Trust(key,
                     Prompt.Trust.Encryption.ENCRYPTED, Prompt.Trust.Identity.valueOf(identity),
@@ -874,11 +947,12 @@ public final class NativeBackend implements Backend {
                 @Override
                 protected void deliver(boolean accept, boolean remember) {
                     final long session = handle;
-                    if (session != 0) {
+                    if (!dead && session != 0) {
                         natives.answerPin(session, fingerprint, accept, remember);
                     }
                 }
             };
+            lastPrompt = prompt;
             if (h == null) {
                 prompt.cancel();
             } else {
@@ -913,8 +987,14 @@ public final class NativeBackend implements Backend {
      * @param key what an identity would have been pinned under
      */
     void onUnverified(String key, String why) {
+        if (dead) {
+            return;
+        }
         Log.w(tag, "cannot verify " + key + ": " + why);
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             final Prompt.Handler h = prompts;
             final Prompt.Message prompt = new Prompt.Message(key,
                     why + " " + hooks.unverifiedConsequence(),
@@ -924,6 +1004,7 @@ public final class NativeBackend implements Backend {
                     answerTrust(ok);
                 }
             };
+            lastPrompt = prompt;
             if (h == null) {
                 prompt.cancel();
             } else {
@@ -938,6 +1019,9 @@ public final class NativeBackend implements Backend {
      * storing it. So it is a {@link Prompt.Message}, not a pin.
      */
     void onQuestion(String title, String text) {
+        if (dead) {
+            return;
+        }
         Log.i(tag, "the library wants an answer: " + title);
         message(title + "\n\n" + text, Prompt.Message.Severity.WARNING, true, "Connect");
     }
@@ -950,6 +1034,9 @@ public final class NativeBackend implements Backend {
      *                 {@link Prompt.Message.Severity}'s order
      */
     void onMessage(String text, int severity, boolean question, String confirmLabel) {
+        if (dead) {
+            return;
+        }
         final var severities = Prompt.Message.Severity.values();
         message(text, severities[Math.max(0, Math.min(severity, severities.length - 1))],
                 question, confirmLabel == null ? "" : confirmLabel);
@@ -962,8 +1049,15 @@ public final class NativeBackend implements Backend {
      * Posted, so the handle is there to answer through.
      */
     void onSecurityNeeded(String signature) {
+        if (dead) {
+            return;
+        }
         Log.w(tag, "refusing a security question this layer does not ask: " + signature);
-        main.post(() -> answerTrust(false));
+        main.post(() -> {
+            if (!dead) {
+                answerTrust(false);
+            }
+        });
     }
 
     /** Terminal. Empty {@code detail} for an ordinary disconnect. */
@@ -976,7 +1070,13 @@ public final class NativeBackend implements Backend {
 
     private void message(String text, Prompt.Message.Severity severity, boolean question,
                          String confirmLabel) {
+        if (dead) {
+            return;
+        }
         main.post(() -> {
+            if (dead) {
+                return;
+            }
             final Prompt.Handler h = prompts;
             final Prompt.Message prompt = new Prompt.Message(address, text, severity, question,
                     confirmLabel) {
@@ -985,6 +1085,7 @@ public final class NativeBackend implements Backend {
                     answerTrust(ok);
                 }
             };
+            lastPrompt = prompt;
             if (h == null) {
                 prompt.cancel();
             } else {
@@ -995,7 +1096,7 @@ public final class NativeBackend implements Backend {
 
     private void answerTrust(boolean accept) {
         final long h = handle;
-        if (h != 0) {
+        if (!dead && h != 0) {
             natives.answerTrust(h, accept);
         }
     }
@@ -1007,8 +1108,11 @@ public final class NativeBackend implements Backend {
      * the handle under that call.
      */
     private void closed(String detail) {
+        if (dead) {
+            return;
+        }
         main.post(() -> {
-            if (state == State.CLOSED) {
+            if (dead || state == State.CLOSED) {
                 return;
             }
             state = State.CLOSED;

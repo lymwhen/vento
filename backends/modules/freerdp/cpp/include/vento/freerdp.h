@@ -32,7 +32,7 @@ typedef struct vento_freerdp_config {
     const char *graphics;    /* "gfx", "gfx-novideo", "rfx" or "bitmap" */
     const char *experience;  /* "full", "balanced" or "plain" */
     const char *sound;       /* "off", "local" or "remote"; see `audio` */
-    int scale;               /* 100, 140 or 180; anything else is taken as 100 */
+    int scale;               /* 100-500 percent; anything else is taken as 100 */
     int width, height;       /* the desktop asked for, per monitor */
     int monitors;
     int keyboard_layout;

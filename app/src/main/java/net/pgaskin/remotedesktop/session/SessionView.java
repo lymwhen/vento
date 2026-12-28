@@ -194,6 +194,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private final TapRegions tapRegions = TapRegions.standard();
     private final MouseOverlay overlay;
     private final ExtensionKeyboard keyboard;
+    private TextInput textInput;
     private final Toolbar toolbar;
 
     private final PhysicalMouse mouse;
@@ -437,6 +438,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         remoteMultitouchWanted = on;
         modes.setRemoteMultitouch(on);
         host.remoteMultitouchChanged(on);
+        syncToolbarState();
         invalidate();
     }
 
@@ -495,13 +497,19 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     public void applyKeyList() {
         final List<ExtensionKeyboard.Key> want = keyList(getContext());
         final List<ExtensionKeyboard.Key> fixed = ExtensionKeyboard.virtualFixedKeys();
-        if (want.equals(keyboard.allKeys()) && fixed.equals(keyboard.fixedKeys())) {
-            return;
+        boolean changed = false;
+        if (!want.equals(keyboard.allKeys())) {
+            keyboard.setKeys(want);
+            changed = true;
         }
-        keyboard.setKeys(want);
-        keyboard.setFixedKeys(fixed);
-        applyInsets();
-        invalidate();
+        if (!fixed.equals(keyboard.fixedKeys())) {
+            keyboard.setFixedKeys(fixed);
+            changed = true;
+        }
+        if (changed) {
+            applyInsets();
+            invalidate();
+        }
     }
 
     public void setHudVisible(boolean show) {
@@ -781,6 +789,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // the session leaves the screen never gets its release either.
         mouse.cancel();
         keys.releaseAll();
+        if (textInput != null) {
+            textInput.releaseAll();
+        }
     }
 
     @Override
@@ -903,9 +914,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             syncPointerCapture();
             softInput.sync();
         } else {
-            // Held at the far end, as in suspendInput().
-            mouse.cancel();
-            keys.releaseAll();
+            // Held at the far end, as in suspendInput(): a window that loses
+            // focus may never deliver the matching UP/CANCEL.
+            suspendInput();
         }
     }
 
@@ -1056,7 +1067,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 | EditorInfo.IME_FLAG_NO_FULLSCREEN
                 | EditorInfo.IME_ACTION_NONE
                 | (privateIme ? EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING : 0);
-        return new TextInput(this, this, new TextInput.Watcher() {
+        if (textInput != null) {
+            textInput.releaseAll();
+        }
+        textInput = new TextInput(this, this, new TextInput.Watcher() {
             @Override
             public void sent(int keysym) {
                 externalKeyTyped(keysym);
@@ -1072,6 +1086,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 return keyboard.heldModifiers();
             }
         }, InputSettings.keyboardInputMode(getContext()));
+        return textInput;
     }
 
     /**
@@ -1226,6 +1241,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * {@link CursorController#setInsets}).
      */
     private void applyInsets() {
+        final int edgeLeft = Math.max(0, windowEdges[0]);
+        final int edgeTop = Math.max(0, windowEdges[1]);
+        final int edgeRight = Math.max(0, windowEdges[2]);
+        final int edgeBottom = Math.max(0, windowEdges[3]);
         final int right = (int) overlay.insetRightPx();
         int bottom = (int) Math.max(overlay.insetBottomPx(), keyboard.insetBottomPx());
         // The IME on its own, in case it outlives the row that requested it.
@@ -1233,8 +1252,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // Nothing insets the left or the top, so those margins are the full
         // edge size. Set before the insets so that the re-clamp setInsets ends
         // with comes last; a margin that changed alone re-clamps by itself.
-        viewport.setPanMargins(panMargin(windowEdges[0], 0), panMargin(windowEdges[1], 0),
-                panMargin(windowEdges[2], right), panMargin(windowEdges[3], bottom));
+        viewport.setPanMargins(panMargin(edgeLeft, 0), panMargin(edgeTop, 0),
+                panMargin(edgeRight, right), panMargin(edgeBottom, bottom));
         cursor.setInsets(0, 0, right, bottom);
         // The toolbar floats over the picture, so it is not inset like the
         // desktop. It needs the band it may be dragged in: inside this window's
@@ -1244,10 +1263,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // a widget over the picture, and a column indented by a corner radius
         // looks detached. Only the top and bottom are kept clear, since that is
         // where the bars and cutouts are.
-        toolbar.setInsets(0, windowEdges[1], windowEdges[2],
-                Math.max(windowEdges[3], keyboard.heightPx()));
-        joystick.setInsets(0, windowEdges[1], 0,
-                Math.max(windowEdges[3], keyboard.heightPx()));
+        toolbar.setInsets(0, edgeTop, edgeRight,
+                Math.max(edgeBottom, keyboard.heightPx()));
+        joystick.setInsets(0, edgeTop, 0,
+                Math.max(edgeBottom, keyboard.heightPx()));
         updateJoystickPannable();
         baseScale = viewport.getScale();
         invalidate();
@@ -1581,6 +1600,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * again for a path that outlives the session it was opened with.
      */
     public void release() {
+        suspendInput();
+        textInput = null;
         touch.sessionGone();
         joystick.claimCancelled(SystemClock.uptimeMillis());
         if (mirror != null) {

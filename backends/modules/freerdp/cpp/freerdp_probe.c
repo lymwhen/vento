@@ -29,7 +29,7 @@ static void usage(void) {
             "  --graphics MODE      gfx, gfx-novideo, rfx or bitmap (gfx)\n"
             "  --experience MODE    full, balanced or plain (balanced)\n"
             "  --sound MODE         off, local or remote (off)\n"
-            "  --scale N            100, 140 or 180 (100)\n"
+            "  --scale N            100-500 percent (100)\n"
             "  --size WxH           the desktop asked for, per monitor (1280x800)\n"
             "  --monitors N         how many (1)\n"
             "  --layout N           the keyboard layout id, or 0 for the library's (0)\n"

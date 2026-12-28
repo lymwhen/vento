@@ -299,7 +299,6 @@ public final class Contacts {
         }
         final int answer = send(MOTION, id, x, y);
         if (answer != OK) {
-            sent[slot] = false;
             close[slot] = CANCEL;
             lostChannel(id, answer);
         }
@@ -372,12 +371,13 @@ public final class Contacts {
         }
         final int answer = send(flags, ids[slot], x, y);
         final int contact = ids[slot];
-        sent[slot] = false;
-        release(slot);
-        if (answer != OK && !(answer == NO && channel != READY)) {
-            // NO from a channel already known not to be ready is not news, which
-            // is the common case here: the close goes out after the state report
-            // that made it impossible to send.
+        if (answer == OK || (answer == NO && channel != READY)) {
+            sent[slot] = false;
+            release(slot);
+        } else {
+            // The close did not go out; keep the contact marked sent so the
+            // channel loss below still attempts a CANCEL for it before clearing.
+            close[slot] = CANCEL;
             lostChannel(contact, answer);
         }
     }
@@ -390,12 +390,11 @@ public final class Contacts {
                 final int answer = send(close[slot], contact, xs[slot], ys[slot]);
                 if (answer != OK) {
                     // The channel said ready and is not; said as much, which
-                    // drops what remains with it.
-                    sent[slot] = false;
+                    // drops what remains with it, including this close.
                     lostChannel(contact, answer);
                     return;
                 }
-                sent[slot] = false;
+                release(slot);
             }
         }
         compact();

@@ -12,6 +12,7 @@ import net.pgaskin.remotedesktop.control.input.KeyboardInputMode;
 import net.pgaskin.remotedesktop.control.input.Keysym;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 
+import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -60,6 +61,7 @@ public final class TextInput extends BaseInputConnection {
     private final Watcher watcher;
     private final KeyboardInputMode mode;
     private final StringBuilder composing = new StringBuilder();
+    private final Set<Integer> heldKeys = new HashSet<>();
 
     public TextInput(View target, KeySink sink, Watcher watcher) {
         this(target, sink, watcher, KeyboardInputMode.SMART);
@@ -174,21 +176,40 @@ public final class TextInput extends BaseInputConnection {
         int keysym = Keysym.fromAndroidKeyCode(event.getKeyCode());
         if (keysym == 0) {
             final int cp = event.getUnicodeChar(PhysicalKeyboard.charMeta(event.getMetaState()));
-            if (cp == 0) {
-                return true;
+            if (cp != 0) {
+                keysym = Keysym.forCharacter(cp, shiftHeld(), otherModifierHeld());
             }
-            keysym = Keysym.forCharacter(cp, shiftHeld(), otherModifierHeld());
         }
         final int id = KeySink.ID_SYSTEM_KEYBOARD + event.getKeyCode();
         trace("  → keysym 0x" + Integer.toHexString(keysym)
                 + (action == KeyEvent.ACTION_DOWN ? " down" : " up"));
         if (action == KeyEvent.ACTION_DOWN) {
+            if (keysym == 0) {
+                return true;
+            }
             sink.keyDown(keysym, id);
+            heldKeys.add(id);
         } else {
-            sink.keyUp(id);
-            watcher.sent(keysym);
+            final boolean held = heldKeys.remove(id);
+            if (held) {
+                sink.keyUp(id);
+                if (keysym != 0) {
+                    watcher.sent(keysym);
+                }
+            }
         }
         return true;
+    }
+
+    /** Release any key the IME pressed and did not lift, as on focus loss. */
+    public void releaseAll() {
+        if (heldKeys.isEmpty()) {
+            return;
+        }
+        for (Integer id : heldKeys) {
+            sink.keyUp(id);
+        }
+        heldKeys.clear();
     }
 
     private void commitComposing() {

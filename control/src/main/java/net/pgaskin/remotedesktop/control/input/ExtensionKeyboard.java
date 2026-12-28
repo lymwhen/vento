@@ -290,8 +290,12 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
 
     /** Keys pinned to the right edge, outside the scrolling row. */
     public void setFixedKeys(List<Key> keys) {
+        final List<Key> next = keys == null ? List.of() : List.copyOf(keys);
+        if (fixedKeys.equals(next)) {
+            return;
+        }
         release();
-        fixedKeys = keys == null ? List.of() : List.copyOf(keys);
+        fixedKeys = next;
         layout();
         changed();
     }
