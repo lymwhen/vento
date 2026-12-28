@@ -175,11 +175,31 @@ public class ToolbarTest {
         h.down(0, g.centreX(), g.centreY());
         h.move(0, g.centreX(), -5000);
         assertEquals(0f, h.toolbar.top(), 0.01f);
-        assertEquals(0f, h.toolbar.position(), 0.001f);
-        h.move(0, g.centreX(), 5000);
-        assertEquals(h.viewH, h.toolbar.bottom(), 0.01f);
-        assertEquals(1f, h.toolbar.position(), 0.001f);
         h.up(0);
+        assertEquals(0f, h.toolbar.position(), 0.001f);
+        final Toolbar.Bounds g2 = h.toolbar.grip();
+        h.down(0, g2.centreX(), g2.centreY());
+        h.move(0, g2.centreX(), 5000);
+        assertEquals(h.viewH, h.toolbar.bottom(), 0.01f);
+        h.up(0);
+        assertEquals(1f, h.toolbar.position(), 0.001f);
+    }
+
+    @Test
+    public void aDragFollowsTheFingerAndSnapsOnRelease() {
+        final Harness h = bar();
+        final Toolbar.Bounds g = h.toolbar.grip();
+        final float left0 = h.toolbar.left();
+        final float top0 = h.toolbar.top();
+        h.down(0, g.centreX(), g.centreY());
+        h.move(0, 900, 500);
+        assertTrue(h.toolbar.dragging());
+        assertEquals(left0 + 900 - g.centreX(), h.toolbar.left(), 0.01f);
+        assertEquals(top0 + 500 - g.centreY(), h.toolbar.top(), 0.01f);
+        h.up(0, 900, 500);
+        assertFalse(h.toolbar.dragging());
+        assertEquals(Toolbar.Edge.TOP, h.toolbar.edge());
+        assertEquals(0f, h.toolbar.top(), 0.01f);
     }
 
     /**

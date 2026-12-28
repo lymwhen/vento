@@ -413,13 +413,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             screen.addPreference(switchPref(AppSettings.KEY_MODIFIER_RESETS_IME,
                     R.string.settings_modifier_resets_ime,
                     R.string.settings_modifier_resets_ime_summary, true));
-            // The two rows about the session's controls, next to each other:
-            // which controls it has, and whether the first frame explains them
-            // (and offers the same choice again).
-            screen.addPreference(controls());
-            screen.addPreference(switchPref(AppSettings.KEY_REGION_HINTS,
-                    R.string.settings_region_hints,
-                    R.string.settings_region_hints_summary, true));
             screen.addPreference(switchPref(AppSettings.KEY_CLIPBOARD_OUT,
                     R.string.settings_clipboard_out,
                     R.string.settings_clipboard_out_summary, true));
@@ -581,32 +574,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                 return label + "\n" + getString(R.string.settings_defaults_input_mode_summary);
             });
             return p;
-        }
-
-        /** Which controls a session offers: toolbar, tap regions, or both. */
-        private ListPreference controls() {
-            final ListPreference p = new ListPreference(requireContext());
-            p.setKey(AppSettings.KEY_CONTROLS);
-            p.setTitle(R.string.settings_controls);
-            p.setDialogTitle(R.string.settings_controls);
-            p.setIconSpaceReserved(false);
-            p.setSingleLineTitle(false);
-            p.setEntryValues(new CharSequence[]{AppSettings.CONTROLS_TOOLBAR,
-                    AppSettings.CONTROLS_REGIONS, AppSettings.CONTROLS_BOTH});
-            p.setEntries(new CharSequence[]{getString(R.string.controls_toolbar),
-                    getString(R.string.controls_regions), getString(R.string.controls_both)});
-            p.setDefaultValue(AppSettings.CONTROLS_REGIONS);
-            p.setSummaryProvider(x -> controlsLabel()
-                    + "\n" + getString(R.string.settings_controls_summary));
-            return p;
-        }
-
-        private String controlsLabel() {
-            return switch (AppSettings.controls(requireContext())) {
-                case AppSettings.CONTROLS_REGIONS -> getString(R.string.controls_regions);
-                case AppSettings.CONTROLS_BOTH -> getString(R.string.controls_both);
-                default -> getString(R.string.controls_toolbar);
-            };
         }
 
         /**

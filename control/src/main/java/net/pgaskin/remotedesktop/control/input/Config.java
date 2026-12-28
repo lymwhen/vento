@@ -175,7 +175,7 @@ public final class Config {
     public float overlayWheelTicksPerClick = 3.0f; // the strip's gearing at rate 1
     public int overlayWheelStartDelayTicks = 8;    // before the first repeat, so a tap is one click
 
-    // ---- extension keyboard (ui.ExtensionKeyboard / ui.InfoBar) -----------
+    // ---- extension keyboard (ui.ExtensionKeyboard) -------------------------
 
     public float keyboardKeyHeightPx;   // extension_keyboard_height, 46 dp
     /**
@@ -188,7 +188,6 @@ public final class Config {
      * that is hard to hit sends the wrong keysym to the far end with no undo.
      */
     public float keyboardKeyHeightMultiPx;
-    public float keyboardInfoHeightPx;  // the info bar above the keys, 30 dp
     public float keyboardKeyPadPx;      // key_horizontal_margin
     public float keyboardKeyPadWidePx;  // key_horizontal_margin_wide
     /**
@@ -213,16 +212,6 @@ public final class Config {
      * view so that the model does not ask.
      */
     public boolean keyboardHaptics = true;
-    public int keyboardInfoMaxChars = 256; // of the typed line kept; the bar shows the tail
-    /**
-     * Whether the info bar is part of the keyboard or a pane floating over the
-     * desktop. Floating is the original's: the desktop runs on underneath, and
-     * the bar thins as the cursor comes near so that a pointer pushed to the
-     * bottom edge is not swallowed by it. Solid insets the desktop by the bar as
-     * well, which costs 30 dp of picture and buys a readout that never dims and
-     * never has desktop showing through it.
-     */
-    public boolean keyboardInfoSolid = false;
 
     // ---- the toolbar (ours; the original's is a floating panel) -------------
 
@@ -236,6 +225,7 @@ public final class Config {
     public float toolbarButtonPx;
     public float toolbarGripPx;
     public float toolbarDragSlopPx;   // movement that turns a button press into a drag
+    public float toolbarEdgeMarginPx; // gap from the snapped edge, except the cutout side
 
     // ---- the on-screen joystick (ours) ------------------------------------
 
@@ -406,7 +396,6 @@ public final class Config {
         this.overlayMiddleMinPx = dp(100);
         this.keyboardKeyHeightPx = dp(46);
         this.keyboardKeyHeightMultiPx = dp(40);
-        this.keyboardInfoHeightPx = dp(30);
         this.keyboardKeyPadPx = dp(8);
         this.keyboardKeyPadWidePx = dp(12);
         this.keyboardGroupGapPx = dp(22); // enough to group, not enough to look like a break
@@ -416,6 +405,7 @@ public final class Config {
         this.toolbarButtonPx = dp(44);
         this.toolbarGripPx = dp(24);
         this.toolbarDragSlopPx = dp(8);
+        this.toolbarEdgeMarginPx = dp(6);
         this.joystickBasePx = dp(32);
         this.joystickKnobPx = dp(24);
         this.joystickTouchPx = dp(48);
@@ -480,7 +470,6 @@ public final class Config {
         overlayWheelStartDelayTicks = o.overlayWheelStartDelayTicks;
         keyboardKeyHeightPx = o.keyboardKeyHeightPx;
         keyboardKeyHeightMultiPx = o.keyboardKeyHeightMultiPx;
-        keyboardInfoHeightPx = o.keyboardInfoHeightPx;
         keyboardKeyPadPx = o.keyboardKeyPadPx;
         keyboardKeyPadWidePx = o.keyboardKeyPadWidePx;
         keyboardGroupGapPx = o.keyboardGroupGapPx;
@@ -490,6 +479,7 @@ public final class Config {
         toolbarButtonPx = o.toolbarButtonPx;
         toolbarGripPx = o.toolbarGripPx;
         toolbarDragSlopPx = o.toolbarDragSlopPx;
+        toolbarEdgeMarginPx = o.toolbarEdgeMarginPx;
         joystickBasePx = o.joystickBasePx;
         joystickKnobPx = o.joystickKnobPx;
         joystickTouchPx = o.joystickTouchPx;
@@ -506,8 +496,6 @@ public final class Config {
         keyLongPressMs = o.keyLongPressMs;
         keyRepeatMs = o.keyRepeatMs;
         keyboardHaptics = o.keyboardHaptics;
-        keyboardInfoMaxChars = o.keyboardInfoMaxChars;
-        keyboardInfoSolid = o.keyboardInfoSolid;
         inertiaEnabled = o.inertiaEnabled;
         inertiaStartDelayMs = o.inertiaStartDelayMs;
         inertiaTickMs = o.inertiaTickMs;

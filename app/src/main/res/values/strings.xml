@@ -126,19 +126,12 @@
     <string name="settings_private_ime_summary">Disable IME suggestions, auto-correction, and learning.</string>
     <string name="settings_modifier_resets_ime">Reset IME state when pressing modifiers</string>
     <string name="settings_modifier_resets_ime_summary">Return to the main IME view when pressing Ctrl, Alt or Shift on the extension keyboard.</string>
-    <string name="settings_controls">Session controls</string>
-    <string name="settings_controls_summary">Change how the disconnect, connection info, keyboard, and mouse actions are displayed.</string>
-    <string name="controls_toolbar">Toolbar</string>
-    <string name="controls_regions">Touch regions</string>
-    <string name="controls_both">Toolbar and touch regions</string>
     <string name="settings_clipboard_out">Send clipboard</string>
     <string name="settings_clipboard_out_summary">Send locally copied text to the remote machine.</string>
     <string name="settings_clipboard_in">Receive clipboard</string>
     <string name="settings_clipboard_in_summary">Update the local clipboard with copied text.</string>
     <string name="settings_release_keys">Release keys when losing focus</string>
     <string name="settings_release_keys_summary">Release all locally held keys when switching apps.</string>
-    <string name="settings_region_hints">Ask about controls when connecting</string>
-    <string name="settings_region_hints_summary">Explain the session controls and offer the choice between them on the first frame.</string>
     <string name="settings_previews">Store desktop previews</string>
     <string name="settings_previews_summary">Locally save encrypted preview screenshots of the remote desktop. Disabling this deletes all existing screenshots.</string>
     <string name="settings_external_launch">Allow external apps to launch connections</string>
@@ -232,13 +225,6 @@
     <string name="session_disconnect">Disconnect</string>
     <string name="session_disconnect_confirm">Disconnect?</string>
     <string name="session_new_window">New window</string>
-    <string name="hints_title">Controls</string>
-    <string name="hints_message">Choose how to reach disconnect, connection info, the keyboard and the mouse. The rest of the screen controls the desktop.</string>
-    <string name="hints_dismiss">Do not ask again</string>
-    <string name="hints_region_disconnect">Disconnect</string>
-    <string name="hints_region_information">Connection info</string>
-    <string name="hints_region_keyboard">Keyboard</string>
-    <string name="hints_region_mouse">Mouse</string>
 
     <!-- the connection panel -->
     <string name="panel_close">Close</string>

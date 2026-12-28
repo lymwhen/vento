@@ -6,6 +6,7 @@ package net.pgaskin.remotedesktop.control.input;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import net.pgaskin.remotedesktop.control.harness.Harness;
@@ -23,13 +24,11 @@ import java.util.Set;
  * <p>Positions are for the harness's 2400×1080 view at density 2.625, with no
  * IME under it and the model's built-in label estimate standing in for a real
  * measurer: the key row is the 120.75 px (46 dp) at the bottom starting at
- * y = 959.25, and the info bar is the 78.75 px (30 dp) above that. The x
- * constants below are worked out from those widths.
+ * y = 959.25. The x constants below are worked out from those widths.
  */
 public class ExtensionKeyboardTest {
 
     private static final float ROW_Y = 1000;
-    private static final float BAR_Y = 900;
 
     // The first group runs Shift · Ctrl · Alt · Windows · Option · CMD from
     // x = 0 and ends at 531; then a 57.75 px (22 dp) gap between every group.
@@ -48,10 +47,6 @@ public class ExtensionKeyboardTest {
     private static final float ESC_X = 825;
     private static final float ENTER_X = 1148;
     private static final float PASTE_X = 1814;
-
-    /** The info bar's two buttons, at its right end. */
-    private static final float DISMISS_X = 2360;
-    private static final float MASK_X = 2280;
 
     /** Nowhere near the keyboard. */
     private static final float[] PAD = {1200, 400};
@@ -227,15 +222,6 @@ public class ExtensionKeyboardTest {
         assertEquals(List.of("action paste"), h.keyActions);
         assertEquals(List.of("key up Shift"), h.keys);
         assertEquals(ExtensionKeyboard.Sticky.OFF, sticky(h, "Shift"));
-    }
-
-    /** An action is not typing, so the info bar does not claim anything was. */
-    @Test
-    public void anActionKeyDoesNotAppearInTheInfoBar() {
-        final Harness h = kbd();
-        type(h, "hi");
-        tapKey(h, PASTE_X);
-        assertEquals("hi", h.keyboard.infoText());
     }
 
     // ---- haptics -----------------------------------------------------------
@@ -607,31 +593,21 @@ public class ExtensionKeyboardTest {
     }
 
     @Test
-    public void dismissHidesTheWholeThing() {
+    public void theFixedCloseKeyReportsClose() {
         final Harness h = kbd();
-        h.down(0, DISMISS_X, BAR_Y).up(0);
-        assertFalse(h.keyboard.visible());
+        h.keyboard.setFixedKeys(ExtensionKeyboard.virtualFixedKeys());
+        ExtensionKeyboard.Bounds close = null;
+        for (ExtensionKeyboard.Bounds b : h.keyboard.keys()) {
+            if (ExtensionKeyboard.ACTION_CLOSE.equals(b.key().action())) {
+                close = b;
+            }
+        }
+        assertNotNull(close);
+        h.down(0, close.centreX(), close.centreY()).up(0);
+        assertEquals(List.of("action close"), h.keyActions);
     }
 
-    // ---- the info bar ------------------------------------------------------
-
-    /**
-     * The readout is the line being typed: Backspace erases, and Return clears
-     * the buffer rather than adding to it, so it resets when the line is
-     * committed. This matches the original's {@code InfoBar}.
-     */
-    @Test
-    public void theInfoBarShowsTheLineBeingTyped() {
-        final Harness h = kbd();
-        type(h, "hi!");
-        assertEquals("hi!", h.keyboard.infoText());
-
-        tapKey(h, BKSP_X);
-        assertEquals("hi", h.keyboard.infoText());
-
-        tapKey(h, ENTER_X);
-        assertEquals("", h.keyboard.infoText());
-    }
+    // ---- external keys -----------------------------------------------------
 
     /** Characters typed on the IME consume an armed modifier, as our own keys do. */
     @Test
@@ -644,42 +620,13 @@ public class ExtensionKeyboardTest {
         assertEquals(ExtensionKeyboard.Sticky.OFF, sticky(h, "Ctrl"));
     }
 
-    @Test
-    public void maskingHidesWhatWasTyped() {
-        final Harness h = kbd();
-        type(h, "pass");
-        assertFalse(h.keyboard.masked());
-        h.down(0, MASK_X, BAR_Y).up(0);
-        assertTrue(h.keyboard.masked());
-        assertEquals("●●●●", h.keyboard.infoText());
-        h.down(0, MASK_X, BAR_Y).up(0);
-        assertEquals("pass", h.keyboard.infoText());
-    }
-
-    /** Tapping the bar anywhere but its two buttons toggles the mask, as the original does. */
-    @Test
-    public void tappingTheBarBodyTogglesTheMask() {
-        final Harness h = kbd();
-        h.down(0, 900, BAR_Y).up(0);
-        assertTrue(h.keyboard.masked());
-    }
-
     // ---- geometry ----------------------------------------------------------
 
-    /**
-     * The desktop insets by the key row and by the IME under it, but not by the
-     * info bar: the row is opaque and full of tap targets, so nothing may be
-     * under it, while the bar is a readout that floats over the desktop and
-     * thins out as the cursor nears it. Inset by the bar too and there would be
-     * nothing behind it to reveal.
-     */
     @Test
-    public void theKeyboardInsetsByTheRowButNotTheInfoBar() {
+    public void theKeyboardInsetsByTheRowAndTheIme() {
         final Harness h = kbd();
         assertEquals(h.cfg.dp(46), h.keyboard.insetBottomPx(), 0.01f);
-        // The bar is the difference between what it covers and what it hides.
-        assertEquals(h.cfg.dp(30),
-                h.keyboard.keyRowTop() - h.keyboard.infoBarTop(), 0.01f);
+        assertEquals(h.keyboard.insetBottomPx(), h.keyboard.heightPx(), 0.01f);
 
         h.keyboard.setBottomOffset(400);
         assertEquals(400 + h.cfg.dp(46), h.keyboard.insetBottomPx(), 0.01f);
@@ -784,9 +731,7 @@ public class ExtensionKeyboardTest {
         assertEquals(2, h.keyboard.rows());
         assertEquals(h.cfg.dp(40), h.keyboard.lineHeight(), 0.01f);
         assertEquals(2 * h.cfg.dp(40), h.keyboard.insetBottomPx(), 0.01f);
-        assertEquals(2 * h.cfg.dp(40) + h.cfg.dp(30), h.keyboard.heightPx(), 0.01f);
-        assertEquals(h.cfg.dp(30),
-                h.keyboard.keyRowTop() - h.keyboard.infoBarTop(), 0.01f);
+        assertEquals(2 * h.cfg.dp(40), h.keyboard.heightPx(), 0.01f);
         for (ExtensionKeyboard.Bounds b : h.keyboard.keys()) {
             assertEquals(h.cfg.dp(40), b.bottom() - b.top(), 0.01f);
         }

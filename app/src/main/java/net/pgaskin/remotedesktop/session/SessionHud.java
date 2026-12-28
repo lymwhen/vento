@@ -146,8 +146,7 @@ final class SessionHud {
             lines = Arrays.copyOf(lines, lines.length + 1);
             lines[lines.length - 1] = sound;
         }
-        // The keyboard's heightPx(), not its insetBottomPx(): the desktop runs
-        // under the info bar but the HUD does not.
+        // The keyboard's heightPx(), which is the row and the IME under it.
         hud.draw(c, lines, viewW, viewH,
                 Math.max(Math.max(overlay.insetBottomPx(), keyboard.heightPx()), imeHeight));
     }

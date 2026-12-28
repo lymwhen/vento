@@ -202,89 +202,18 @@ public final class Chrome {
     // ---- the extension keyboard --------------------------------------------
 
     /**
-     * The key row and its info bar.
+     * The key row.
      *
-     * @param cursorY where the cursor is on screen; the info bar gets out of
-     *                its way (see {@link #barFade})
      * @return whether another frame is wanted (a ripple is mid-flight)
      */
-    public boolean drawKeyboard(Canvas c, ExtensionKeyboard keyboard, int viewWidth,
-                                float cursorY) {
-        final float barTop = keyboard.infoBarTop();
+    public boolean drawKeyboard(Canvas c, ExtensionKeyboard keyboard, int viewWidth) {
         final float rowTop = keyboard.keyRowTop();
         final float rowBottom = keyboard.keyRowBottom();
-        final float barMid = (barTop + rowTop) / 2;
-        // Solid means the desktop is inset by the bar, so there is no cursor
-        // under it to get out of the way of and nothing to see through it.
-        final float fade = cfg.keyboardInfoSolid ? 1f
-                : barFade(0, barTop, viewWidth, rowTop, 0, cursorY);
-
-        // ---- the info bar --------------------------------------------------
-        // A step lighter than the key row below it, which is black: the two are
-        // one widget and the readout is the part that is not a key.
-        box.set(0, barTop, viewWidth, rowTop);
-        panel.setColor(cfg.keyboardInfoSolid ? 0xff101418 : alpha(0xe6101418, fade));
-        c.drawRect(box, panel);
-
-        // Status lights, one per modifier: dim is off, bright is armed, an
-        // underline means locked.
-        final float cell = keyboard.lightCell();
-        final float ink = cfg.dp(13);
-        barPaint.setTextSize(cfg.dp(14));
-        float x = keyboard.lightsLeft();
-        for (ExtensionKeyboard.Key m : keyboard.modifiers()) {
-            final ExtensionKeyboard.Sticky s = keyboard.sticky(m);
-            final int colour = alpha(s == ExtensionKeyboard.Sticky.OFF ? 0x4dffffff : 0xffe8f0ff,
-                    fade);
-            barPaint.setColor(colour);
-            final KeyIcons.Icon icon = KeyIcons.of(m.icon());
-            if (icon != null) {
-                drawIcon(c, icon, x + (cell - ink) / 2, barMid - ink / 2, ink, colour);
-            } else {
-                // The original's info bar draws Ctrl and Alt as a bare C and A:
-                // the initial is all the room there is, and all that is needed.
-                final String initial = m.label().substring(0, 1);
-                barPaint.getTextBounds(initial, 0, initial.length(), bounds);
-                c.drawText(initial, x + cell / 2, barMid - bounds.exactCenterY(), barPaint);
-            }
-            if (s == ExtensionKeyboard.Sticky.LOCKED) {
-                final float uy = barMid + ink / 2 + cfg.dp(2.5f);
-                panel.setColor(colour);
-                c.drawRect(x + (cell - ink) / 2, uy,
-                        x + (cell + ink) / 2, uy + cfg.dp(1.2f), panel);
-            }
-            x += cell;
-        }
-
-        // The line being typed, ellipsized from the start: the tail is the part
-        // still being typed.
-        barPaint.setTextAlign(Paint.Align.LEFT);
-        barPaint.setTextSize(keyboard.masked() ? cfg.dp(10) : cfg.dp(11));
-        barPaint.setColor(alpha(0x99ffffff, fade));
-        final String info = keyboard.infoText();
-        final float avail = keyboard.textRight() - keyboard.textLeft();
-        int from = 0;
-        while (from < info.length() && barPaint.measureText(info, from, info.length()) > avail) {
-            from++;
-        }
-        c.drawText(info.substring(from), keyboard.textLeft(), barMid + cfg.dp(4), barPaint);
-        barPaint.setTextAlign(Paint.Align.CENTER);
-
-        barPaint.setTextSize(cfg.dp(12));
-        barPaint.setColor(alpha(0x99ffffff, fade));
-        for (ExtensionKeyboard.Part p : ExtensionKeyboard.Part.values()) {
-            final ExtensionKeyboard.Bounds b = keyboard.part(p);
-            c.drawText(p == ExtensionKeyboard.Part.DISMISS
-                            ? "✕" : (keyboard.masked() ? "•••" : "abc"),
-                    b.centreX(), b.centreY() + cfg.dp(4), barPaint);
-        }
 
         // ---- the key row ---------------------------------------------------
-        // Solid, unlike the info bar above it. The eye reads a key's face against
-        // its background, and desktop content showing through turns forty faint
-        // glyphs into forty ambiguities, worst over a light window, where the
-        // labels vanish altogether. The bar above is a readout with nothing to
-        // aim at, so letting the desktop through there costs nothing.
+        // Solid: the eye reads a key's face against its background, and desktop
+        // content showing through turns forty faint glyphs into forty
+        // ambiguities, worst over a light window, where the labels vanish.
         box.set(0, rowTop, viewWidth, rowBottom);
         panel.setColor(0xff000000);
         c.drawRect(box, panel);
@@ -340,18 +269,10 @@ public final class Chrome {
      * How opaque a thing floating over the desktop should be, given how far the
      * cursor is from it.
      *
-     * <p>Unless {@link Config#keyboardInfoSolid} is set, the desktop insets only
-     * above the key row, and the info bar floats over the bottom of the desktop
-     * and so over the <em>cursor</em> once it is pushed to the bottom edge. The
-     * chrome is drawn after the cursor, so the bar would swallow it exactly
-     * while the pointer was being pushed downwards. Fading rather than
-     * reordering, because only one of them can be on top; ramped rather than
-     * switched, so it does not blink as the cursor grazes the boundary.
-     *
-     * <p>The toolbar wants the same thing for the same reason, so the ramp is
-     * one piece of code and the distance is to a rectangle. The info bar is the
-     * degenerate case of a rect that spans the window, where the horizontal
-     * distance is never positive and this is {@code barTop - cursorY} exactly.
+     * <p>The toolbar floats over the desktop and would swallow the cursor once
+     * it is pushed to the edge. The chrome is drawn after the cursor, so fading
+     * rather than reordering keeps both visible; ramped rather than switched,
+     * so it does not blink as the cursor grazes the boundary.
      */
     private float barFade(float l, float t, float r, float b, float cursorX, float cursorY) {
         final float d = Math.max(Math.max(l - cursorX, cursorX - r),

@@ -44,7 +44,6 @@ import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
 import net.pgaskin.remotedesktop.control.input.RemoteTouch;
 import net.pgaskin.remotedesktop.control.input.StrictTouch;
-import net.pgaskin.remotedesktop.control.input.RegionSink;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
 import net.pgaskin.remotedesktop.control.input.Toolbar;
 import net.pgaskin.remotedesktop.control.input.TouchMode;
@@ -57,7 +56,6 @@ import net.pgaskin.remotedesktop.control.ui.TextInput;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -78,7 +76,7 @@ import java.util.Set;
 // which an XML attribute cannot provide.
 @SuppressLint("ViewConstructor")
 public final class SessionView extends View implements ZoomSink, CursorController.Listener,
-        CursorController.PointerSink, RegionSink, Backend.Listener, KeySink,
+        CursorController.PointerSink, Backend.Listener, KeySink,
         MouseOverlay.Listener, ExtensionKeyboard.Listener, Toolbar.Listener,
         PhysicalMouse.Listener, PhysicalKeyboard.Listener {
 
@@ -126,15 +124,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
          * the status, or null for none: {@link Backend.Listener#status}.
          */
         void statusLine(String text);
-
-        /**
-         * The first frame of this session's desktop is on screen.
-         *
-         * <p>The earliest moment the tap regions can be explained over the
-         * desktop: before it there is a black screen, possibly with a password
-         * dialog over it.
-         */
-        void firstFrame();
 
         /**
          * vento: something about the session's touch channel the user has to be
@@ -191,7 +180,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private final RemoteTouch remoteTouch;
     private final Joystick joystick;
     private final TouchModes modes;
-    private final TapRegions tapRegions = TapRegions.standard();
     private final MouseOverlay overlay;
     private final ExtensionKeyboard keyboard;
     private TextInput textInput;
@@ -227,6 +215,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * applied.
      */
     private int[] windowEdges = {-1, -1, -1, -1};
+    /** The display cutout's own insets, to leave the notch side flush. */
+    private int[] windowCutout = {0, 0, 0, 0};
     /** The toolbar's box, handed back to the system: see {@link #applyGestureExclusion}. */
     private final android.graphics.Rect exclusion = new android.graphics.Rect();
     private final android.graphics.Rect second = new android.graphics.Rect();
@@ -266,13 +256,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private boolean hudVisible;
 
     /**
-     * The label of each tap region while the hints are shown, or null. The
-     * labels come from the app, because {@code control} only names its regions
-     * and does not describe what they do.
-     */
-    private Map<String, String> regionHints;
-    private boolean firstFrameSeen;
-    /**
      * The background before the desktop arrives. Once it has, the letterbox
      * around it is black, but an empty window while connecting is an app screen
      * rather than the edges of the remote picture. Black unless the app sets
@@ -294,7 +277,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         cursor = new CursorController(cfg, viewport, this, scheduler);
         cursor.setListener(this);
         gestures = new GestureRecognizer(cfg, cursor, this, scheduler);
-        gestures.setRegions(tapRegions, this);
         gestures.setPanSink((dx, dy) -> {
             viewport.panBy(dx, dy);
             invalidate();
@@ -309,12 +291,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
             @Override
             public boolean bandClaims(float screenX, float screenY) {
-                return regionClaims(screenX, screenY);
+                return false;
             }
 
             @Override
             public void bandActivate(float screenX, float screenY) {
-                regionActivate(screenX, screenY);
             }
 
             @Override
@@ -400,7 +381,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // Only now: a change notification asks the chrome for a ripple, and the
         // chrome is created just above.
         toolbar.setListener(this);
-        applyControls();
+        toolbar.setVisible(true);
+        syncToolbarState();
         clipboard = new SessionClipboard(ctx, backend::clipboardToRemote);
         hud = new SessionHud(cfg, backend, clipboard, cursor, viewport,
                 overlay, keyboard, mouse, keys);
@@ -520,12 +502,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     /** @see #emptyColor */
     public void setEmptyColor(int argb) {
         emptyColor = argb;
-        invalidate();
-    }
-
-    /** Show the tap regions with these labels, or {@code null} to stop. */
-    public void setRegionHints(Map<String, String> labels) {
-        regionHints = labels;
         invalidate();
     }
 
@@ -958,7 +934,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     /**
      * A key from somewhere other than the extension row (the system IME or a
      * physical keyboard). The row is notified so that a one-shot modifier armed
-     * on it is consumed and its info bar is updated.
+     * on it is consumed and its modifier state is updated.
      */
     private void externalKeyTyped(int keysym) {
         keyboard.externalKey(keysym);
@@ -1099,8 +1075,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
         final int[] edges = windowEdges(insets);
-        boolean changed = !Arrays.equals(edges, windowEdges);
+        final int[] cutout = cutoutEdges(insets);
+        boolean changed = !Arrays.equals(edges, windowEdges)
+                || !Arrays.equals(cutout, windowCutout);
         windowEdges = edges;
+        windowCutout = cutout;
         // Not short-circuiting: the IME is checked whatever the edges did.
         changed |= softInput.imeInsets(insets);
         if (changed) {
@@ -1134,6 +1113,12 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 Math.max(bars.right, Math.max(tr, br)),
                 Math.max(bars.bottom, Math.max(bl, br)),
         };
+    }
+
+    private static int[] cutoutEdges(WindowInsets insets) {
+        final android.graphics.Insets c = insets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.displayCutout());
+        return new int[]{c.left, c.top, c.right, c.bottom};
     }
 
     /**
@@ -1259,12 +1244,16 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // desktop. It needs the band it may be dragged in: inside this window's
         // edges, and clear of the keyboard's full height, which is larger than
         // the keyboard's inset.
-        // Flush to the left edge regardless of what covers it: the toolbar is
-        // a widget over the picture, and a column indented by a corner radius
-        // looks detached. Only the top and bottom are kept clear, since that is
-        // where the bars and cutouts are.
-        toolbar.setInsets(0, edgeTop, edgeRight,
-                Math.max(edgeBottom, keyboard.heightPx()));
+        // Keep the toolbar clear of the notch side only; the other three edges
+        // keep a small margin so the floating icon does not look glued to the
+        // glass. The keyboard still takes the bottom of the band.
+        final int margin = (int) cfg.toolbarEdgeMarginPx;
+        final int toolbarLeft = edgeLeft + (windowCutout[0] > 0 ? 0 : margin);
+        final int toolbarTop = edgeTop + (windowCutout[1] > 0 ? 0 : margin);
+        final int toolbarRight = edgeRight + (windowCutout[2] > 0 ? 0 : margin);
+        final int toolbarBottom = (int) Math.max(edgeBottom, keyboard.heightPx())
+                + (windowCutout[3] > 0 ? 0 : margin);
+        toolbar.setInsets(toolbarLeft, toolbarTop, toolbarRight, toolbarBottom);
         joystick.setInsets(0, edgeTop, 0,
                 Math.max(edgeBottom, keyboard.heightPx()));
         updateJoystickPannable();
@@ -1284,52 +1273,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     private int panMargin(int edge, int inset) {
         return (cfg.panMarginInsets ? Math.max(edge - inset, 0) : 0) + (int) cfg.panMarginPx;
-    }
-
-    // ---- RegionSink --------------------------------------------------------
-
-    @Override
-    public boolean regionTapped(TapRegions.Region region, float x, float y) {
-        lastRegion = region.name();
-        return controlAction(region.name());
-    }
-
-    /**
-     * The band a finger landed on, and whether it would take the tap.
-     *
-     * <p>The strict mode asks before the channel sees the finger, so a band that
-     * would be refused must not swallow the contact either. The refusal
-     * {@link #controlAction} makes — the two input controls, on a session that
-     * cannot use them — is asked here instead of made there, and the two have to
-     * stay in step.
-     */
-    public boolean regionClaims(float screenX, float screenY) {
-        final TapRegions.Region region = bandAt(screenX, screenY);
-        if (region == null) {
-            return false;
-        }
-        // The two input controls, refused on a session that cannot use them, which
-        // is exactly the refusal controlAction() makes: a band that would be refused
-        // must not swallow the click either.
-        if (TapRegions.MOUSE.equals(region.name()) || TapRegions.KEYBOARD.equals(region.name())) {
-            return !backend.viewOnly();
-        }
-        return true;
-    }
-
-    public void regionActivate(float screenX, float screenY) {
-        final TapRegions.Region region = bandAt(screenX, screenY);
-        if (region == null) {
-            return; // it stopped being a band between the landing and the lift
-        }
-        lastRegion = region.name();
-        controlAction(region.name());
-    }
-
-    /** The band under a screen point, or none where the bands are switched off. */
-    private TapRegions.Region bandAt(float screenX, float screenY) {
-        return AppSettings.regionsShown(getContext())
-                ? tapRegions.hit(screenX, screenY, getWidth(), getHeight()) : null;
     }
 
     /**
@@ -1383,21 +1326,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 InputSettings.setJoystickVisibility(getContext(), next.value());
                 joystick.setVisibility(next);
                 syncToolbarState();
-                invalidate();
-            }
-            case TapRegions.ZOOM_IN -> {
-                viewport.zoomIn();
-                updateJoystickPannable();
-                invalidate();
-            }
-            case TapRegions.ZOOM_OUT -> {
-                viewport.zoomOut();
-                updateJoystickPannable();
-                invalidate();
-            }
-            case TapRegions.ZOOM_FIT -> {
-                viewport.zoomToFit();
-                updateJoystickPannable();
                 invalidate();
             }
             default -> {
@@ -1456,23 +1384,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     }
 
     /**
-     * Apply the controls preference (toolbar, tap regions, or both), and the
-     * toolbar's state for the two toggles. Applied to a running session, since
-     * the choice is made in the first-frame dialog with the session underneath.
-     */
-    public void applyControls() {
-        final Context ctx = getContext();
-        gestures.setRegions(AppSettings.regionsShown(ctx) ? tapRegions : null, this);
-        toolbar.setVisible(AppSettings.toolbarShown(ctx));
-        syncToolbarState();
-        invalidate();
-    }
-
-    /**
      * A view-only session gets a shorter toolbar rather than two disabled
      * buttons, since the keyboard and the mouse overlay are not available. The
      * keyboard and mouse buttons show whether their widget is visible, as the
-     * info bar shows an armed modifier.
+     * key row shows an armed modifier.
      */
     private void syncToolbarState() {
         if (backend.viewOnly()) {
@@ -1524,19 +1439,12 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             mirror.draw(c, bitmapPaint);
             c.restoreToCount(save);
             drawCursor(c);
-            // Here rather than on the backend's frame notification, which is
-            // also sent when the desktop size arrives, before there are any
-            // pixels.
-            if (!firstFrameSeen) {
-                firstFrameSeen = true;
-                post(host::firstFrame);
-            }
         }
 
         if (overlay.visible()) {
             chrome.drawOverlay(c, overlay);
         }
-        if (keyboard.visible() && chrome.drawKeyboard(c, keyboard, getWidth(), cursor.screenY())) {
+        if (keyboard.visible() && chrome.drawKeyboard(c, keyboard, getWidth())) {
             postInvalidateOnAnimation();
         }
         chrome.drawJoystick(c, joystick);
@@ -1545,11 +1453,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             postInvalidateOnAnimation();
         }
 
-        // Over the desktop, and under the status panel, which is a separate
-        // view above this one.
-        if (regionHints != null) {
-            chrome.drawRegionHints(c, tapRegions, getWidth(), getHeight(), 1f, regionHints::get);
-        }
         if (hudVisible) {
             hud.draw(c, getWidth(), getHeight(), mirror, backendState, lastRegion,
                     softInput.imeHeight(), hasPointerCapture());

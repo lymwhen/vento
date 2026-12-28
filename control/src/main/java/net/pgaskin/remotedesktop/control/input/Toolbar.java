@@ -111,7 +111,8 @@ public final class Toolbar implements TouchRouter.Claim {
     private int activeId = NONE;
     private Item activeItem;
     private boolean dragging;
-    private float pressX, pressY, pressLeft, pressTop, lastX, lastY;
+    private float pressX, pressY, pressLeft, pressTop;
+    private float dragLeft, dragTop;
     private long spare;         // extra fingers: claimed so they cannot reach the pad, then ignored
 
     public Toolbar(Config cfg) {
@@ -140,9 +141,6 @@ public final class Toolbar implements TouchRouter.Claim {
                 new Item(TapRegions.REMOTE_MULTITOUCH, "multitouch"),
                 new Item(TapRegions.KEYBOARD, "keyboard"),
                 new Item(TapRegions.JOYSTICK, "joystick"),
-                new Item(TapRegions.ZOOM_IN, "zoom_in"),
-                new Item(TapRegions.ZOOM_OUT, "zoom_out"),
-                new Item(TapRegions.ZOOM_FIT, "zoom_fit"),
                 new Item(TapRegions.MOUSE, "mouse"),
                 new Item(TapRegions.INFORMATION, "info"),
                 new Item(TapRegions.DISCONNECT, "disconnect"));
@@ -172,6 +170,9 @@ public final class Toolbar implements TouchRouter.Claim {
         }
         viewW = w;
         viewH = h;
+        if (dragging) {
+            clampDrag();
+        }
         layout();
         changed();
     }
@@ -193,6 +194,9 @@ public final class Toolbar implements TouchRouter.Claim {
         insetTop = top;
         insetRight = right;
         insetBottom = bottom;
+        if (dragging) {
+            clampDrag();
+        }
         layout();
         changed();
     }
@@ -321,6 +325,9 @@ public final class Toolbar implements TouchRouter.Claim {
     }
 
     public float left() {
+        if (dragging) {
+            return dragLeft;
+        }
         return switch (edge) {
             case LEFT -> insetLeft;
             case RIGHT -> viewW - insetRight - cfg.toolbarButtonPx;
@@ -333,6 +340,9 @@ public final class Toolbar implements TouchRouter.Claim {
     }
 
     public float top() {
+        if (dragging) {
+            return dragTop;
+        }
         return switch (edge) {
             case TOP -> insetTop;
             case BOTTOM -> viewH - insetBottom - cfg.toolbarButtonPx;
@@ -424,15 +434,17 @@ public final class Toolbar implements TouchRouter.Claim {
         }
         activeId = id;
         activeItem = itemAt(x, y);
+        pressX = x;
+        pressY = y;
+        pressLeft = left();
+        pressTop = top();
+        dragLeft = pressLeft;
+        dragTop = pressTop;
         // The grip is a hint rather than a requirement (a pointer that lands on
         // a button and travels drags too, see claimMoved), but one that lands
         // on the grip is dragging from the first pixel, since there is nothing
         // else it could be doing.
         dragging = activeItem == null;
-        pressX = lastX = x;
-        pressY = lastY = y;
-        pressLeft = left();
-        pressTop = top();
         changed();
         return true;
     }
@@ -442,22 +454,15 @@ public final class Toolbar implements TouchRouter.Claim {
         if (id != activeId) {
             return;
         }
-        lastX = x;
-        lastY = y;
         if (!dragging && (Math.abs(x - pressX) > cfg.toolbarDragSlopPx
                 || Math.abs(y - pressY) > cfg.toolbarDragSlopPx)) {
             dragging = true;
             activeItem = null;  // it is a drag now, and the button does not fire
         }
         if (dragging) {
-            final float b = band();
-            if (edge == Edge.TOP || edge == Edge.BOTTOM) {
-                fraction = b <= 0 ? 0
-                        : clamp((pressLeft + (x - pressX) - insetLeft) / b, 0, 1);
-            } else {
-                fraction = b <= 0 ? 0
-                        : clamp((pressTop + (y - pressY) - insetTop) / b, 0, 1);
-            }
+            dragLeft = pressLeft + (x - pressX);
+            dragTop = pressTop + (y - pressY);
+            clampDrag();
             layout();
             changed();
         }
@@ -498,12 +503,15 @@ public final class Toolbar implements TouchRouter.Claim {
     }
 
     private void snapToNearestEdge() {
+        final float centreX = dragLeft + width() / 2.0f;
+        final float centreY = dragTop + height() / 2.0f;
         final float availL = insetLeft, availT = insetTop;
         final float availR = viewW - insetRight, availB = viewH - insetBottom;
-        final float dl = Math.abs(lastX - availL);
-        final float dr = Math.abs(availR - lastX);
-        final float dt = Math.abs(lastY - availT);
-        final float db = Math.abs(availB - lastY);
+        final float dl = Math.abs(centreX - availL);
+        final float dr = Math.abs(availR - centreX);
+        final float dt = Math.abs(centreY - availT);
+        final float db = Math.abs(availB - centreY);
+        final Edge was = edge;
         Edge nearest = edge;
         float best = switch (edge) {
             case LEFT -> dl;
@@ -526,21 +534,27 @@ public final class Toolbar implements TouchRouter.Claim {
         if (db < best) {
             nearest = Edge.BOTTOM;
         }
-        if (nearest != edge) {
-            edge = nearest;
-            final float b = band();
-            if (edge == Edge.TOP || edge == Edge.BOTTOM) {
-                fraction = b <= 0 ? 0
-                        : clamp((lastX - width() / 2.0f - insetLeft) / b, 0, 1);
-            } else {
-                fraction = b <= 0 ? 0
-                        : clamp((lastY - height() / 2.0f - insetTop) / b, 0, 1);
-            }
-            layout();
-            if (listener != null) {
-                listener.toolbarEdgeChanged(edge);
-            }
+        edge = nearest;
+        final float b = band();
+        if (edge == Edge.TOP || edge == Edge.BOTTOM) {
+            fraction = b <= 0 ? 0
+                    : clamp((centreX - width() / 2.0f - insetLeft) / b, 0, 1);
+        } else {
+            fraction = b <= 0 ? 0
+                    : clamp((centreY - height() / 2.0f - insetTop) / b, 0, 1);
         }
+        dragging = false;
+        layout();
+        if (nearest != was && listener != null) {
+            listener.toolbarEdgeChanged(edge);
+        }
+    }
+
+    private void clampDrag() {
+        final float maxLeft = Math.max(insetLeft, viewW - insetRight - width());
+        final float maxTop = Math.max(insetTop, viewH - insetBottom - height());
+        dragLeft = clamp(dragLeft, insetLeft, maxLeft);
+        dragTop = clamp(dragTop, insetTop, maxTop);
     }
 
     @Override

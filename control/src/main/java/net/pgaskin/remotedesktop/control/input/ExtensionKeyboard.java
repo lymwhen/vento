@@ -14,10 +14,9 @@ import java.util.Set;
 
 /**
  * The extension keyboard: the row of keys a physical keyboard has and a soft
- * one does not (modifiers, Esc, Tab, the arrows, the F-keys), plus the info bar
- * above it. Ported from RealVNC's {@code ui.ExtensionKeyboard},
- * {@code ui.KeyboardKey} and {@code ui.InfoBar}, with the mechanics of
- * cmus-android's {@code KeyRow}.
+ * one does not (modifiers, Esc, Tab, the arrows, the F-keys). Ported from
+ * RealVNC's {@code ui.ExtensionKeyboard} and {@code ui.KeyboardKey}, with the
+ * mechanics of cmus-android's {@code KeyRow}.
  *
  * <p>It is the companion to the system IME, not a replacement for it: letters
  * come from the soft keyboard, and this row supplies what the soft keyboard has
@@ -27,7 +26,7 @@ import java.util.Set;
  * that can join them is the remote.
  *
  * <p>This class is the <em>model</em> and draws nothing: the view asks for
- * {@link #keys()}, {@link #sticky} and {@link #infoText()} and paints them.
+ * {@link #keys()} and {@link #sticky} and paints them.
  * Touches reach it through {@link TouchRouter.Claim}, so a finger on a key never
  * reaches the gesture layer and every other finger keeps driving the cursor.
  *
@@ -173,12 +172,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         }
     }
 
-    /** The info bar's own touch targets, right to left. */
-    public enum Part {
-        MASK,   // show the typed text, or mask it as dots
-        DISMISS // hide the whole thing
-    }
-
     private final Config cfg;
     private final KeySink sink;
     private final Scheduler scheduler;
@@ -201,7 +194,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     private int viewW, viewH;
     private float bottomOffset; // what already covers the bottom: the system IME
     private boolean visible;
-    private boolean masked;
 
     private final List<Bounds> keys = new ArrayList<>();
     private float contentWidth;
@@ -212,9 +204,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     private long lastMoveTime;
     private float flingVelocity;
 
-    /** The line being typed, as the original's info bar accumulates it. */
-    private final StringBuilder typed = new StringBuilder();
-
     /** keysym → the key id its press was sent under; see {@link #set}. */
     private final Map<Integer, Integer> heldIds = new HashMap<>();
 
@@ -224,7 +213,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
 
     private int activeId = NONE;
     private Key activeKey;
-    private Part activePart;
     private float pressX, pressY, lastX;
     private boolean scrolling;
     private boolean consumed;   // a long press decided; the lift does nothing
@@ -494,7 +482,7 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         return keyList;
     }
 
-    /** The modifier keys, in declaration order: the info bar's status lights. */
+    /** The modifier keys, in declaration order. */
     public List<Key> modifiers() {
         return modifiers;
     }
@@ -541,7 +529,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         if (!visible) {
             release();
             clearModifiers();
-            typed.setLength(0);
         }
         changed();
     }
@@ -571,10 +558,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         return pressY;
     }
 
-    public float infoBarTop() {
-        return keyRowTop() - cfg.keyboardInfoHeightPx;
-    }
-
     public float keyRowTop() {
         return viewH - bottomOffset - rows * lineHeight();
     }
@@ -598,82 +581,17 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         return viewH - bottomOffset;
     }
 
-    /** The mask ⇄ show toggle, and the dismiss button, at the bar's right end. */
-    public Bounds part(Part p) {
-        final float top = infoBarTop(), bottom = keyRowTop();
-        final float side = cfg.keyboardInfoHeightPx;
-        final float right = p == Part.DISMISS ? viewW : viewW - side;
-        return new Bounds(null, right - side, top, right, bottom);
-    }
-
-    /** The status lights: one cell per modifier, starting here. */
-    public float lightsLeft() {
-        return cfg.dp(6);
-    }
-
-    /**
-     * Barely wider than a glyph. These are an indicator strip, not buttons
-     * (nothing is tappable here), so they should read as one dense cluster,
-     * and generous cells only push the readout off centre.
-     */
-    public float lightCell() {
-        return cfg.keyboardInfoHeightPx * 0.55f;
-    }
-
-    /** Where the typed-text readout may draw: between the lights and the buttons. */
-    public float textLeft() {
-        return lightsLeft() + modifiers.size() * lightCell() + cfg.dp(8);
-    }
-
-    public float textRight() {
-        return viewW - 2 * cfg.keyboardInfoHeightPx - cfg.dp(6);
-    }
-
-    public boolean masked() {
-        return masked;
-    }
-
-    /** The line typed so far, masked if the privacy toggle is on. */
-    public String infoText() {
-        if (!masked) {
-            return typed.toString();
-        }
-        return "●".repeat(typed.length());
-    }
-
-    /**
-     * What the keyboard covers, for the viewport's insets: the key row and
-     * whatever the IME under it covers, and the info bar only when that is
-     * solid.
-     *
-     * <p>The row is opaque, it is where fingers land, and a cursor able to
-     * travel beneath it would be unreachable. The info bar is none of those, so
-     * by default it is not inset for: the desktop runs on underneath and the bar
-     * floats over the last 30 dp, thinning as the cursor approaches (see
-     * {@code control.ui.Chrome}). Inset by it *and* faded would reveal only
-     * black, which is why the two go together: {@code keyboardInfoSolid}
-     * chooses both at once.
-     */
+    /** What the keyboard covers, for the viewport's insets: the key row and the IME under it. */
     public float insetBottomPx() {
         if (!visible) {
             return 0;
         }
-        return bottomOffset + rows * lineHeight()
-                + (cfg.keyboardInfoSolid ? cfg.keyboardInfoHeightPx : 0);
+        return bottomOffset + rows * lineHeight();
     }
 
-    /**
-     * How much of the bottom of the view the widget <em>occupies</em>: the row,
-     * the IME and the info bar, whichever way the bar is drawn. The viewport
-     * uses the inset, since a floating bar is one the desktop runs under;
-     * anything drawn over the desktop that must not collide with the bar (the
-     * HUD) uses this.
-     */
+    /** How much of the bottom of the view the widget occupies. */
     public float heightPx() {
-        if (!visible) {
-            return 0;
-        }
-        return bottomOffset + rows * lineHeight() + cfg.keyboardInfoHeightPx;
+        return insetBottomPx();
     }
 
     // ---- layout ------------------------------------------------------------
@@ -813,7 +731,7 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
 
     @Override
     public boolean claimTouch(int id, float x, float y, long t) {
-        if (!visible || y < infoBarTop() || y >= keyRowBottom() || x < 0 || x >= viewW) {
+        if (!visible || y < keyRowTop() || y >= keyRowBottom() || x < 0 || x >= viewW) {
             return false;
         }
         if (activeId != NONE) {
@@ -825,7 +743,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         stopFling();
         activeId = id;
         activeKey = null;
-        activePart = null;
         pressX = lastX = x;
         pressY = y;
         lastMoveTime = t;
@@ -833,13 +750,9 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         scrolling = false;
         consumed = false;
 
-        if (inInfoBar(y)) {
-            activePart = partAt(x);
-        } else {
-            activeKey = keyAt(x, y);
-            if (activeKey != null) {
-                scheduler.postDelayed(longPress, cfg.keyLongPressMs);
-            }
+        activeKey = keyAt(x, y);
+        if (activeKey != null) {
+            scheduler.postDelayed(longPress, cfg.keyLongPressMs);
         }
         changed();
         return true;
@@ -850,7 +763,7 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         if (id != activeId) {
             return;
         }
-        if (!scrolling && activePart == null
+        if (!scrolling
                 && (activeKey == null || !fixedKeys.contains(activeKey))
                 && Math.abs(x - pressX) > cfg.keyboardScrollSlopPx) {
             // Dragging, not tapping: give up on the key and scroll the row under
@@ -883,12 +796,10 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         }
         cancelTimers();
         final Key key = activeKey;
-        final Part part = activePart;
         final boolean act = !scrolling && !consumed;
         final boolean wasScrolling = scrolling;
         activeId = NONE;
         activeKey = null;
-        activePart = null;
         scrolling = false;
 
         if (wasScrolling && Math.abs(dragVelocity) >= cfg.keyboardFlingMinPx) {
@@ -896,17 +807,9 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
             scheduler.postDelayed(fling, cfg.keyboardFlingTickMs);
         }
         if (act && key != null && key.equals(keyAt(x, y))) {
-            // Still on the key it started on, which is the rule the info bar's
-            // parts below follow too: lifting somewhere else abandons a
+            // Still on the key it started on: lifting somewhere else abandons a
             // mis-aimed key, as does sideways movement past the scroll slop.
             tap(key, t);
-        } else if (act && part != null && inInfoBar(y) && partAt(x) == part) {
-            // Still on what it started on, like an ordinary click.
-            if (part == Part.DISMISS) {
-                setVisible(false);
-            } else {
-                masked = !masked;
-            }
         }
         changed();
     }
@@ -922,7 +825,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         stopFling();
         activeId = NONE;
         activeKey = null;
-        activePart = null;
         scrolling = false;
         consumed = false;
         spare = 0;
@@ -963,28 +865,15 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     }
 
     private Key keyAt(float x, float y) {
-        for (Bounds b : keys) {
+        // Fixed keys are laid out last and drawn on top of the scrolling row,
+        // so they win a hit test where the two overlap.
+        for (int i = keys.size() - 1; i >= 0; i--) {
+            final Bounds b = keys.get(i);
             if (b.contains(x, y)) {
                 return b.key();
             }
         }
         return null;
-    }
-
-    private boolean inInfoBar(float y) {
-        return y >= infoBarTop() && y < keyRowTop();
-    }
-
-    private Part partAt(float x) {
-        for (Part p : Part.values()) {
-            final Bounds b = part(p);
-            if (x >= b.left() && x < b.right()) {
-                return p;
-            }
-        }
-        // The original's whole info bar toggles the mask; only the two buttons
-        // at the right end do anything else.
-        return Part.MASK;
     }
 
     // ---- keys --------------------------------------------------------------
@@ -1057,7 +946,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         final int id = keyId(k);
         sink.keyDown(k.keysym(), id);
         sink.keyUp(id);
-        note(k.keysym());
         releaseOneShotModifiers();
     }
 
@@ -1074,11 +962,9 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
 
     /**
      * A key was sent from somewhere other than this row: the system IME or a
-     * real keyboard. Feeds the info bar and consumes the armed modifiers, as one
-     * of our own keys would.
+     * real keyboard. Consumes the armed modifiers, as one of our own keys would.
      */
     public void externalKey(int keysym) {
-        note(keysym);
         releaseOneShotModifiers();
         changed();
     }
@@ -1160,31 +1046,6 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
             }
         }
         return false;
-    }
-
-    /**
-     * The info bar's readout: the line being typed. Backspace erases, Return
-     * clears the whole buffer, anything with a character appends, as in the
-     * original's info bar.
-     */
-    private void note(int keysym) {
-        if (keysym == Keysym.BACKSPACE) {
-            if (typed.length() > 0) {
-                typed.setLength(typed.length() - 1);
-            }
-            return;
-        }
-        if (keysym == Keysym.RETURN) {
-            typed.setLength(0);
-            return;
-        }
-        final int cp = Keysym.toUnicode(keysym);
-        if (cp != 0) {
-            typed.appendCodePoint(cp);
-            if (typed.length() > cfg.keyboardInfoMaxChars) {
-                typed.delete(0, typed.length() - cfg.keyboardInfoMaxChars);
-            }
-        }
     }
 
     private void feedback(Feedback what) {

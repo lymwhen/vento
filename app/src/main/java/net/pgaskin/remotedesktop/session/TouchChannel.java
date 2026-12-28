@@ -73,6 +73,8 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
     /** The last notice's text, so a stretch of one state is said once. */
     private String notice;
     private long noticeUntil;
+    /** Whether the channel has ever been ready in this session. */
+    private boolean seenReady;
 
     TouchChannel(Context ctx, Viewport viewport, Backend backend, Host host) {
         this.ctx = ctx.getApplicationContext();
@@ -119,10 +121,14 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
      */
     void stateChanged(int state, int why) {
         mode.setChannel(state);
-        if (state != Contacts.READY) {
-            tell(stateText(state, why), NOTICE_MS);
-        } else {
+        if (state == Contacts.READY) {
+            seenReady = true;
             clearNotice(); // the news was the reason for the line, and it has gone
+        } else if (seenReady) {
+            // A server that never offers RDPEI is a fact about the session, not
+            // an interruption: do not toast it on connect. Report losses and
+            // pauses only after the channel has actually been usable.
+            tell(stateText(state, why), NOTICE_MS);
         }
         host.repaint();
     }
@@ -133,7 +139,11 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
      * the queue while the channel came and went.
      */
     void prime() {
-        mode.setChannel(backend.touchState());
+        final int state = backend.touchState();
+        mode.setChannel(state);
+        if (state == Contacts.READY) {
+            seenReady = true;
+        }
     }
 
     /** The session is gone: no contacts carry over into whatever connects next. */

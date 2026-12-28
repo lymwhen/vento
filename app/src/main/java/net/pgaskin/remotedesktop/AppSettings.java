@@ -35,7 +35,6 @@ public final class AppSettings {
     public static final String KEY_PREVIEWS = "previews";       // a picture on the home card
     public static final String KEY_LIST_VIEW = "listView";      // the home screen as rows
     public static final String KEY_MODIFIER_RESETS_IME = "modifierResetsIme";
-    public static final String KEY_CONTROLS = "controls";          // which controls the session has
     public static final String KEY_TOOLBAR_POS = "toolbarPos";     // ... and where that one sits, %
     public static final String KEY_TOOLBAR_SIDE = "toolbarSide";   // left, right, top or bottom
     public static final String KEY_JOYSTICK_X = "joystickX";
@@ -44,7 +43,6 @@ public final class AppSettings {
     public static final String KEY_JOYSTICK_Y_LANDSCAPE = "joystickYLandscape";
     public static final String KEY_CLIPBOARD_OUT = "clipboardOut";
     public static final String KEY_CLIPBOARD_IN = "clipboardIn";
-    public static final String KEY_REGION_HINTS = "regionHints";  // where the controls are
     public static final String KEY_RELEASE_KEYS = "releaseKeys";
     public static final String KEY_SESSION_TIMEOUT = "sessionTimeout";  // minutes off screen
     public static final String KEY_DEVELOPER_MODE = "developerMode";    // the hidden rows
@@ -81,7 +79,6 @@ public final class AppSettings {
         m.put(KEY_PREVIEWS, true);
         m.put(KEY_LIST_VIEW, true);
         m.put(KEY_MODIFIER_RESETS_IME, true);
-        m.put(KEY_CONTROLS, CONTROLS_REGIONS);
         m.put(KEY_TOOLBAR_POS, "30");
         m.put(KEY_TOOLBAR_SIDE, "right");
         m.put(KEY_JOYSTICK_X, "16");
@@ -90,7 +87,6 @@ public final class AppSettings {
         m.put(KEY_JOYSTICK_Y_LANDSCAPE, "52");
         m.put(KEY_CLIPBOARD_OUT, true);
         m.put(KEY_CLIPBOARD_IN, true);
-        m.put(KEY_REGION_HINTS, true);
         m.put(KEY_RELEASE_KEYS, true);
         m.put(KEY_SESSION_TIMEOUT, "0");
         m.put(KEY_DEVELOPER_MODE, false);
@@ -225,19 +221,6 @@ public final class AppSettings {
     }
 
     /**
-     * Whether a session explains its controls on the first frame and asks which
-     * of them ({@link #KEY_CONTROLS}) it should have.
-     *
-     * <p>Turned off by the dialog's own "do not ask again", and back on in the
-     * settings tree, so dismissing it by accident is not permanent. The controls
-     * choice in the dialog is saved when made, whether or not that box is
-     * ticked.
-     */
-    public static boolean regionHints(Context ctx) {
-        return get(ctx, KEY_REGION_HINTS);
-    }
-
-    /**
      * Whether leaving a session lets go of every key still held at the far end.
      *
      * <p>On by default. A key stays held at the far end until it is released, so
@@ -252,44 +235,6 @@ public final class AppSettings {
      */
     public static boolean releaseKeys(Context ctx) {
         return get(ctx, KEY_RELEASE_KEYS);
-    }
-
-    public static void setRegionHints(Context ctx, boolean show) {
-        prefs(ctx).edit().putBoolean(KEY_REGION_HINTS, show).apply();
-    }
-
-    /** What {@link #KEY_CONTROLS} may be, in the order the rows offer them. */
-    public static final String CONTROLS_TOOLBAR = "toolbar";
-    public static final String CONTROLS_REGIONS = "regions";
-    public static final String CONTROLS_BOTH = "both";
-
-    /**
-     * Which controls the session screen offers: the toolbar, the tap regions,
-     * or both.
-     *
-     * <p>The regions are the default, since existing installs already have them;
-     * the toolbar is the visible option and the one the first frame's dialog
-     * offers, and an install that has not been asked keeps its behaviour.
-     *
-     * <p>One key with three values rather than two switches, because two
-     * switches have a fourth state (neither) in which the session screen has no
-     * controls beyond the notification and the system back gesture.
-     */
-    public static String controls(Context ctx) {
-        final String v = (String) value(ctx, KEY_CONTROLS);
-        return CONTROLS_TOOLBAR.equals(v) || CONTROLS_BOTH.equals(v) ? v : CONTROLS_REGIONS;
-    }
-
-    public static void setControls(Context ctx, String value) {
-        prefs(ctx).edit().putString(KEY_CONTROLS, value).apply();
-    }
-
-    public static boolean toolbarShown(Context ctx) {
-        return !CONTROLS_REGIONS.equals(controls(ctx));
-    }
-
-    public static boolean regionsShown(Context ctx) {
-        return !CONTROLS_TOOLBAR.equals(controls(ctx));
     }
 
     /**
