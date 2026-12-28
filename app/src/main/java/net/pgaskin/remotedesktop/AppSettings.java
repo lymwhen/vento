@@ -310,7 +310,7 @@ public final class AppSettings {
     }
 
     /**
-     * Whether the developer rows are shown: the playground's two recorders,
+     * Whether the developer rows are shown: the recording and trace tools,
      * the row that deletes their recordings, and {@link #externalLaunch}.
      *
      * <p>Unlocked like Android's own developer options, with ten taps on the

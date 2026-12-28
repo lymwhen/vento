@@ -1,2 +1,0 @@
-* Internal bugfixes and refactoring.
-* Tweak two-row extension keyboard layout.

@@ -1,129 +1,81 @@
-# Vento VNC/RDP Client
+# ToRDP
 
-Fast, fluid VNC/RDP remote desktop client for Android/Linux.
+ToRDP is an Android RDP client built on [FreeRDP](https://github.com/FreeRDP/FreeRDP). It is derived from the vento remote desktop client, narrowed to a single protocol and a single touch model, and is developed independently of upstream vento.
 
-The Android app has the best touchpad-style controls of any remote desktop app I am currently aware of, and it supports multiple client backends.
+- **Package:** `com.haiyiya.tordp`
+- **Protocol:** RDP, through FreeRDP only
+- **Touch:** remote touch (RDPEI) only
+- **Platform:** Android (API 31+)
 
-The Linux app is currently the only fully-native wayland/x11 one with support for all major VNC/RDP implementations.
+## Features
 
-[**`Download`**](https://github.com/pgaskin/vento/releases/latest) [**`Website`**](https://pgaskin.net/vento/)
+- **Remote touch (RDPEI):** every finger is sent to the remote Windows desktop as a touch contact. Clicks, double clicks, long presses, right-click menus, scrolling, inertia, dragging, marquee selection and multi-finger gestures are all decided by Windows and the application under the finger. The client has no gesture thresholds and no mouse fallback: if the server does not accept touch input, remote touch reports that instead of silently becoming mouse input.
+- **FreeRDP integration:** EGFX with hardware-accelerated H.264 video, RemoteFX and bitmap graphics, remote audio (rdpsnd), clipboard, dynamic desktop resize, multi-monitor layout, NLA and legacy TLS options.
+- **Android app:** Material Design 3, multi-window support, physical keyboard and mouse, extension keyboard row, mouse overlay, connection records, trust prompts and known hosts.
+- **TouchMode extension point:** `TouchMode` and `TouchModes` remain in place so additional interaction modes can be added later.
 
-### Features
+## Build
 
-#### Android
+Requirements:
 
-- Intuitive touchpad-style controls (see [here](./control/README.md) for more info).
-- Accuracy assists (improved precision, axis locking, adaptive acceleration).
-- Material Design 3.
-- Multi-window support.
-- Physical keyboard/mouse support.
-- Workarounds for various Android IME bugs.
-
-#### Linux
-
-- Native app (no Java or embedded browsers).
-- Full X11 and Wayland support (input grabbing, clipboard, window management, etc).
-- Automatic keyboard grabbing.
-- Multi-monitor pop-out.
-- Clean interface with unobtrusive toolbar.
-- Self-contained release builds (only needs glibc).
-
-#### Backends
-
-- Multiple client backends for VNC (TigerVNC, LibVNC, Rust) and RDP (IronRDP, FreeRDP), plus SPICE.
-- Optional RealVNC backend (separate APK, fetches the library at runtime).
-- Optional RustDesk backend (separate APK), reaching a machine by ID through a rendezvous server or by address.
-- Hardware-accelerated video where supported (H.264 with FreeRDP and TigerVNC, H.264/H.265/VP8/VP9/AV1 with RustDesk).
-- Audio where supported (TigerVNC, FreeRDP).
-
-### Development
-
-Only Linux x86_64 is supported for building the app due to the native builds and shell scripts.
-
-JDK 21 is required. Use `JAVA_HOME` to point to it if it isn't the default.
-
-The `sdk.dir` option in `local.properties` must point to your Android SDK installation, which must have `ndk;28.2.13676358` and `build-tools;36.0.0`.
-
-The NDK should be set in `local.properties` and `ANDROID_NDK_HOME`.
-
-The C backends are built with Meson, which needs `python3` and `ninja`. The required meson pre-builts will be automatically fetched by Gradle.
-
-To build the Linux client, `libclang`, `nasm`, `m4`, `make`, `perl`, and Meson 1.11 or later (`meson` on the `PATH`, or `MESON`) are also required.
+- JDK 21
+- Android SDK with platform 36, build-tools 36.0.0 and NDK 28.2.13676358
+- Rust 1.96 with the `aarch64-linux-android` and `x86_64-linux-android` targets
+- `cargo-ndk` 4.1.2
+- Meson 1.11.2 (downloaded by Gradle) and Ninja
+- Git submodules: `third_party/freerdp` and `third_party/openssl`
 
 ```bash
-# fetch and patch dependencies
-git submodule update --init
+git submodule update --init --recursive
 ./patch.sh -n
-./gradlew :backends:fetchCryptoSources
-
-# build apk
+rustup toolchain install
+cargo install cargo-ndk@4.1.2
 ./gradlew :app:assembleDebug
-
-# build the non-free realvnc backend plugin apk
-./gradlew :plugins:realvnc:assembleDebug
-
-# build the rustdesk backend plugin apk
-./gradlew :plugins:rustdesk:assembleDebug
-
-# export android compile_commands for clangd (can also set flags like -Pabi=x86_64 or -Pvariant=release)
-./gradlew :backends:exportCompileCommands
-
-# fetch additional linux-only dependencies
-git -C third_party/mcpelauncher-linker submodule update --init
-
-# build linux client
-cargo build --locked --manifest-path linux/Cargo.toml
-
-# build linux client (release)
-docker build -f linux/Dockerfile --output type=local,dest=build/linux .
-
-# export linux compile_commands for clangd
-VENTO_COMPILE_COMMANDS=build/compile_commands.json cargo build --locked --manifest-path linux/Cargo.toml
 ```
 
-Backend plugins must be signed with the same key (enforced since the main app loads code from it) and built from the same version (the API isn't stable).
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-When updating the third_party dependencies, you'll need to update the unpatched gitlink, regenerate the patches and generated code, and commit the result.
+Unit tests for the platform-independent input stack:
 
 ```bash
-# apply/refresh the third_party patches
-./patch.sh
-
-# regenerate code (needs autotools, perl, make, host toolchain, ndk)
-./backends/platform/android/ports/nettle/gen.sh
-./backends/platform/android/ports/gnutls/gen.sh
-./backends/platform/android/ports/openssl/gen.sh
+./gradlew :control:test
 ```
 
-The Android builds are designed to be reproducible regardless of the host (this is why I commit generated code). There are some blobs (mostly images plus some testdata) in the deps, but none of these are required at build time.
+## Project layout
 
-The Linux build is deterministic, but not necessarily reproducible bit-for-bit in all host environments. Release builds are built using the dockerfile.
+| Path | Contents |
+|------|----------|
+| `app/` | Android application: home screen, connection editor, session activity, settings, clipboard, mirroring and drawing |
+| `control/` | Platform-independent input stack: `TouchRouter`, `TouchMode`/`TouchModes`, `StrictTouch`, `Contacts`, `Viewport`, `CursorController`, toolbar, mouse overlay, extension keyboard, physical input |
+| `backends/api/` | Backend trait, events, options, catalog and the C vtable adapter |
+| `backends/runtime/` | Protocol-facing runtime: session thread, callbacks, TLS, video and audio processing |
+| `backends/modules/freerdp/` | FreeRDP adapter crate, C shim (`freerdp_session.c`), H.264 and rdpsnd bridges, Android provider |
+| `backends/platform/android/` | JNI layer, MediaCodec video decoder, AAudio output, Android Java backend interfaces |
+| `backends/ports/freerdp/` | Meson port that builds FreeRDP from `third_party/freerdp` |
+| `backends/platform/android/ports/openssl/` | OpenSSL port for Android |
+| `patches/freerdp/` | Patches applied to the FreeRDP submodule |
+| `docs/` | Project and architecture notes |
 
-### Naming
+## Remote touch (RDPEI)
 
-I was originally just going to call this "Remote Desktop", but the name doesn't fit nicely, and it wouldn't be searchable. I ended up asking ChatGPT and Claude to come up with a list of name ideas given the list of features, and I liked "Vento" the best. It's Italian for wind, which makes sense since the main reason I created this was the lack of fluidity in the controls for other remote desktop apps. The name also kind of makes me think of VNC, and is unique, which is also nice.
+The strict touch path is:
 
-### Vibe-coding
+```
+MotionEvent → TouchRouter → TouchModes → StrictTouch → Contacts → TouchChannel
+    → Backend.touch() → JNI → FreeRDP shim → RdpeiClientContext.Touch{Begin,Update,End,Cancel}
+```
 
-This is mostly vibe-coded, but I've tested it extensively and worked alongside it, reading most of the thinking output (and intervening where required, especially where it started making incorrect assumptions or writing unmaintainable code), and I had a clear vision of what I wanted the final result to look like.
+- `StrictTouch` converts screen coordinates to desktop pixels through the same `Viewport` used to draw the picture, claims toolbar/tap-region bands before they reach the channel, and forwards every other finger unchanged.
+- `Contacts` tracks contact ids and ordering, enforces the 10-contact limit, freezes contacts while the channel is paused, and cancels them when the channel is lost.
+- The FreeRDP shim negotiates `MultiTouchInput`, disables client-side `MultiTouchGestures`, reports channel state (`INITIALIZING`, `READY`, `PAUSED`, `UNAVAILABLE`) with a reason, and calls the RDPEI client interface directly so a missing channel can never fall back to mouse emulation.
+- The app shows the channel state in the HUD and as a toast when touch is unavailable, paused or full.
 
-I wouldn't have made this app otherwise (even though I've been wanting to for years) since it's just too much work, especially for all the native bindings and the gesture handling.
+See [docs/project.md](docs/project.md) for the full design.
 
-Even with Claude, the initial version took ~60 hours of work over ~10 days, and that's not including all the stuff I reused from my existing projects (almost all written without LLMs), for example:
+## Licence and attribution
 
-- [vncpatch](https://github.com/pgaskin/vncpatch): fixes, patches, and notes for the realvnc app
-- [lithiumpatch](https://github.com/pgaskin/lithiumpatch): apk fetch stuff and workflow
-- [xwlrvnc](https://github.com/pgaskin/xwlrvnc): realvnc reverse-engineering work
-- [cmus-android](https://github.com/pgaskin/cmus-android): c/c++ native build/patch logic and gradle integration, reproducibility work
-- [windy](https://github.com/pgaskin/windy): rust native build logic and gradle integration, build system, reproducibility work, app architecture
-- [asslcapture](https://github.com/pgaskin/asslcapture): ndk stuff
-- various test harnesses and reversing tooling I've written over the years for myself
-- various experimental pieces of ideas for this app I've written over the years
+ToRDP is derived from [vento](https://github.com/pgaskin/vento) by Patrick Gaskin and contributors.
 
-Claude was very useful for playing with the gesture detection code, as it was able to quickly test various ideas I had without me needing to think about the state machines and math too much for the initial prototype. See [here](./control/README.md) for more about this.
-
-Claude was also very helpful for exhaustively testing things like keyboard input, catching quite a few bugs in the process. Without Claude, I wouldn't have bothered to write and run individual test scripts for all combinations of platforms (Windows, Linux, etc), server implementations (RealVNC, Microsoft Remote Desktop, IronRDP, FreeRDP, TightVNC, TigerVNC, NeatVNC, UltraVNC, LibVNC), and client implementations (IronRDP, FreeRDP, LibVNC, TigerVNC, RealVNC, etc). Over a day of unattended running, it wrote more than 90k lines of throwaway test scripts and ran them on multiple devices against multiple VMs I set up and its own containers.
-
-Claude also made it feasible to implement a linux client (there's a LOT of build logic which needed to be added, and there's a lot of x11/wayland boilerplate too, along with a few more layers of abstraction/bindings over the backends).
-
-This README (and the ones in the other folders) is entirely hand-written by me. Almost all user-facing text in the app is also hand-written.
+- The application and backend code are licensed under GPL-3.0-or-later; see [LICENSE](LICENSE).
+- The `control/` module is licensed under MIT; see [control/LICENSE](control/LICENSE).
+- FreeRDP is Apache-2.0; OpenSSL is Apache-2.0. Their licence texts are included in the app's licence screen.

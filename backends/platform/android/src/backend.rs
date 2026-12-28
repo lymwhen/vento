@@ -373,7 +373,6 @@ fn create<'local>(
     let dirs = Dirs {
         config: files.clone(),
         state: files,
-        realvnc_libs: PathBuf::new(),
     };
     let pair = |w: jint, h: jint| (w > 0 && h > 0).then_some((w as u32, h as u32));
     let audio = (module.audio)();

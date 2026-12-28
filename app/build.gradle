@@ -22,11 +22,11 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId "net.pgaskin.remotedesktop"
+        applicationId "com.haiyiya.tordp"
         minSdk 31
         targetSdk 36
-        versionCode 8
-        versionName "8"
+        versionCode 1
+        versionName "1"
 
         // Decides what ships: packaging drops any ABI a module supplies and
         // this does not name, so it must be a subset of every backend's ABIs.
@@ -108,12 +108,7 @@ android {
 // backend's own `.so`), and the C library itself is listed under
 // `otherComponents`.
 final backendModules = [
-        ':backends:rfb'     : 'remotedesktop-rfb',
-        ':backends:libvnc'  : 'remotedesktop-libvnc',
-        ':backends:tigervnc': 'remotedesktop-tigervnc',
-        ':backends:ironrdp' : 'remotedesktop-ironrdp',
         ':backends:freerdp' : 'remotedesktop-freerdp',
-        ':backends:spice'   : 'remotedesktop-spice',
 ]
 
 dependencies {
@@ -177,46 +172,6 @@ androidComponents {
             otherComponents.set(provider {
                 final Closure<String> licenceText = { String path -> GenerateLicensesTask.licenceText(project, path) }
                 [[
-                        // The two crates the SPICE backend is built on, which
-                        // come from a submodule of their repository rather than
-                        // from the registry, and whose published packages have
-                        // no licence file, so the text is the one at the root of
-                        // that repository.
-                        name: 'ryll (shakenfist-spice-protocol, -compression)',
-                        spdx: 'Apache-2.0',
-                        text: licenceText('third_party/ryll/LICENSE'),
-                ], [
-                        name: 'LibVNCServer/LibVNCClient',
-                        spdx: 'GPL-2.0-or-later',
-                        text: licenceText('third_party/libvncserver/COPYING'),
-                ], [
-                        name: 'TigerVNC',
-                        spdx: 'GPL-2.0-or-later',
-                        text: licenceText('third_party/tigervnc/LICENCE.TXT'),
-                ], [
-                        // The library, which is all this build compiles; the
-                        // command-line tools are GPL-3.0 and are not included.
-                        name: 'GnuTLS',
-                        spdx: 'LGPL-2.1-or-later',
-                        text: licenceText('third_party/gnutls/COPYING.LESSERv2'),
-                ], [
-                        // Dual licensed; either option covers a
-                        // GPL-2.0-or-later build, and the second also covers a
-                        // build under no other terms.
-                        name: 'Nettle',
-                        spdx: 'LGPL-3.0-or-later OR GPL-2.0-or-later',
-                        text: licenceText('third_party/nettle/COPYING.LESSERv3')
-                                + '\n\n' + licenceText('third_party/nettle/COPYINGv2'),
-                ], [
-                        name: 'pixman',
-                        spdx: 'MIT',
-                        text: licenceText('third_party/pixman/COPYING'),
-                ], [
-                        name: 'libjpeg-turbo',
-                        spdx: 'IJG AND BSD-3-Clause AND Zlib',
-                        text: licenceText('third_party/libjpeg-turbo/LICENSE.md')
-                                + '\n\n' + licenceText('third_party/libjpeg-turbo/README.ijg'),
-                ], [
                         name: 'FreeRDP',
                         spdx: 'Apache-2.0',
                         text: licenceText('third_party/freerdp/LICENSE'),

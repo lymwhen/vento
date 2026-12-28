@@ -35,14 +35,11 @@ import net.pgaskin.remotedesktop.control.Viewport;
 import net.pgaskin.remotedesktop.control.input.AndroidScheduler;
 import net.pgaskin.remotedesktop.control.input.Button;
 import net.pgaskin.remotedesktop.control.input.Config;
-import net.pgaskin.remotedesktop.control.input.DirectTouch;
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
-import net.pgaskin.remotedesktop.control.input.GestureRecognizer;
 import net.pgaskin.remotedesktop.control.input.KeySink;
 import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
-import net.pgaskin.remotedesktop.control.input.PointerEffects;
 import net.pgaskin.remotedesktop.control.input.StrictTouch;
 import net.pgaskin.remotedesktop.control.input.RegionSink;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
@@ -52,8 +49,6 @@ import net.pgaskin.remotedesktop.control.input.TouchModes;
 import net.pgaskin.remotedesktop.control.input.TouchRouter;
 import net.pgaskin.remotedesktop.control.input.ZoomSink;
 import net.pgaskin.remotedesktop.control.ui.Chrome;
-import net.pgaskin.remotedesktop.control.ui.ClickRipples;
-import net.pgaskin.remotedesktop.control.ui.PanKnob;
 import net.pgaskin.remotedesktop.control.ui.TextInput;
 
 import java.util.ArrayList;
@@ -63,12 +58,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The same stack the playground drives, with a real desktop at the far end:
+ * The input stack with a real desktop at the far end:
  *
  * <pre>
- *   MotionEvent → TouchRouter → GestureRecognizer → CursorController → Backend
- *                                     │                    │
- *                                     └── ZoomSink ──→ Viewport ←┘
+ *   MotionEvent → TouchRouter → TouchModes → StrictTouch → Backend (RDPEI)
  * </pre>
  *
  * <p>The framebuffer is mirrored into a grid of tiles ({@link Mirror}), of
@@ -84,7 +77,7 @@ import java.util.Set;
 public final class SessionView extends View implements ZoomSink, CursorController.Listener,
         CursorController.PointerSink, RegionSink, Backend.Listener, KeySink,
         MouseOverlay.Listener, ExtensionKeyboard.Listener, Toolbar.Listener,
-        PhysicalMouse.Listener, PhysicalKeyboard.Listener, DirectPointer.Host {
+        PhysicalMouse.Listener, PhysicalKeyboard.Listener {
 
     public interface Host {
         /** A tap in the {@code disconnect} region. */
@@ -179,33 +172,16 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private final Config cfg;
     private final Viewport viewport;
     private final CursorController cursor;
-    private final GestureRecognizer gestures;
     private final TouchRouter router;
 
-    // vento: the other touch mode, the switch between the two, and the mark a click
-    // leaves. See DirectSink, DirectTouch and TouchModes for the first two; the last
-    // is fed from the pointer the far end was told about rather than from whichever
-    // gesture made it, which is what makes one mechanism cover taps, the overlay, a
-    // physical mouse and both modes.
-    private final DirectPointer directSink;
-    private final DirectTouch direct;
     /** vento: the strict RDPEI path: the mode, its desktop, and its report. */
     private final TouchChannel touch;
     private final TouchModes modes;
-    private final PointerEffects effects = new PointerEffects();
-    private final ClickRipples ripples;
-    private int lastButtons;
     private final TapRegions tapRegions = TapRegions.standard();
     private final MouseOverlay overlay;
     private final ExtensionKeyboard keyboard;
     private final Toolbar toolbar;
 
-    /**
-     * vento: the pan knob, the direct mode's way of moving a picture that has no
-     * cursor to push it with; a claim like the toolbar's, so its fingers never
-     * reach the desktop.
-     */
-    private final PanKnob panKnob;
     private final PhysicalMouse mouse;
     private final PhysicalKeyboard keys;
     private final Chrome chrome;
@@ -245,9 +221,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     // is only replaced on the main thread, which is also where onDraw runs.
     private volatile Mirror mirror;
     private int tileSize; // 0 is Mirror.DEFAULT_TILE
-
-    private Bitmap cursorShape;
-    private int cursorHotX, cursorHotY;
 
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
@@ -300,14 +273,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         viewport = new Viewport(cfg.density);
         cursor = new CursorController(cfg, viewport, this, scheduler);
         cursor.setListener(this);
-        gestures = new GestureRecognizer(cfg, cursor, this, scheduler);
-        gestures.setRegions(tapRegions, this);
-        // vento: direct touch, aimed through the viewport and pressing on its own
-        // button source, and the modes behind the one listener the router takes.
-        directSink = new DirectPointer(viewport, cursor, this, backend);
-        direct = new DirectTouch(cfg, directSink, this, scheduler);
-        // vento: the third mode, aimed through the same viewport the picture is
-        // drawn with and sending to the session's touch channel and nowhere else.
+        // vento: the strict touch mode, aimed through the same viewport the picture
+        // is drawn with and sending to the session's touch channel and nowhere else.
         touch = new TouchChannel(getContext(), viewport, backend, new TouchChannel.Host() {
             @Override
             public void repaint() {
@@ -329,8 +296,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 host.touchProblem(text);
             }
         });
-        modes = new TouchModes(gestures, direct, touch.mode());
-        ripples = new ClickRipples(cfg);
+        modes = new TouchModes(touch.mode());
         router = new TouchRouter(modes);
         // Its own button source, so a tap on the touchpad during an
         // overlay-held drag cannot release what the overlay is holding.
@@ -354,15 +320,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // vento: the full column from the first frame: the mode switch and the
         // pan ride on top of the four upstream buttons (syncToolbarState
         // shortens it again for a view-only session).
-        toolbar.setItems(fullToolbar());
+        toolbar.setItems(Toolbar.standard());
         toolbar.setPosition(AppSettings.toolbarPosition(ctx));
         router.addClaim(toolbar);
 
-        // vento: built before any listener that could reach it (the insets and
-        // the gesture-exclusion box both consult the disc): the claim order
-        // against the toolbar only arbitrates an overlap there is none of.
-        panKnob = new PanKnob(cfg, (dx, dy) -> directSink.panBy(dx, dy));
-        router.addClaim(panKnob);
         // vento: last of the claims, and self-limiting: it only takes a finger
         // while its own mode is the one in force, and only one that landed on a
         // band. See StrictTouch#claimTouch for why a band is claimed rather than
@@ -382,7 +343,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         toolbar.setListener(this);
         applyControls();
         clipboard = new SessionClipboard(ctx, backend::clipboardToRemote);
-        hud = new SessionHud(cfg, backend, clipboard, cursor, viewport, gestures,
+        hud = new SessionHud(cfg, backend, clipboard, cursor, viewport,
                 overlay, keyboard, mouse, keys);
         // vento: the channel's state on the debug line, from the same place the
         // screen reads it, so what a user sees and what the mode sends cannot differ.
@@ -397,20 +358,13 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     }
 
     /**
-     * vento: which touch mode this connection wants, from its own option. The
-     * toolbar, the bands, the mouse overlay and any physical mouse work the same in
-     * either, so this is the only input preference that arrives per connection: a
-     * finger either steers a cursor or is one.
-     *
-     * <p>A mode the session cannot serve is kept from being used rather than being
-     * silently ignored, and the answer is always the touchpad: direct touch needs to
-     * know where the pointer is, which a session that owns its own cursor does not
-     * tell this end. See {@link TouchModes#setAbsolute}, which is called from {@link
-     * #pointerMode} as that fact arrives and later changes.
+     * vento: which touch mode this connection wants, from its own option. ToRDP
+     * currently ships only the strict RDPEI channel; the setter is kept so future
+     * modes can be selected per connection.
      */
     public void setTouchMode(TouchMode mode) {
         modes.setMode(mode);
-        syncToolbarState(); // vento: the mode button shows which side is thrown
+        syncToolbarState();
         invalidate();
     }
 
@@ -564,20 +518,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     @Override
     public void cursor(Bitmap shape, int hotX, int hotY) {
-        if (shape != cursorShape) {
-            if (Log.isLoggable(LAG_TAG, Log.VERBOSE)) {
-                Log.v(LAG_TAG, "cursor " + SystemClock.uptimeMillis()
-                        + (shape == null ? " hidden" : " " + shape.getWidth() + "x" + shape.getHeight()));
-            }
-            // A reference comparison, which works because CursorCache returns
-            // the same bitmap for a shape it has seen before, so a pointer
-            // crossing between two known shapes is two changes without
-            // comparing pixels.
-            gestures.remoteCursorChanged(SystemClock.uptimeMillis());
-        }
-        cursorShape = shape;
-        cursorHotX = hotX;
-        cursorHotY = hotY;
         invalidate();
     }
 
@@ -616,11 +556,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     @Override
     public void pointerMode(boolean relative) {
         cursor.setRelative(relative);
-        gestures.setRelative(relative);
-        // vento: a session that owns its own cursor cannot be aimed at a point of
-        // this screen, since this screen does not know where its pointer is, so the
-        // mode the connection asked for is kept until the cursor comes back.
-        modes.setAbsolute(!relative);
         invalidate();
     }
 
@@ -762,8 +697,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         paste.cancel();
         final long now = SystemClock.uptimeMillis();
         router.cancel(now);
-        modes.cancelAll(now); // vento: was gestures only, which is now one mode of two
-        effects.clear();
+        modes.cancelAll(now);
         keyboard.clearModifiers();
         // Not touches, but the same problem: a mouse button or key held when
         // the session leaves the screen never gets its release either.
@@ -775,11 +709,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         viewport.setViewSize(w, h);
-        modes.setViewSize(w, h); // vento: was gestures only, which is now one mode of two
+        modes.setViewSize(w, h);
         overlay.setViewSize(w, h);
         keyboard.setViewSize(w, h);
         toolbar.setViewSize(w, h);
-        panKnob.setViewSize(w, h);
         place();
         // On any window size change rather than only orientation changes: a
         // split screen being resized needs the same, and this activity handles
@@ -937,11 +870,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     @Override
     public void zoomChanged(float factor) {
         viewport.setScale(baseScale * factor);
-        // vento: not in direct touch. The re-centring is how the touchpad keeps its cursor
-        // in the middle of what it can reach; here the pointer is wherever the last touch
-        // was, and yanking it to the centre halfway through a pinch would move the thing
-        // the fingers are looking at.
-        if (cfg.recentreCursorOnZoom && modes.mode() != TouchMode.DIRECT) {
+        if (cfg.recentreCursorOnZoom) {
             cursor.centreCursor(true);
         }
         invalidate();
@@ -974,18 +903,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     @Override
     public void onCursorChanged() {
-        // vento: the mark of a click, on the edge where the far end was told that a
-        // button went down. Every producer of one passes through here, and the
-        // position is the pointer's rather than the finger's because that is the
-        // place the click happened: in the touchpad the two are hundreds of pixels
-        // apart on purpose, and a mark under the finger would be a lie.
-        final int now = cursor.buttons();
-        final int pressed = now & ~lastButtons;
-        lastButtons = now;
-        if (cfg.clickFeedback && !cursor.isRelative()
-                && (pressed & PointerEffects.CLICK_BUTTONS) != 0) {
-            effects.press(pressed, cursor.screenX(), cursor.screenY(), System.nanoTime());
-        }
         invalidate();
     }
 
@@ -1122,9 +1039,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     @Override
     public void overlayChanged() {
-        // Bump scroll arms for a drag started while the overlay holds a button,
-        // as it does inside the 250 ms click window.
-        gestures.setExternalButtonHeld((overlay.heldMask() & Button.DRAG_MASK) != 0);
         softInput.overlayChanged();
         invalidate();
     }
@@ -1233,10 +1147,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // where the bars and cutouts are.
         toolbar.setInsets(0, windowEdges[1],
                 Math.max(windowEdges[3], keyboard.heightPx()));
-
-        // vento: the disc clears the same bottom and the right's cutouts.
-        panKnob.setInsets(windowEdges[1], windowEdges[2],
-                (int) Math.max(windowEdges[3], keyboard.heightPx()));
         baseScale = viewport.getScale();
         invalidate();
     }
@@ -1263,25 +1173,15 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         return controlAction(region.name());
     }
 
-    // ---- DirectPointer.Host ------------------------------------------------
-
-    @Override
-    public void repaint() {
-        invalidate();
-    }
-
     /**
      * The band a finger landed on, and whether it would take the tap.
      *
-     * <p>The second half is the part {@link TapRegions} leaves to the handler and
-     * this mode cannot: the touchpad asks after the gesture is over and lets a
-     * refused tap become a click, but direct touch has to know before it presses,
-     * because by the time it could ask the desktop under the band has already been
-     * clicked. So the refusal {@link #controlAction} makes — the two input controls,
-     * on a session that cannot use them — is asked here instead of made there, and
-     * the two have to stay in step.
+     * <p>The strict mode asks before the channel sees the finger, so a band that
+     * would be refused must not swallow the contact either. The refusal
+     * {@link #controlAction} makes — the two input controls, on a session that
+     * cannot use them — is asked here instead of made there, and the two have to
+     * stay in step.
      */
-    @Override
     public boolean regionClaims(float screenX, float screenY) {
         final TapRegions.Region region = bandAt(screenX, screenY);
         if (region == null) {
@@ -1296,7 +1196,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         return true;
     }
 
-    @Override
     public void regionActivate(float screenX, float screenY) {
         final TapRegions.Region region = bandAt(screenX, screenY);
         if (region == null) {
@@ -1339,33 +1238,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 }
                 softInput.toggleKeyboard();
             }
-            case TapRegions.MODE -> {
-                if (backend.viewOnly()) {
-                    return false;
-                }
-                // vento: the one-tap switch, requested rather than in force: a
-                // session that owns its cursor keeps falling back to the
-                // touchpad, but remembers that this finger of glass was wanted.
-                // vento: three sides rather than two: touchpad, direct, and the
-                // strict channel, in the order they were added, so that a user
-                // tapping the same band keeps finding the next mode rather than
-                // the one they just left.
-                final TouchMode next = switch (modes.requested()) {
-                    case TOUCHPAD -> TouchMode.DIRECT;
-                    case DIRECT -> TouchMode.TOUCH;
-                    case TOUCH -> TouchMode.TOUCHPAD;
-                };
-                setTouchMode(next);
-                if (next == TouchMode.TOUCH) {
-                    touch.prime(); // the channel may have come and gone unheard
-                }
-            }
-            case TapRegions.PAN -> {
-                if (backend.viewOnly()) {
-                    return false;
-                }
-                togglePanKnob();
-            }
             default -> {
                 return false;
             }
@@ -1407,14 +1279,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                     (int) toolbar.right(), (int) toolbar.bottom());
             exclusions.add(exclusion);
         }
-        // vento: the knob sits by the right edge, which is exactly where the
-        // system's back-swipe lives; a thumb dragging it must not trigger one.
-        if (panKnob.enabled()) {
-            final float r = panKnob.reach();
-            second.set((int) (panKnob.centreX() - r), (int) (panKnob.centreY() - r),
-                    (int) (panKnob.centreX() + r), (int) (panKnob.centreY() + r));
-            exclusions.add(second);
-        }
         setSystemGestureExclusionRects(exclusions);
     }
 
@@ -1425,7 +1289,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     public void applyControls() {
         final Context ctx = getContext();
-        gestures.setRegions(AppSettings.regionsShown(ctx) ? tapRegions : null, this);
         toolbar.setVisible(AppSettings.toolbarShown(ctx));
         syncToolbarState();
         invalidate();
@@ -1440,52 +1303,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private void syncToolbarState() {
         toolbar.setItems(backend.viewOnly()
                 ? List.of(Toolbar.standard().get(0), Toolbar.standard().get(1))
-                : fullToolbar());
+                : Toolbar.standard());
         toolbar.setActive(TapRegions.MOUSE, overlay.visible());
         toolbar.setActive(TapRegions.KEYBOARD, keyboard.visible());
-        // vento: lit when asked for rather than when in force, so that a session
-        // holding the mode at the touchpad against its will still shows which
-        // side of the switch was thrown.
-        toolbar.setActive(TapRegions.MODE, modes.requested() != TouchMode.TOUCHPAD);
-        toolbar.setActive(TapRegions.PAN, panKnob.enabled());
-    }
-
-    /** vento: the four upstream buttons plus the two the modes brought with them. */
-    private static List<Toolbar.Item> fullToolbar() {
-        final List<Toolbar.Item> out = new ArrayList<>(Toolbar.standard());
-        out.add(new Toolbar.Item(TapRegions.MODE, "mode"));
-        out.add(new Toolbar.Item(TapRegions.PAN, "pan"));
-        return out;
-    }
-
-    /**
-     * vento: the pan knob's switch. Turning it on first makes something to pan
-     * through: the Windows App's promise is that the disc comes with a zoomed
-     * picture, and a desktop that already fits the screen at 100% gets shown at
-     * 100% anyway rather than a disc that does nothing.
-     */
-    private void togglePanKnob() {
-        if (!panKnob.enabled()) {
-            if (!directSink.canPan()) {
-                if (viewport.getScale() < 1.0f) {
-                    viewport.setScale(1.0f);
-                } else {
-                    viewport.zoomToFill();
-                }
-                if (!directSink.canPan()) {
-                    // A desktop the window exactly fills at 100%: there is no
-                    // picture to move, and a disc that does nothing would be a
-                    // control that lies. The tap stays where it is.
-                    invalidate();
-                    return;
-                }
-            }
-            panKnob.setEnabled(true);
-        } else {
-            panKnob.setEnabled(false);
-        }
-        syncToolbarState();
-        invalidate();
     }
 
     /**
@@ -1520,7 +1340,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             c.scale(viewport.getScale(), viewport.getScale());
             mirror.draw(c, bitmapPaint);
             c.restoreToCount(save);
-            drawCursor(c);
             // Here rather than on the backend's frame notification, which is
             // also sent when the desktop size arrives, before there are any
             // pixels.
@@ -1528,13 +1347,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 firstFrameSeen = true;
                 post(host::firstFrame);
             }
-        }
-
-        // vento: over the desktop and under the controls, since it is the desktop that
-        // was clicked, and a mark that a panel sat on would be a mark missed.
-        if (cfg.clickFeedback && !cursor.isRelative()
-                && ripples.draw(c, effects, System.nanoTime())) {
-            postInvalidateOnAnimation();
         }
 
         if (overlay.visible()) {
@@ -1548,10 +1360,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             postInvalidateOnAnimation();
         }
 
-        // vento: with the other controls, above the picture it moves. The frames
-        // while a thumb rides it come from the pans themselves.
-        panKnob.draw(c);
-
         // Over the desktop, and under the status panel, which is a separate
         // view above this one.
         if (regionHints != null) {
@@ -1564,29 +1372,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             // desktop produces none.
             postInvalidateOnAnimation();
         }
-    }
-
-    /**
-     * The remote cursor, capped at 32 logical pixels as in the original, with
-     * the hotspot already un-negated by the backend.
-     */
-    private void drawCursor(Canvas c) {
-        if (modes.mode() != TouchMode.TOUCHPAD) {
-            // vento: the mode's definition: the finger is the pointer, and the
-            // picture keeps no drawn arrow. What the far end does with its own
-            // cursor (highlighting, the Windows pointer shape over a control) is
-            // still visible in the framebuffer; this is only the local mark of
-            // where the last aim went, and a tap mode has no reason to show it.
-            return;
-        }
-        if (cursor.isRelative()) {
-            // The position is unknown, and the far end already draws the cursor
-            // into the picture, so drawing one here would add a second, wrong
-            // pointer.
-            return;
-        }
-        chrome.drawCursor(c, cursorShape, cursorHotX, cursorHotY,
-                cursor.screenX(), cursor.screenY(), bitmapPaint);
     }
 
     /**

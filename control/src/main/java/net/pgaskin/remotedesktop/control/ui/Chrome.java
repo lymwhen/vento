@@ -26,7 +26,7 @@ import java.util.function.Function;
  * <p>Those are models, not views: they decide where every part is and what
  * state it is in, and know nothing about a {@code Canvas}, which is what lets
  * them run under the JVM test harness. Something still has to put ink on the
- * screen, and two screens need the same ink (the playground and a real
+ * screen, and two screens need the same ink (a test surface and a real
  * session), so it lives here rather than in either.
  */
 public final class Chrome {

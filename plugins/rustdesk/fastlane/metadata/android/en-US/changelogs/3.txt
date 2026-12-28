@@ -1,2 +1,0 @@
-* Fix cursor origin on secondary displays.
-* Improve error messages.

@@ -7,15 +7,14 @@ package net.pgaskin.remotedesktop.control.input;
  * The touch mode that interprets nothing: every finger becomes a contact on the
  * far end's touch channel, and the stream is not read on the way through.
  *
- * <p>This is the strict RDPEI path, and it is deliberately smaller than
- * {@link GestureRecognizer} and {@link DirectTouch}, which are the two modes that
- * <em>do</em> read the stream — slop distances, tap windows, a long-press timer,
- * pinch thresholds, wheels made out of travelling fingers. Here the far end makes
- * those calls, because a Windows that is handed the contacts decides a double
- * click, a hold, a scroll, an inertia glide, a rubber band, a marquee and a pinch
- * by its own rules and for the application actually under the finger. Anything
- * this end recognised first would be our answer substituted for the far end's,
- * and would be wrong for the next window the user opens.
+ * <p>This is the strict RDPEI path. It deliberately reads nothing into the
+ * stream — no slop distances, tap windows, long-press timers, pinch thresholds
+ * or wheels made out of travelling fingers. Here the far end makes those calls,
+ * because a Windows that is handed the contacts decides a double click, a hold,
+ * a scroll, an inertia glide, a rubber band, a marquee and a pinch by its own
+ * rules and for the application actually under the finger. Anything this end
+ * recognised first would be our answer substituted for the far end's, and would
+ * be wrong for the next window the user opens.
  *
  * <p>So there are no thresholds and no timers in this file, and that is not an
  * omission to fill in later: adding one would mean a finger being held back or

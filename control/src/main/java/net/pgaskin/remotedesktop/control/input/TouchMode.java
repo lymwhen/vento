@@ -4,43 +4,27 @@
 package net.pgaskin.remotedesktop.control.input;
 
 /**
- * How a finger on the session's surface becomes pointer input.
+ * How a finger on the session's surface becomes input at the far end.
  *
- * <p>Two modes, mutually exclusive because a single finger cannot be a relative
- * displacement and an absolute position at once:
- *
- * <ul>
- *   <li>{@link #TOUCHPAD} — the original's. The screen is a touchpad: motion is
- *       accumulated, accelerated and glided, the cursor follows, and the window
- *       slides under it. The far end is reached wherever the cursor happens to
- *       have got to.
- *   <li>{@link #DIRECT} — the screen is the desktop. A finger presses at the
- *       point it landed, and the window does not move at all while a finger is
- *       down.
- * </ul>
+ * <p>ToRDP currently ships one mode, {@link #TOUCH}: the strict RDPEI touch
+ * channel, where every finger is a contact on the far end and nothing is
+ * interpreted on the way through. The enum is kept so that future interaction
+ * modes can be added beside it and selected per connection.
  *
  * <p>A mode says nothing about the <em>controls</em> (the toolbar, the tap
  * regions, the mouse overlay, the extension keyboard, a physical mouse or
- * keyboard). Those live above this choice and work with either: the overlay and
- * the row claim their pointers in {@link TouchRouter} before a mode ever sees
- * them, and the toolbar's buttons are its own pointers.
- *
- * <p>Not every far end can serve {@link #DIRECT}. It needs an absolute pointer,
- * which a session with the cursor at the far end ({@code
- * CursorController.setRelative}, {@code ARCHITECTURE.md} §3.16) does not have:
- * this end does not know where the pointer is, so it cannot aim at a point on
- * the picture. {@code SessionView} keeps the mode off in that case.
+ * keyboard). Those live above this choice and work with any mode: the overlay
+ * and the row claim their pointers in {@link TouchRouter} before a mode ever
+ * sees them, and the toolbar's buttons are its own pointers.
  */
 public enum TouchMode {
 
-    TOUCHPAD("touchpad"),
-    DIRECT("direct"),
     /**
-     * vento: the strict touch channel: every finger is a contact on the far end's
-     * RDPEI channel and nothing else, with no gesture read on the way through and
-     * no pointer event standing in for a finger that could not be sent. Unlike the
-     * other two it needs a far end that takes touch: where it does not, the mode
-     * says so rather than becoming one of the others.
+     * The strict touch channel: every finger is a contact on the far end's
+     * RDPEI channel and nothing else, with no gesture read on the way through
+     * and no pointer event standing in for a finger that could not be sent.
+     * Where the far end does not take touch, the mode says so rather than
+     * becoming something else.
      */
     TOUCH("touch");
 
@@ -56,16 +40,18 @@ public enum TouchMode {
     }
 
     /**
-     * A stored mode, falling back to {@link #TOUCHPAD} for anything else — a
-     * value from a preference file the app did not write, or from a version that
-     * had no third mode. The default is the one that has always been here.
+     * A stored mode, falling back to {@link #TOUCH} for anything else — a
+     * value from a preference file the app did not write, or from a version
+     * that had other modes.
      */
     public static TouchMode parse(String value) {
         final String v = value == null ? "" : value.trim();
-        if (DIRECT.label.equalsIgnoreCase(v)) {
-            return DIRECT;
+        for (TouchMode mode : values()) {
+            if (mode.label.equalsIgnoreCase(v)) {
+                return mode;
+            }
         }
-        return TOUCH.label.equalsIgnoreCase(v) ? TOUCH : TOUCHPAD;
+        return TOUCH;
     }
 
     @Override

@@ -18,9 +18,7 @@ pub static FREERDP: About = About {
     id: "freerdp",
     name: "RDP (FreeRDP)",
     short_name: "FreeRDP",
-    description: "The most robust RDP implementation. Support EGFX with hardware-accelerated H.264 video, and supports audio. This is the best one to use with a Windows RDP server.",
-    // Ahead of IronRDP: this one works with Windows desktops and supports
-    // H.264 video.
+    description: "RDP through FreeRDP, with EGFX hardware-accelerated H.264 video, remote audio and remote touch (RDPEI).",
     order: 20,
     pinning: Pinning::ADDRESS,
     // The prompt has no domain field, so the domain goes in the user name

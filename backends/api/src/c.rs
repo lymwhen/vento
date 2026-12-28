@@ -1223,7 +1223,6 @@ mod tests {
             let dirs = crate::kind::Dirs {
                 config: Default::default(),
                 state: Default::default(),
-                realvnc_libs: Default::default(),
             };
             let connect = Connect {
                 address: "",

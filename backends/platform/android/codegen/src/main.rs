@@ -389,16 +389,14 @@ mod tests {
         assert_eq!(java_string("😀"), "\"\\ud83d\\ude00\"");
     }
 
-    /// An option for the desktop alone is not in the phone's class or in
-    /// the catalog's JSON.
+    /// The catalog holds the one backend this build ships, with its options.
     #[test]
-    fn the_desktops_options_are_left_out() {
-        let realvnc = about("realvnc").unwrap();
-        assert!(realvnc.options.iter().any(|s| s.key == "AutoFetchLibraries"));
-        let java = java_catalog(realvnc, "p", "C");
-        assert!(!java.contains("AutoFetchLibraries") && !java.contains("AUTO_FETCH_LIBRARIES"), "{java}");
-        assert!(java.contains("KEEP_ALIVE_RESPONSE_TIMEOUT"));
-        assert!(!json().contains("AutoFetchLibraries"));
+    fn the_catalog_holds_the_freerdp_backend() {
+        let freerdp = about("freerdp").unwrap();
+        assert!(freerdp.options.iter().any(|s| s.key == "DesktopSize"));
+        let java = java_catalog(freerdp, "p", "C");
+        assert!(java.contains("DESKTOP_SIZE"));
+        assert!(json().contains("freerdp"));
     }
 
     /// Every option of every backend has a constant of its own, or the

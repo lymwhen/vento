@@ -1,10 +1,8 @@
-Fast, fluid VNC/RDP remote desktop client for Android with intuitive controls and support for multiple backends.
+ToRDP is an Android RDP client built on FreeRDP.
 
-* Intuitive touchpad-style controls.
-* Accuracy assists (improved precision, axis locking, adaptive acceleration).
+* Remote touch (RDPEI): fingers are sent to the remote Windows desktop as touch contacts, so clicks, long presses, scrolling, dragging and multi-finger gestures are interpreted by Windows and the application under the finger.
+* Hardware-accelerated H.264 video and remote audio.
 * Material Design 3.
 * Multi-window support.
-* Physical keyboard/mouse support.
-* Workarounds for various Android IME bugs.
-* Hardware-accelerated H.264 where supported (FreeRDP, TigerVNC).
-* Multiple client backends for VNC (TigerVNC, LibVNC, Rust) and RDP (IronRDP, FreeRDP), plus SPICE.
+* Physical keyboard and mouse support.
+* Extension keyboard row and mouse overlay.

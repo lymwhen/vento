@@ -339,7 +339,7 @@ public final class Config {
 
     /**
      * How long a finger has to hold a point, without travelling, for the press it
-     * already made to become the right button. Only {@link TouchMode#DIRECT} has
+     * already made to become the right button.
      * an answer to give while a finger is still down: the touchpad clicks on the
      * way up, and a long hold there is the precision positioning above rather
      * than a gesture meaning anything. 500 ms is the platform's own hold.

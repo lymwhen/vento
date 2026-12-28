@@ -90,8 +90,6 @@ public final class HomeActivity extends AppCompatActivity {
         empty = findViewById(R.id.empty);
         add = findViewById(R.id.add);
         add.setOnClickListener(v -> addConnection());
-        empty.findViewById(R.id.playground).setOnClickListener(
-                v -> startActivity(new Intent(this, PlaygroundActivity.class)));
 
         listView = AppSettings.listView(this);
         barHeight = toolbar.getLayoutParams().height;

@@ -71,14 +71,6 @@ freerdp_channels = {
     'sources': ['client/smartcard_main.c']},
   'video': {'entries': ['DVCPluginEntry'], 'sources': ['client/video_main.c']},
 }
-if not android
-  freerdp_channels += {
-    'parallel': {'entries': ['DeviceServiceEntry'], 'include': 'none',
-      'sources': ['client/parallel_main.c']},
-    'serial': {'entries': ['DeviceServiceEntry'], 'include': 'none',
-      'sources': ['client/serial_main.c']},
-  }
-endif
 
 # Upstream's directory-wide definitions and C flags, which every FreeRDP and
 # WinPR file is compiled with: every symbol hidden but the FREERDP_API and
@@ -185,17 +177,7 @@ winpr_args = freerdp_args + [
   '-DWINPR_THREADPOOL_DEFAULT_MAX_COUNT=16', '-DCLIPBOARD_FILE_MAX_RECURSION=512',
   '-DSTREAMPOOL_SIZE_LIMIT=0x1000000', '-DWINPR_RESOURCE_ROOT="/usr/local/share/WinPR"',
 ]
-if not android
-  # What glibc has and bionic does not: scheduling priorities, POSIX regular
-  # expressions and POSIX timers.
-  winpr_args += ['-DPTHREAD_SETSCHEDPRIO', '-DWINPR_HAVE_REGCOMP', '-DWITH_POSIX_TIMER']
-endif
-winpr_deps = [openssl_dep, threads_dep, dl_dep, zlib_dep]
-if android
-  winpr_deps += cc.find_library('log')
-else
-  winpr_deps += [cc.find_library('rt'), m_dep]
-endif
+winpr_deps = [openssl_dep, threads_dep, dl_dep, zlib_dep, cc.find_library('log')]
 winpr_inc = [freerdp_inc, include_directories(freerdp_dir / 'winpr/libwinpr/utils')]
 
 # Upstream sets a few definitions on single files; each such file is an
@@ -296,9 +278,6 @@ prim_kernels = {
 }
 
 libfreerdp_deps = [winpr_dep, openssl_dep, zlib_dep, threads_dep, dl_dep, m_dep]
-if not android
-  libfreerdp_deps += swscale_dep
-endif
 codec_args = freerdp_args + ['-DYUV_TILE_SIZE=512']
 prim_inc = [freerdp_inc, include_directories(prim_dir)]
 

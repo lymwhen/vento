@@ -13,7 +13,7 @@ import java.util.List;
  * {@code ui.ScrollButton}; {@code ARCHITECTURE.md} §1.12 is the specification.
  *
  * <p>It exists because the gesture layer can only hold a button for as long as
- * the 250 ms window in {@link GestureRecognizer} allows, and because a
+ * the click window a gesture layer allows, and because a
  * three-finger tap is a poor way to middle-click. Hold a button here with one
  * finger and drag with another and the drag lasts as long as the button is
  * held.

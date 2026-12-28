@@ -220,7 +220,7 @@ static int minSdk(Project module) {
 tasks.register('exportCompileCommands') {
     final abi = project.findProperty('abi') ?: 'arm64-v8a'
     final variant = project.findProperty('variant') ?: 'debug'
-    final modules = ['libvnc', 'tigervnc', 'freerdp', 'realvnc']
+    final modules = ['freerdp']
     final out = rootProject.layout.buildDirectory.file('compile_commands.json')
     group = 'help'
     description = 'Writes the C backends\' compile commands for clangd to build/compile_commands.json.'
@@ -243,54 +243,6 @@ tasks.register('exportCompileCommands') {
         file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(entries.values() as List)), 'UTF-8')
         logger.lifecycle("${entries.size()} files (${abi}, ${variant}) in ${file}")
     }
-}
-
-/*
- * The two upstreams that come as a release rather than as a submodule, both
- * used for TLS by the vendored VNC clients. Their git trees have no
- * `configure` (it is an autotools bootstrap output, and gnutls' bootstrap
- * needs gnulib and four host tools), so the release tarball, pinned by its
- * hash rather than by a gitlink, is the upstream source here.
- *
- * Their versions, hashes and mirrors are in `crypto-sources.txt`, which the
- * Linux Meson build reads too (`fetch-crypto-sources.py`): a Linux build
- * unpacks a missing tree itself, as the tasks here do. The Android build
- * fetches neither; `./gradlew fetchCryptoSources` does, and its Meson
- * configure fails with a message when a tree is missing.
- */
-ext.cryptoSources = [:]
-file('crypto-sources.txt').eachLine { line ->
-    line = line.trim()
-    if (!line || line.startsWith('#')) {
-        return
-    }
-    final m = line =~ /^([a-z0-9]+)\.(version|sha256|url)\s*=\s*(\S+)$/
-    if (!m.matches()) {
-        throw new GradleException("crypto-sources.txt: not a `<name>.<key> = <value>` line: ${line}")
-    }
-    final pin = cryptoSources.computeIfAbsent(m.group(1)) { [urls: []] }
-    if (m.group(2) == 'url') {
-        pin.urls << m.group(3)
-    } else {
-        pin[m.group(2)] = m.group(3)
-    }
-}
-
-def fetchTasks = cryptoSources.collect { name, pin ->
-    tasks.register("fetch${name.capitalize()}Sources", DownloadSourceTarball) {
-        group = 'build setup'
-        description = "Unpacks ${name} ${pin.version} into third_party/${name}/."
-        urls.set(pin.urls)
-        sha256.set(pin.sha256)
-        stripComponents.set(1)
-        outputDir.set(rootProject.layout.projectDirectory.dir("third_party/${name}"))
-    }
-}
-
-tasks.register('fetchCryptoSources') {
-    group = 'build setup'
-    description = 'Unpacks every upstream that arrives as a release tarball.'
-    dependsOn fetchTasks
 }
 
 java {

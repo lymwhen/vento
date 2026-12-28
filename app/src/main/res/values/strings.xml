@@ -4,13 +4,12 @@
     SPDX-License-Identifier: GPL-3.0-or-later
 -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Vento</string>
+    <string name="app_name">ToRDP</string>
     <string name="nav_back">Back</string>
 
     <!-- home -->
     <string name="home_empty_title">No connections</string>
     <string name="home_empty">Press the + button to add a connection.</string>
-    <string name="home_empty_playground">Try the controls in the playground</string>
     <string name="home_add">Add connection</string>
     <string name="home_settings">Settings</string>
     <string name="home_view_list">List view</string>
@@ -88,12 +87,10 @@
     <string name="settings_general_summary">Keyboard, clipboard, and controls.</string>
     <string name="settings_input">Touch and cursor</string>
     <string name="settings_input_summary">Acceleration, momentum, and scrolling.</string>
-    <string name="settings_playground">Playground</string>
-    <string name="settings_playground_summary">Fake desktop for testing input.</string>
     <string name="settings_licenses">Licences</string>
     <string name="settings_licenses_summary">Licences and third-party libraries.</string>
     <string name="settings_source">Source code</string>
-    <string name="settings_source_summary">github.com/pgaskin/vento</string>
+    <string name="settings_source_summary">github.com/lymwhen/tordp</string>
     <string name="settings_version">Version</string>
     <!-- Ten taps on the version row, as in Android's own developer options. The
          countdown is only shown for the last three, so it is not found by accident. -->
@@ -173,13 +170,6 @@
     <string name="settings_clear_libraries_summary">Delete cached copies of native libraries provided by plugins.</string>
     <string name="settings_clear_libraries_confirm">Clear cached plugin libraries?</string>
     <string name="settings_clear_libraries_done">Cached plugin libraries cleared</string>
-    <string name="settings_delete_recordings">Delete playground recordings</string>
-    <string name="settings_delete_recordings_summary">Delete touch and keyboard recordings written by the playground.</string>
-    <string name="settings_delete_recordings_confirm">Delete playground recordings?</string>
-    <plurals name="settings_delete_recordings_done">
-        <item quantity="one">Deleted %1$d recording</item>
-        <item quantity="other">Deleted %1$d recordings</item>
-    </plurals>
 
     <!-- import and export -->
     <string name="settings_transfer">Import and export</string>
@@ -257,8 +247,6 @@
     <!-- vento: the touch mode, per connection. -->
     <string name="option_touch_mode">Touch mode</string>
     <string name="option_touch_mode_summary">How a finger on the screen reaches the remote desktop.</string>
-    <string name="touch_mode_touchpad">Touchpad</string>
-    <string name="touch_mode_direct">Direct touch</string>
     <string name="touch_mode_touch">Remote touch (RDPEI)</string>
 
     <!-- vento: the touch channel's report. A finger is sent as a contact or not at

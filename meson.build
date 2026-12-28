@@ -1,31 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Patrick Gaskin
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The native build of the C backends for Android and Linux: each backend's
-# session file and every C and C++ library under it. No upstream build file is
-# used. What an upstream's own build would configure is written down in its
-# port:
+# The native build of the FreeRDP backend for Android: its session file and
+# every C and C++ library under it. No upstream build file is used. What an
+# upstream's own build would configure is written down in its port:
 #
-#   backends/ports/<name>                  the vendored trees both platforms compile
-#   backends/platform/android/ports/<name> OpenSSL, GnuTLS and nettle for Android
+#   backends/ports/<name>                  the vendored tree compiled
+#   backends/platform/android/ports/<name> OpenSSL for Android
 #                                          (configure's output committed in gen/)
-#   backends/platform/linux/ports/<name>   OpenSSL, GnuTLS and nettle for Linux
-#                                          (upstream's own build, run at build
-#                                          time), and RealVNC's hosting libraries
 #
-# On Android, Gradle builds each C module's libremotedesktop_<name>.so in a
-# tree of its own per variant and ABI (MesonBuildTask in backends/buildSrc).
-# On Linux, linux/build.rs builds every backend's libvento_<name>.so in one
-# tree. A development build with the probes and tests:
-#
-#   CC=clang CXX=clang++ meson setup build/host -Dprobes=true
-#   meson compile -C build/host
-#   build/host/backends/modules/libvnc/cpp/vento_libvnc_probe HOST:1 --password ... --out shot.ppm
-#   meson test -C build/host
+# Gradle builds the C module's libremotedesktop_freerdp.so in a tree of its own
+# per variant and ABI (MesonBuildTask in backends/buildSrc).
 #
 # The options are in meson.options. Gradle runs the Meson pinned in
 # backends/build.gradle (mesonVersion); this file sets the oldest it accepts.
-project('vento', 'c', 'cpp',
+project('tordp', 'c', 'cpp',
   meson_version: '>=1.11.0',
   default_options: [
     # RelWithDebInfo's flags, -O2 -g -DNDEBUG, on every platform and variant:
@@ -40,16 +29,15 @@ project('vento', 'c', 'cpp',
     'b_asneeded=false',
     # No warning flags by default: each target says what it wants (below).
     'warning_level=0',
-    # C11 as FreeRDP requires, and C++17 as TigerVNC's and RealVNC's code do
-    # (an older compiler's default is C++14).
+    # C11 as FreeRDP requires.
     'c_std=gnu11',
     'cpp_std=gnu++17',
   ])
 
 android = host_machine.system() == 'android'
 cpu = host_machine.cpu_family()
-if host_machine.system() not in ['linux', 'android'] or cpu not in ['aarch64', 'x86_64']
-  error('this builds for Linux and Android on aarch64 and x86_64, not @0@ on @1@'.format(
+if not android or cpu not in ['aarch64', 'x86_64']
+  error('this builds for Android on aarch64 and x86_64, not @0@ on @1@'.format(
     host_machine.system(), cpu))
 endif
 

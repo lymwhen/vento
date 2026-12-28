@@ -1,1 +1,4 @@
-* Initial release.
+Initial ToRDP release.
+
+* FreeRDP-only RDP client.
+* Remote touch (RDPEI) mode.

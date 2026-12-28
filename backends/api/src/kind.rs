@@ -24,10 +24,6 @@ pub struct Dirs {
     /// and RealVNC's key, own identities and logs, each under a directory
     /// named for its backend.
     pub state: PathBuf,
-    /// The directory holding `libvncviewer.so` and `libc++_shared.so` from
-    /// the RealVNC viewer's APK, for the only backend whose library is not
-    /// part of this project's build.
-    pub realvnc_libs: PathBuf,
 }
 
 /// Which client a session is in, for the protocols that send it to the far
@@ -207,7 +203,6 @@ mod tests {
         let dirs = Dirs {
             config: PathBuf::new(),
             state: PathBuf::new(),
-            realvnc_libs: PathBuf::new(),
         };
         let connect = Connect {
             address: "",
@@ -249,7 +244,6 @@ mod tests {
         let dirs = Dirs {
             config: PathBuf::new(),
             state: PathBuf::new(),
-            realvnc_libs: PathBuf::new(),
         };
         let split = |user: &str, domain: &str| {
             Connect {

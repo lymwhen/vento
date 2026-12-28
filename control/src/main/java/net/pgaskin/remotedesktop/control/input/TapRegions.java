@@ -15,8 +15,7 @@ import java.util.List;
  * the mechanism is not: vncpatch puts real {@code View}s over the desktop, so
  * <em>any</em> touch in a band is swallowed, including a drag that starts near
  * an edge and the bump scroll that lives in those same bands. Here the regions
- * hang off {@link GestureRecognizer}'s tap path, so only a gesture already
- * classified as a tap can trigger one.
+ * are decided by the mode running, so only a tap can trigger one.
  *
  * <p>Two rules follow from that placement. <b>One finger only</b>: a two- or
  * three-finger tap is a right or middle click everywhere on the screen, bands
@@ -45,12 +44,6 @@ public final class TapRegions {
     public static final String INFORMATION = "information";
     public static final String KEYBOARD = "keyboard";
     public static final String MOUSE = "mouse";
-
-    /* vento: the two the toolbar gained for the input modes. They are host words
-       in the same namespace as the four above and reach the same one handler;
-       they are deliberately not bands of the glass, only buttons of the column. */
-    public static final String MODE = "mode";
-    public static final String PAN = "pan";
 
     private final List<Region> regions;
 

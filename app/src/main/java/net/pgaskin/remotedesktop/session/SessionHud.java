@@ -12,7 +12,6 @@ import net.pgaskin.remotedesktop.control.Viewport;
 import net.pgaskin.remotedesktop.control.input.Button;
 import net.pgaskin.remotedesktop.control.input.Config;
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
-import net.pgaskin.remotedesktop.control.input.GestureRecognizer;
 import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
@@ -22,9 +21,9 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * The playground's HUD on a real connection: the same lines in the same order
- * so the two screens can be compared, plus the pixel path statistics, which
- * the playground lacks and which show whether the mirror is keeping up.
+ * The debug HUD on a real connection: the same lines in the same order as the
+ * test surface, plus the pixel path statistics, which show whether the mirror
+ * is keeping up.
  *
  * <p>{@link Hud} draws the box (and documents why it is shared); this class
  * builds the session screen's lines. Separate from the view because it reads
@@ -38,7 +37,6 @@ final class SessionHud {
     private final SessionClipboard clipboard;
     private final CursorController cursor;
     private final Viewport viewport;
-    private final GestureRecognizer gestures;
     private final MouseOverlay overlay;
     private final ExtensionKeyboard keyboard;
     private final PhysicalMouse mouse;
@@ -53,7 +51,7 @@ final class SessionHud {
     private long frames;
 
     SessionHud(Config cfg, Backend backend, SessionClipboard clipboard, CursorController cursor,
-               Viewport viewport, GestureRecognizer gestures, MouseOverlay overlay,
+               Viewport viewport, MouseOverlay overlay,
                ExtensionKeyboard keyboard, PhysicalMouse mouse, PhysicalKeyboard keys) {
         this.hud = new Hud(cfg);
         this.cfg = cfg;
@@ -61,7 +59,6 @@ final class SessionHud {
         this.clipboard = clipboard;
         this.cursor = cursor;
         this.viewport = viewport;
-        this.gestures = gestures;
         this.overlay = overlay;
         this.keyboard = keyboard;
         this.mouse = mouse;
@@ -117,19 +114,6 @@ final class SessionHud {
                         + " [" + (viewport.zoomIndex() + 1) + "/" + viewport.zoomLadder().length + "]"
                         + "  origin " + (int) viewport.originX() + "," + (int) viewport.originY()
                         + "  content " + viewport.contentWidth() + "x" + viewport.contentHeight(),
-                "down " + gestures.downCount() + "  max " + gestures.maxDownCount()
-                        + "  mode " + gestures.mode()
-                        + "  moving " + (gestures.moving() ? "Y" : "N")
-                        + "  held " + (gestures.heldButton() == null ? "-" : gestures.heldButton()),
-                "accel x" + String.format(Locale.ROOT, "%.2f", gestures.accelFactor())
-                        // dp/ms, so it can be read against the Config thresholds
-                        + "  spd " + String.format(Locale.ROOT, "%.2f", gestures.accelSpeed() / cfg.density)
-                        + "  lock " + gestures.axisLock()
-                        + "  hover x" + String.format(Locale.ROOT, "%.2f", gestures.hoverGain())
-                        + " lag " + String.format(Locale.ROOT, "%.0f", gestures.hoverLagMs())
-                        + (gestures.hoverLockedOut(SystemClock.uptimeMillis()) ? " LOCKED" : "")
-                        + "  events " + cursor.eventCount()
-                        + " (" + eventRate.sample(cursor.eventCount(), now) + "/s)",
                 "ovl " + (overlay.visible()
                         ? Button.maskName(overlay.heldMask())
                         + " rate " + String.format(Locale.ROOT, "%.1f", overlay.scrollRate())

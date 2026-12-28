@@ -12,8 +12,6 @@
 #   ./check-reproducible.sh debug
 #   ./check-reproducible.sh -k release  # keep the copies, to diff by hand
 #
-# Every artefact is compared: the app and each add-on, which are released
-# together and are all built from these sources.
 #
 # Neither build is this working tree's, which is deliberate: a development tree
 # has configured Meson trees, and a tree that has outlived an option it holds
@@ -42,7 +40,6 @@ command -v go >/dev/null || { echo "error: go is not on the PATH" >&2; exit 1; }
 
 capitalized=$(echo "${buildType:0:1}" | tr '[:lower:]' '[:upper:]')${buildType:1}
 outputs=app/build/outputs/apk/$buildType
-pluginModules=(realvnc rustdesk)
 
 here=$PWD
 # Two copies and two builds of them is around 40 GB, so they go beside the
@@ -62,7 +59,6 @@ for dir in "$a" "$b"; do
     mkdir -p "$dir"
     rsync -a \
         --exclude='/target/' \
-        --exclude='/linux/target/' \
         --exclude='build/' \
         --exclude='.gradle/' \
         --exclude='/notes/sessions/' \
@@ -71,19 +67,12 @@ done
 
 for dir in "$a" "$b"; do
     echo "==> building $buildType in $dir"
-    tasks=(":app:assemble$capitalized")
-    for plugin in "${pluginModules[@]}"; do
-        tasks+=(":plugins:$plugin:assemble$capitalized")
-    done
-    (cd "$dir" && ./gradlew "${tasks[@]}")
+    (cd "$dir" && ./gradlew ":app:assemble$capitalized")
 done
 
 status=0
 shopt -s nullglob
 artefacts=("$outputs")
-for plugin in "${pluginModules[@]}"; do
-    artefacts+=("plugins/$plugin/build/outputs/apk/$buildType")
-done
 for out in "${artefacts[@]}"; do
     for apk in "$a/$out"/*.apk; do
         name=$(basename "$apk")

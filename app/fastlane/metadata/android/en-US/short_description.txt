@@ -1,1 +1,1 @@
-Fast, fluid VNC/RDP remote desktop client
+RDP remote desktop client with remote touch

@@ -8,7 +8,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import net.pgaskin.remotedesktop.control.harness.FakeScheduler;
-import net.pgaskin.remotedesktop.control.harness.Harness;
 import net.pgaskin.remotedesktop.control.input.Button;
 import net.pgaskin.remotedesktop.control.input.Config;
 
@@ -51,7 +50,7 @@ public class CursorControllerTest {
 
     @Before
     public void setUp() {
-        cfg = Config.improved(Harness.DENSITY);
+        cfg = Config.improved(2.625f);
         clock = new FakeScheduler();
         viewport = new Viewport(cfg.density);
         viewport.setDesktopSize(FB_W, FB_H);

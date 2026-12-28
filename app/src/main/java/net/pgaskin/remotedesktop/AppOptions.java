@@ -32,14 +32,9 @@ public final class AppOptions {
     public static final String FOLLOW_WINDOW = "app.FollowWindow";
 
     /**
-     * vento: how a finger on the session's surface becomes pointer input. Per
-     * connection rather than a global preference, because it is a property of the
-     * machine being used — a phone held in one hand steers, a tablet propped on a
-     * desk is touched — and because the two modes cannot both be on: one finger is
-     * either a displacement or a place, and the far end is told one pointer either
-     * way. Everything else the screen offers (the toolbar, the bands, the mouse
-     * overlay, a physical mouse or keyboard) sits above the choice and works in
-     * both.
+     * vento: how a finger on the session's surface becomes input at the far end.
+     * Per connection rather than a global preference, so future modes can be
+     * chosen per machine. ToRDP currently ships only the strict RDPEI channel.
      */
     public static final String TOUCH_MODE = "app.TouchMode";
 
@@ -61,11 +56,7 @@ public final class AppOptions {
                 BackendOption.choice(TOUCH_MODE,
                         ctx.getString(R.string.option_touch_mode),
                         ctx.getString(R.string.option_touch_mode_summary),
-                        TouchMode.TOUCHPAD.value(), BackendOption.Scope.CONNECTION, false,
-                        new BackendOption.Choice(TouchMode.TOUCHPAD.value(),
-                                ctx.getString(R.string.touch_mode_touchpad), null, null),
-                        new BackendOption.Choice(TouchMode.DIRECT.value(),
-                                ctx.getString(R.string.touch_mode_direct), null, null),
+                        TouchMode.TOUCH.value(), BackendOption.Scope.CONNECTION, false,
                         // vento: the strict touch channel, which needs a far end that takes
                         // touch and says so when it does not.
                         new BackendOption.Choice(TouchMode.TOUCH.value(),
@@ -77,7 +68,7 @@ public final class AppOptions {
         return Boolean.parseBoolean(options.getOrDefault(FOLLOW_WINDOW, "false"));
     }
 
-    /** The touch mode, defaulting to the one that has always been here. */
+    /** The touch mode, defaulting to the strict RDPEI channel. */
     public static TouchMode touchMode(Map<String, String> options) {
         return TouchMode.parse(options.get(TOUCH_MODE));
     }

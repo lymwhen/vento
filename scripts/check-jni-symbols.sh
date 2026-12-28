@@ -52,14 +52,7 @@ cd "$(dirname "$0")/.."   # the build is at the repository root
 # module : the class declaring the natives : the library it loads : how it is
 # built : how it binds
 MODULES=(
-    "rfb:net/pgaskin/remotedesktop/backend/rfb/RfbNatives:remotedesktop_rfb:cargo:registered"
-    "libvnc:net/pgaskin/remotedesktop/backend/libvnc/LibVncNatives:remotedesktop_libvnc:meson:registered"
-    "tigervnc:net/pgaskin/remotedesktop/backend/tigervnc/TigerVncNatives:remotedesktop_tigervnc:meson:registered"
-    "ironrdp:net/pgaskin/remotedesktop/backend/ironrdp/IronRdpNatives:remotedesktop_ironrdp:cargo:registered"
     "freerdp:net/pgaskin/remotedesktop/backend/freerdp/FreeRdpNatives:remotedesktop_freerdp:meson:registered"
-    "realvnc:net/pgaskin/remotedesktop/backend/realvnc/RealVncTraffic:remotedesktop_realvnc:meson:exported"
-    "rustdesk:net/pgaskin/remotedesktop/backend/rustdesk/RustDeskNatives:remotedesktop_rustdesk:cargo:registered"
-    "spice:net/pgaskin/remotedesktop/backend/spice/SpiceNatives:remotedesktop_spice:cargo:registered"
 )
 
 # The class every registered library calls back, compiled once in :backends.

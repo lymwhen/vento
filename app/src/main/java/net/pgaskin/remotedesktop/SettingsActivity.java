@@ -38,7 +38,6 @@ import com.google.android.material.snackbar.Snackbar;
 
 import net.pgaskin.remotedesktop.backend.BackendOption;
 import net.pgaskin.remotedesktop.backend.Backends;
-import net.pgaskin.remotedesktop.control.playground.Recordings;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -71,7 +70,7 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
     public static final String SECTION_TRANSFER = "transfer";
 
     /** Also the source row's summary in strings.xml, without the scheme. */
-    private static final String SOURCE_URL = "https://github.com/pgaskin/vento";
+    private static final String SOURCE_URL = "https://github.com/lymwhen/tordp";
 
     /** Which section this is, resolved once before the fragment reads it. */
     private String section;
@@ -243,11 +242,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             screen.addPreference(heading(R.string.settings_group_app));
             screen.addPreference(link(R.string.settings_transfer,
                     R.string.settings_transfer_summary, () -> a.open(SECTION_TRANSFER)));
-            // A test surface for the input options against known geometry,
-            // reachable from where those options are set.
-            screen.addPreference(link(R.string.settings_playground,
-                    R.string.settings_playground_summary,
-                    () -> startActivity(new Intent(requireContext(), PlaygroundActivity.class))));
             screen.addPreference(link(R.string.settings_licenses,
                     R.string.settings_licenses_summary,
                     () -> startActivity(new Intent(requireContext(), LicensesActivity.class))));
@@ -625,16 +619,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                 screen.addPreference(link(R.string.settings_clear_libraries,
                         R.string.settings_clear_libraries_summary, this::confirmClearLibraries));
             }
-            // Likewise only when relevant. Recordings are only written in
-            // developer mode, and after it is turned off ("Restore defaults"
-            // clears the flag) the row stays while recordings remain on disk, so
-            // there is always a way to delete them.
-            if (AppSettings.developerMode(requireContext())
-                    || Recordings.any(requireContext())) {
-                screen.addPreference(link(R.string.settings_delete_recordings,
-                        R.string.settings_delete_recordings_summary,
-                        this::confirmDeleteRecordings));
-            }
         }
 
         /**
@@ -911,18 +895,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                         // The row is only shown while there is something to
                         // delete, which is now only the case if a plugin is
                         // installed.
-                        rebuild();
-                    });
-        }
-
-        private void confirmDeleteRecordings() {
-            confirm(R.string.settings_delete_recordings_confirm,
-                    R.string.settings_delete_recordings_summary,
-                    R.string.settings_delete, () -> {
-                        final int deleted = Recordings.clear(requireContext());
-                        saidCount(R.plurals.settings_delete_recordings_done, deleted, deleted);
-                        // As with the libraries: with developer mode off, the
-                        // row is no longer needed.
                         rebuild();
                     });
         }

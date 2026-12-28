@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Patrick Gaskin
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The static description of each of the eight backends: its name, why to
-//! pick it, its place in a picker, and its options. One list for every
-//! client (the Linux client's picker reads it, and each of the phone's
+//! The static description of each backend: its name, why to pick it, its
+//! place in a picker, and its options. Each of the phone's
 //! `BackendProvider`s answers from a class `vento-codegen` generates from
-//! it), so that a backend is described once.
+//! it, so that a backend is described once.
 //!
 //! Each entry is its backend's own file, `backends/modules/<name>/catalog.rs`
 //! (its [`About`], its options table and their tests), compiled here by path
@@ -58,34 +57,13 @@ pub struct About {
 
 // One file per backend, in that backend's module; the paths are relative to
 // this file.
-#[path = "../../modules/rfb/catalog.rs"]
-mod rfb;
-#[path = "../../modules/libvnc/catalog.rs"]
-mod libvnc;
-#[path = "../../modules/tigervnc/catalog.rs"]
-mod tigervnc;
 #[path = "../../modules/freerdp/catalog.rs"]
 mod freerdp;
-#[path = "../../modules/ironrdp/catalog.rs"]
-mod ironrdp;
-#[path = "../../modules/realvnc/catalog.rs"]
-mod realvnc;
-#[path = "../../modules/spice/catalog.rs"]
-mod spice;
-#[path = "../../modules/rustdesk/catalog.rs"]
-mod rustdesk;
 
 pub use freerdp::FREERDP;
-pub use ironrdp::IRONRDP;
-pub use libvnc::LIBVNC;
-pub use realvnc::REALVNC;
-pub use rfb::RFB;
-pub use rustdesk::RUSTDESK;
-pub use spice::SPICE;
-pub use tigervnc::TIGERVNC;
 
-/// All eight, in picker order.
-pub static ALL: [&About; 8] = [&RFB, &LIBVNC, &TIGERVNC, &FREERDP, &IRONRDP, &REALVNC, &SPICE, &RUSTDESK];
+/// Every backend in this build, in picker order.
+pub static ALL: [&About; 1] = [&FREERDP];
 
 /// A placeholder entry for testing the rules that read one: pinned under
 /// the address, no domain, no options.

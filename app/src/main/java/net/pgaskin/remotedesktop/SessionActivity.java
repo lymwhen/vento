@@ -885,8 +885,7 @@ public final class SessionActivity extends Activity
      * has to be looking at, and this arrives while their hands are on the desktop
      * trying to use a finger that did not go anywhere. Nothing is offered alongside
      * it: the strict path has no substitute to switch to, which is the point of it,
-     * so the choice after a server that takes no touch is another touch mode — the
-     * toolbar's mode button — and not something this notice can do for them.
+     * so a server that takes no touch is reported rather than worked around.
      */
     @Override
     public void touchProblem(String text) {

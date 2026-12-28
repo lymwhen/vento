@@ -123,11 +123,6 @@
             recreating the activity, so the cursor position, the option squares
             and an armed fixture recording survive it, as a test harness needs.
         -->
-        <activity
-            android:name=".PlaygroundActivity"
-            android:exported="true"
-            android:theme="@style/Theme.RemoteDesktop.Session"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density" />
 
         <!--
             One connection on screen. Launched from the home screen with a

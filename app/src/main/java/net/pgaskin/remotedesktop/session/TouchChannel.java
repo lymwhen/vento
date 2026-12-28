@@ -82,7 +82,7 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
         this.mode = new StrictTouch(this, this, this);
     }
 
-    /** The mode, for {@link TouchModes} to be handed the third listener and claim. */
+    /** The mode, for {@link TouchModes} to be handed the listener and claim. */
     StrictTouch mode() {
         return mode;
     }

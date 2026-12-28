@@ -168,7 +168,7 @@ public final class CursorController implements MouseSink {
 
     /**
      * vento: put the cursor somewhere without asking the window to follow it, which
-     * is what a finger in {@code TouchMode.DIRECT} does. {@link #setPosition} is the
+     * is what an absolute touch mode does. {@link #setPosition} is the
      * centre-follow, and the centre-follow is the touchpad's whole trick for reaching
      * past the edge of the screen: a finger aimed at a point it can already see does
      * not want that point to move out from under it, and sliding the desktop would

@@ -33,20 +33,7 @@ android {
             testLogging {
                 events = ["failed"]
                 exceptionFormat = "full"
-                // AccelSweepTest's output is the point of running it.
-                showStandardStreams = System.getProperty('remotedesktop.accelSweep', 'false') == 'true'
             }
-            // FixtureReplayTest reads these at runtime; without this, dropping a
-            // new recording in does not make the task out of date.
-            inputs.dir('src/test/fixtures')
-                    .withPropertyName('fixtures')
-                    .withPathSensitivity(PathSensitivity.RELATIVE)
-            // -D... sets properties on the Gradle JVM; the tests run in a
-            // forked one, so they have to be handed across explicitly. recDir
-            // points ad-hoc analysis at recordings outside the fixture set.
-            systemProperty 'remotedesktop.updateGolden', System.getProperty('remotedesktop.updateGolden', 'false')
-            systemProperty 'remotedesktop.recDir', System.getProperty('remotedesktop.recDir', '')
-            systemProperty 'remotedesktop.accelSweep', System.getProperty('remotedesktop.accelSweep', 'false')
         }
     }
 }

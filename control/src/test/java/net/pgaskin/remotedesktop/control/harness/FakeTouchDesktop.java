@@ -17,9 +17,8 @@ import java.util.Locale;
  * point. Both are answers rather than behaviour — what is being tested is what
  * the mode sends and in what order, and what it is willing to say about it.
  *
- * <p>Everything is recorded in one ordered log, in the same style {@link
- * FakeDirectSink} uses, so a test can assert the whole stream rather than pick at
- * it: a contact sequence is only correct if nothing is out of order, and an exact
+ * <p>Everything is recorded in one ordered log, so a test can assert the whole
+ * stream rather than pick at it: a contact sequence is only correct if nothing is out of order, and an exact
  * list is the only assertion that says so.
  */
 public final class FakeTouchDesktop

@@ -18,7 +18,7 @@ import net.pgaskin.remotedesktop.control.input.Config;
  * that on screen means the same fiddly things each time: shrink the text
  * until the widest line fits a portrait phone, sit clear of whichever overlay is
  * along the bottom, and draw a panel behind it so white text stays legible over
- * a white window. The lines themselves are up to the screen: the playground's
+ * a white window. The lines themselves are up to the screen: the test surface's
  * talk about a fake desktop, a session's about a connection.
  *
  * <p>Same rule as the rest of {@code control.ui}: {@code android.graphics} only.
