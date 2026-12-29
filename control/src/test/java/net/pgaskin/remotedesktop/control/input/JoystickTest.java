@@ -57,6 +57,12 @@ public class JoystickTest {
     public void thePanControlStartsAtTheDefaultPosition() {
         assertEquals(0.25f, joystick.positionX(), 0.001f);
         assertEquals(0.50f, joystick.positionY(), 0.001f);
+        assertEquals("the centre of the left half of the view",
+                250f, joystick.baseX(), 0.01f);
+        assertEquals(250f, joystick.baseY(), 0.01f);
+        joystick.setInsets(0, 80, 0, 0);
+        assertEquals("an inset does not move the default off centre",
+                250f, joystick.baseY(), 0.01f);
     }
 
     @Test

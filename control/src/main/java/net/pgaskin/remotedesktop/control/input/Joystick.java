@@ -196,11 +196,15 @@ public final class Joystick implements TouchRouter.Claim {
     }
 
     public float baseX() {
-        return insetL + cfg.joystickEdgePx + posX * movableW();
+        return clamp(posX * viewW, insetL + cfg.joystickEdgePx,
+                Math.max(insetL + cfg.joystickEdgePx,
+                        viewW - insetR - cfg.joystickEdgePx));
     }
 
     public float baseY() {
-        return insetT + cfg.joystickEdgePx + posY * movableH();
+        return clamp(posY * viewH, insetT + cfg.joystickEdgePx,
+                Math.max(insetT + cfg.joystickEdgePx,
+                        viewH - insetB - cfg.joystickEdgePx));
     }
 
     public float knobX() {
@@ -247,14 +251,6 @@ public final class Joystick implements TouchRouter.Claim {
 
     private float knobOffsetX, knobOffsetY;
 
-    private float movableW() {
-        return Math.max(0, viewW - insetL - insetR - 2 * cfg.joystickEdgePx);
-    }
-
-    private float movableH() {
-        return Math.max(0, viewH - insetT - insetB - 2 * cfg.joystickEdgePx);
-    }
-
     // ---- TouchRouter.Claim ------------------------------------------------
 
     @Override
@@ -300,12 +296,8 @@ public final class Joystick implements TouchRouter.Claim {
         if (repositionDrag) {
             final float nx = x + dragOffsetX;
             final float ny = y + dragOffsetY;
-            final float left = insetL + cfg.joystickEdgePx;
-            final float top = insetT + cfg.joystickEdgePx;
-            final float w = movableW();
-            final float h = movableH();
-            posX = w <= 0 ? 0 : clamp((nx - left) / w, 0, 1);
-            posY = h <= 0 ? 0 : clamp((ny - top) / h, 0, 1);
+            posX = viewW <= 0 ? 0 : clamp(nx / viewW, 0, 1);
+            posY = viewH <= 0 ? 0 : clamp(ny / viewH, 0, 1);
             repositionMoved = true;
             changed();
             return;
