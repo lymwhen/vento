@@ -211,11 +211,10 @@ public final class Chrome {
         final float rowBottom = keyboard.keyRowBottom();
 
         // ---- the key row ---------------------------------------------------
-        // Solid: the eye reads a key's face against its background, and desktop
-        // content showing through turns forty faint glyphs into forty
-        // ambiguities, worst over a light window, where the labels vanish.
+        // Translucent enough to keep the desktop visible underneath, dark enough
+        // that the glyphs still read over a light window.
         box.set(0, rowTop, viewWidth, rowBottom);
-        panel.setColor(0xff000000);
+        panel.setColor(0xbd0b0f14);
         c.drawRect(box, panel);
 
         boolean animating = false;
@@ -233,18 +232,23 @@ public final class Chrome {
             // Flush rectangles with no chrome of their own, as the original draws
             // them: borders and margins turn forty keys into forty slabs, and
             // the group gaps are the only division the row needs.
-            if (s != ExtensionKeyboard.Sticky.OFF) {
-                panel.setColor(s == ExtensionKeyboard.Sticky.LOCKED ? 0x38ffffff : 0x20ffffff);
-                c.drawRect(box, panel);
-            }
+            int colour = 0xe6ffffff;
             if (down) {
-                panel.setColor(0x1affffff);
+                panel.setColor(0xcc4a8cff);
                 c.drawRect(box, panel);
+                colour = 0xff0b0f14;
+            } else if (s == ExtensionKeyboard.Sticky.LOCKED) {
+                panel.setColor(0x804a8cff);
+                c.drawRect(box, panel);
+                colour = 0xffffffff;
+            } else if (s == ExtensionKeyboard.Sticky.ONESHOT) {
+                panel.setColor(0x404a8cff);
+                c.drawRect(box, panel);
+                colour = 0xffffffff;
             }
 
             animating |= drawRipple(c, b.key(), b.left(), b.top(), b.right(), b.bottom());
 
-            final int colour = s == ExtensionKeyboard.Sticky.OFF ? 0xa3ffffff : 0xf2ffffff;
             final KeyIcons.Icon icon = KeyIcons.of(b.key().icon());
             final float underlineHalf;
             if (icon != null) {
@@ -289,12 +293,27 @@ public final class Chrome {
 
     // ---- the joystick ------------------------------------------------------
 
-    /** The floating joystick: a base ring and a knob that follows the finger. */
+    /** The floating joystick or origin point, depending on the pan mode. */
     public void drawJoystick(Canvas c, Joystick joystick) {
         if (!joystick.visible()) {
             return;
         }
         final float bx = joystick.baseX(), by = joystick.baseY();
+        if (joystick.mode() == Joystick.Mode.ORIGIN) {
+            final float ring = joystick.originRingRadius();
+            final float dot = joystick.originDotRadius();
+            panel.setColor(joystick.repositioning() ? 0x664a5a70 : 0x40151a20);
+            c.drawCircle(bx, by, ring, panel);
+            marker.setColor(joystick.repositioning() ? 0xccffffff : 0x66ffffff);
+            marker.setStrokeWidth(cfg.dp(1.5f));
+            c.drawCircle(bx, by, ring, marker);
+            marker.setStrokeWidth(1f);
+            panel.setColor(joystick.panning() ? 0xcc6a7a90 : 0x994a5a70);
+            c.drawCircle(bx, by, dot, panel);
+            marker.setColor(0x99ffffff);
+            c.drawCircle(bx, by, dot, marker);
+            return;
+        }
         final float br = joystick.baseRadius();
         final float kr = joystick.knobRadius();
         panel.setColor(joystick.repositioning() ? 0x664a5a70 : 0x40151a20);
@@ -339,65 +358,8 @@ public final class Chrome {
         final float radius = cfg.dp(8);
         box.set(l, top, r, bottom);
         panel.setColor(alpha(0x8c0b0f14, fade));
-        final Toolbar.Edge edge = toolbar.edge();
-        edged(box, radius,
-                edge == Toolbar.Edge.LEFT ? l : 0,
-                edge == Toolbar.Edge.TOP ? top : 0,
-                edge == Toolbar.Edge.RIGHT ? viewWidth : viewWidth,
-                edge == Toolbar.Edge.BOTTOM ? bottom : viewHeight);
+        edged(box, radius, 0, 0, viewWidth, viewHeight);
         c.drawPath(path, panel);
-
-        // An outline on three sides: at this opacity the panel's own edge is
-        // lost against a dark picture, and the side against the screen edge is
-        // left open, where a line reads as a sliver of something rather than as
-        // the edge of this.
-        path.rewind();
-        switch (edge) {
-            case LEFT -> {
-                path.moveTo(l, top);
-                path.lineTo(r - radius, top);
-                box.set(r - 2 * radius, top, r, top + 2 * radius);
-                path.arcTo(box, 270, 90);
-                path.lineTo(r, bottom - radius);
-                box.set(r - 2 * radius, bottom - 2 * radius, r, bottom);
-                path.arcTo(box, 0, 90);
-                path.lineTo(l, bottom);
-            }
-            case RIGHT -> {
-                path.moveTo(l + radius, top);
-                path.lineTo(r, top);
-                path.lineTo(r, bottom);
-                path.lineTo(l + radius, bottom);
-                box.set(l, bottom - 2 * radius, l + 2 * radius, bottom);
-                path.arcTo(box, 90, 90);
-                path.lineTo(l, top + radius);
-                box.set(l, top, l + 2 * radius, top + 2 * radius);
-                path.arcTo(box, 180, 90);
-            }
-            case TOP -> {
-                path.moveTo(l, top + radius);
-                path.lineTo(l, bottom - radius);
-                box.set(l, bottom - 2 * radius, l + 2 * radius, bottom);
-                path.arcTo(box, 90, 90);
-                path.lineTo(r - radius, bottom);
-                box.set(r - 2 * radius, bottom - 2 * radius, r, bottom);
-                path.arcTo(box, 0, 90);
-                path.lineTo(r, top + radius);
-            }
-            case BOTTOM -> {
-                path.moveTo(l, bottom - radius);
-                path.lineTo(l, top + radius);
-                box.set(l, top, l + 2 * radius, top + 2 * radius);
-                path.arcTo(box, 180, 90);
-                path.lineTo(r - radius, top);
-                box.set(r - 2 * radius, top, r, top + 2 * radius);
-                path.arcTo(box, 270, 90);
-                path.lineTo(r, bottom - radius);
-            }
-        }
-        marker.setColor(alpha(0x33ffffff, fade));
-        c.drawPath(path, marker);
-        marker.setColor(0x66ffffff);
 
         boolean animating = false;
         final float icon = cfg.dp(22);

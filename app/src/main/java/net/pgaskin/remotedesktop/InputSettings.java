@@ -34,6 +34,7 @@ public final class InputSettings {
 
     public static final String FILE = "settings_input";
     public static final String KEY_JOYSTICK_VISIBILITY = "joystick.visibility";
+    public static final String KEY_PAN_MODE = "pan.mode";
     public static final String KEY_KEYBOARD_INPUT_MODE = "keyboard.inputMode";
 
     /**
@@ -177,8 +178,15 @@ public final class InputSettings {
                 prefs(ctx).getString(KEY_JOYSTICK_VISIBILITY, "auto"));
     }
 
-    public static void setJoystickVisibility(Context ctx, String value) {
-        prefs(ctx).edit().putString(KEY_JOYSTICK_VISIBILITY, value).apply();
+    /** Whether the pan control is the joystick or the fixed origin point. */
+    public static net.pgaskin.remotedesktop.control.input.Joystick.Mode
+            panMode(Context ctx) {
+        return net.pgaskin.remotedesktop.control.input.Joystick.Mode.parse(
+                prefs(ctx).getString(KEY_PAN_MODE, "joystick"));
+    }
+
+    public static void setPanMode(Context ctx, String value) {
+        prefs(ctx).edit().putString(KEY_PAN_MODE, value).apply();
     }
 
     public static net.pgaskin.remotedesktop.control.input.KeyboardInputMode
@@ -198,6 +206,7 @@ public final class InputSettings {
             e.remove(t.key());
         }
         e.remove(KEY_JOYSTICK_VISIBILITY);
+        e.remove(KEY_PAN_MODE);
         e.remove(KEY_KEYBOARD_INPUT_MODE);
         e.apply();
     }

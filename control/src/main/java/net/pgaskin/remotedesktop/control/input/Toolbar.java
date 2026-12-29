@@ -132,15 +132,15 @@ public final class Toolbar implements TouchRouter.Claim {
     }
 
     /**
-     * The session toolbar: the mode switch, keyboard, joystick, zoom and the
-     * existing information/disconnect controls.
+     * The session toolbar: the mode switch, keyboard, pan mode and the existing
+     * information/disconnect controls.
      */
     public static List<Item> session() {
         return List.of(
                 new Item(TapRegions.MODE, "mode"),
                 new Item(TapRegions.REMOTE_MULTITOUCH, "multitouch"),
                 new Item(TapRegions.KEYBOARD, "keyboard"),
-                new Item(TapRegions.JOYSTICK, "joystick"),
+                new Item(TapRegions.PAN_MODE, "joystick"),
                 new Item(TapRegions.MOUSE, "mouse"),
                 new Item(TapRegions.INFORMATION, "info"),
                 new Item(TapRegions.DISCONNECT, "disconnect"));

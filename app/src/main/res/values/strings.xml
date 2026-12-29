@@ -258,7 +258,7 @@
     <string name="settings_confirm_disconnect">Confirm before disconnecting</string>
     <string name="settings_confirm_disconnect_summary">Ask before ending a session from the session screen.</string>
     <string name="settings_reset_positions">Reset floating control positions</string>
-    <string name="settings_reset_positions_summary">Restore the toolbar and joystick to their default positions.</string>
+    <string name="settings_reset_positions_summary">Restore the toolbar and pan control to their default positions.</string>
     <string name="settings_reset_positions_done">Control positions reset</string>
     <string name="settings_clear_passwords">Clear saved passwords</string>
     <string name="settings_clear_passwords_summary">Remove all saved passwords while keeping connections and user names.</string>
@@ -275,11 +275,15 @@
     <string name="orientation_portrait">Portrait</string>
     <string name="input_mode_touch">RT remote touch</string>
     <string name="input_mode_touchpad">TP touchpad</string>
-    <string name="settings_joystick_visibility">On-screen joystick</string>
-    <string name="settings_joystick_visibility_summary">When the floating joystick is shown. Auto shows it only when the desktop can be panned.</string>
+    <string name="settings_joystick_visibility">On-screen pan control</string>
+    <string name="settings_joystick_visibility_summary">When the floating joystick or origin point is shown. Auto shows it only when the desktop can be panned.</string>
     <string name="joystick_visibility_auto">Auto</string>
     <string name="joystick_visibility_always">Always</string>
     <string name="joystick_visibility_off">Off</string>
+    <string name="settings_pan_mode">Pan control type</string>
+    <string name="settings_pan_mode_summary">Move the desktop with a constant-speed joystick or a fixed origin point dragged one-to-one.</string>
+    <string name="pan_mode_joystick">Joystick</string>
+    <string name="pan_mode_origin">Origin point</string>
     <string name="settings_keyboard_input_mode">Keyboard input strategy</string>
     <string name="settings_keyboard_input_mode_summary">How text from the system keyboard is sent to the remote machine.</string>
     <string name="keyboard_input_smart">Smart hybrid</string>

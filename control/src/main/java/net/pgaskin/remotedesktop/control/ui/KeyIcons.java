@@ -30,7 +30,7 @@ import java.util.Map;
  * surrounding text's weight and metrics, which next to the word-labelled keys
  * looks like a font substitution rather than a keycap.
  *
- * <p>The toolbar's five are here rather than in the app's icon set, which is
+ * <p>The toolbar's glyphs are here rather than in the app's icon set, which is
  * Material Symbols, and it is not a licence question (that set is already in
  * the tree and accounted for). It is that these are drawn <em>on the canvas</em>,
  * and the nearest other glyphs to them are the ⇧ and ⌫ three rows below: a
@@ -66,6 +66,7 @@ final class KeyIcons {
     static final String GRIP = "grip";
     static final String MODE = "mode";
     static final String JOYSTICK = "joystick";
+    static final String ORIGIN = "origin";
     static final String ZOOM_IN = "zoom_in";
     static final String ZOOM_OUT = "zoom_out";
     static final String ZOOM_FIT = "zoom_fit";
@@ -114,6 +115,7 @@ final class KeyIcons {
             case GRIP -> new Icon(grip(), 0.09f);
             case MODE -> new Icon(mode(), 0.09f);
             case JOYSTICK -> new Icon(joystick(), 0.09f);
+            case ORIGIN -> new Icon(origin(), 0.09f);
             case ZOOM_IN -> new Icon(zoom(true), 0.09f);
             case ZOOM_OUT -> new Icon(zoom(false), 0.09f);
             case ZOOM_FIT -> new Icon(zoomFit(), 0.09f);
@@ -359,6 +361,22 @@ final class KeyIcons {
         final Path p = new Path();
         p.addCircle(0.50f, 0.50f, 0.42f, Path.Direction.CW);
         p.addCircle(0.50f, 0.50f, 0.16f, Path.Direction.CW);
+        return p;
+    }
+
+    /** A ring with a centre dot and four ticks: the fixed pan origin. */
+    private static Path origin() {
+        final Path p = new Path();
+        p.addCircle(0.50f, 0.50f, 0.34f, Path.Direction.CW);
+        p.addCircle(0.50f, 0.50f, 0.10f, Path.Direction.CW);
+        p.moveTo(0.50f, 0.04f);
+        p.lineTo(0.50f, 0.14f);
+        p.moveTo(0.50f, 0.86f);
+        p.lineTo(0.50f, 0.96f);
+        p.moveTo(0.04f, 0.50f);
+        p.lineTo(0.14f, 0.50f);
+        p.moveTo(0.86f, 0.50f);
+        p.lineTo(0.96f, 0.50f);
         return p;
     }
 

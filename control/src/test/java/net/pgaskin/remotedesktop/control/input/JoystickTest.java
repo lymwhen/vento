@@ -15,7 +15,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The on-screen joystick: constant-speed pan, deadzone, reposition and visibility. */
+/** The on-screen pan control: joystick, origin, deadzone, reposition and visibility. */
 public class JoystickTest {
 
     private Config cfg;
@@ -103,7 +103,7 @@ public class JoystickTest {
     }
 
     @Test
-    public void aSecondDoubleTapCancelsReposition() {
+    public void aSecondDoubleTapWhileRepositioningStillAllowsMoving() {
         joystick.claimTouch(0, bx(), by(), 1000);
         joystick.claimEnded(0, bx(), by(), 1020);
         joystick.claimTouch(0, bx(), by(), 1050);
@@ -112,8 +112,102 @@ public class JoystickTest {
         final float x0 = joystick.positionX();
         joystick.claimTouch(0, bx(), by(), 1080);
         joystick.claimEnded(0, bx(), by(), 1090);
+        assertTrue("a second double-tap keeps repositioning active",
+                joystick.repositioning());
+        joystick.claimTouch(0, bx(), by(), 1200);
+        joystick.claimMoved(0, bx() + 60, by() + 30, 1216);
+        joystick.claimEnded(0, bx() + 60, by() + 30, 1230);
         assertFalse(joystick.repositioning());
-        assertEquals(x0, joystick.positionX(), 0.001f);
+        assertTrue(joystick.positionX() > x0);
+    }
+
+    @Test
+    public void doubleTapCanMoveTheJoystickAgainAfterAMove() {
+        joystick.claimTouch(0, bx(), by(), 1000);
+        joystick.claimEnded(0, bx(), by(), 1020);
+        joystick.claimTouch(0, bx(), by(), 1050);
+        joystick.claimMoved(0, bx() + 50, by() + 20, 1066);
+        joystick.claimEnded(0, bx() + 50, by() + 20, 1080);
+        assertFalse(joystick.repositioning());
+        final float x1 = joystick.positionX();
+        final float y1 = joystick.positionY();
+
+        joystick.claimTouch(0, bx(), by(), 2000);
+        joystick.claimEnded(0, bx(), by(), 2020);
+        joystick.claimTouch(0, bx(), by(), 2050);
+        assertTrue(joystick.repositioning());
+        joystick.claimMoved(0, bx() + 50, by() + 20, 2066);
+        joystick.claimEnded(0, bx() + 50, by() + 20, 2080);
+        assertFalse(joystick.repositioning());
+        assertTrue(joystick.positionX() > x1);
+        assertTrue(joystick.positionY() > y1);
+        assertEquals(2, moved.size());
+    }
+
+    @Test
+    public void doubleTapWhileRepositioningStillStartsADrag() {
+        joystick.claimTouch(0, bx(), by(), 1000);
+        joystick.claimEnded(0, bx(), by(), 1020);
+        joystick.claimTouch(0, bx(), by(), 1050);
+        joystick.claimEnded(0, bx(), by(), 1060);
+        assertTrue(joystick.repositioning());
+        final float x0 = joystick.positionX();
+
+        joystick.claimTouch(0, bx(), by(), 1080);
+        joystick.claimEnded(0, bx(), by(), 1090);
+        assertTrue("a second double-tap keeps repositioning rather than cancelling",
+                joystick.repositioning());
+        joystick.claimTouch(0, bx(), by(), 1200);
+        joystick.claimMoved(0, bx() + 60, by() + 30, 1216);
+        joystick.claimEnded(0, bx() + 60, by() + 30, 1230);
+        assertFalse(joystick.repositioning());
+        assertTrue(joystick.positionX() > x0);
+    }
+
+    @Test
+    public void originModeDragPansOneToOneWithoutAcceleration() {
+        joystick.setMode(Joystick.Mode.ORIGIN);
+        assertTrue(joystick.claimTouch(0, bx(), by(), 1000));
+        joystick.claimMoved(0, bx() + 50, by() + 20, 1016);
+        assertEquals(1, pans.size());
+        assertEquals("50.0,20.0", pans.get(0));
+        joystick.claimMoved(0, bx() + 80, by() + 35, 1032);
+        assertEquals(2, pans.size());
+        assertEquals("30.0,15.0", pans.get(1));
+        joystick.claimEnded(0, bx() + 80, by() + 35, 1040);
+        assertFalse(joystick.panning());
+        pans.clear();
+        scheduler.advance(100);
+        assertTrue("origin mode has no frame-driven motion", pans.isEmpty());
+    }
+
+    @Test
+    public void originModeDoubleTapMovesTheOriginRepeatedly() {
+        joystick.setMode(Joystick.Mode.ORIGIN);
+        final float x0 = joystick.positionX();
+        joystick.claimTouch(0, bx(), by(), 1000);
+        joystick.claimEnded(0, bx(), by(), 1020);
+        joystick.claimTouch(0, bx(), by(), 1050);
+        joystick.claimMoved(0, bx() + 50, by() + 20, 1066);
+        joystick.claimEnded(0, bx() + 50, by() + 20, 1080);
+        assertFalse(joystick.repositioning());
+        final float x1 = joystick.positionX();
+        assertTrue(x1 > x0);
+
+        joystick.claimTouch(0, bx(), by(), 2000);
+        joystick.claimEnded(0, bx(), by(), 2020);
+        joystick.claimTouch(0, bx(), by(), 2050);
+        joystick.claimMoved(0, bx() + 50, by() + 20, 2066);
+        joystick.claimEnded(0, bx() + 50, by() + 20, 2080);
+        assertFalse(joystick.repositioning());
+        assertTrue(joystick.positionX() > x1);
+        assertEquals(2, moved.size());
+    }
+
+    @Test
+    public void originModeDoesNotClaimOutsideItsHotZone() {
+        joystick.setMode(Joystick.Mode.ORIGIN);
+        assertFalse(joystick.claimTouch(0, bx() + 200, by(), 1000));
     }
 
     @Test

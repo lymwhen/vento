@@ -237,6 +237,9 @@ public final class Config {
     public float joystickSpeedPx;     // dp/s at speed 1.0
     public float joystickEdgePx;
     public float joystickSpeed = 1.0f;
+    public float originRingPx;
+    public float originDotPx;
+    public float originTouchPx;
 
     // ---- momentum ----------------------------------------------------------
 
@@ -413,6 +416,9 @@ public final class Config {
         this.joystickOffsetPx = dp(9);
         this.joystickSpeedPx = dp(360);
         this.joystickEdgePx = dp(6);
+        this.originRingPx = dp(22);
+        this.originDotPx = dp(8);
+        this.originTouchPx = dp(48);
         this.keyboardFlingMinPx = dp(0.3f);
         this.keyboardFlingStopPx = dp(0.02f);
     }
@@ -488,6 +494,9 @@ public final class Config {
         joystickSpeedPx = o.joystickSpeedPx;
         joystickEdgePx = o.joystickEdgePx;
         joystickSpeed = o.joystickSpeed;
+        originRingPx = o.originRingPx;
+        originDotPx = o.originDotPx;
+        originTouchPx = o.originTouchPx;
         keyboardFlingTickMs = o.keyboardFlingTickMs;
         keyboardFlingDecay = o.keyboardFlingDecay;
         keyboardFlingMinPx = o.keyboardFlingMinPx;

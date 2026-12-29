@@ -656,6 +656,26 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             });
             screen.addPreference(joystick);
 
+            final ListPreference panMode = new ListPreference(requireContext());
+            panMode.setKey(InputSettings.KEY_PAN_MODE);
+            panMode.setTitle(R.string.settings_pan_mode);
+            panMode.setDialogTitle(R.string.settings_pan_mode);
+            panMode.setIconSpaceReserved(false);
+            panMode.setSingleLineTitle(false);
+            panMode.setEntryValues(new CharSequence[]{"joystick", "origin"});
+            panMode.setEntries(new CharSequence[]{
+                    getString(R.string.pan_mode_joystick),
+                    getString(R.string.pan_mode_origin)});
+            panMode.setDefaultValue("joystick");
+            panMode.setSummaryProvider(x -> {
+                final String v = InputSettings.panMode(requireContext()).value();
+                final String label = "origin".equals(v)
+                        ? getString(R.string.pan_mode_origin)
+                        : getString(R.string.pan_mode_joystick);
+                return label + "\n" + getString(R.string.settings_pan_mode_summary);
+            });
+            screen.addPreference(panMode);
+
             final ListPreference keyboardMode = new ListPreference(requireContext());
             keyboardMode.setKey(InputSettings.KEY_KEYBOARD_INPUT_MODE);
             keyboardMode.setTitle(R.string.settings_keyboard_input_mode);

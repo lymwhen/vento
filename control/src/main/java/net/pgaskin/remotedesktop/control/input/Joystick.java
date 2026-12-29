@@ -6,18 +6,41 @@ package net.pgaskin.remotedesktop.control.input;
 import java.util.function.LongSupplier;
 
 /**
- * The on-screen joystick: a constant-speed local viewport pan.
+ * The on-screen pan control: either a constant-speed joystick or a fixed origin
+ * point that drags the picture one-to-one with the finger.
  *
- * <p>It claims its own pointer before the touch mode sees it, so pushing the
- * joystick never becomes a remote contact, a mouse click or a second finger
- * for RT/TP. The knob follows the direction of the finger relative to where it
- * landed; the picture moves at a fixed speed in that direction while the finger
- * is held, independent of how far the finger is pushed.
+ * <p>It claims its own pointer before the touch mode sees it, so using the
+ * control never becomes a remote contact, a mouse click or a second finger for
+ * RT/TP. In joystick mode the knob follows the direction of the finger relative
+ * to where it landed; the picture moves at a fixed speed in that direction while
+ * the finger is held, independent of how far the finger is pushed. In origin
+ * mode a drag that starts on the origin moves the picture by the finger's own
+ * travel, with no acceleration, and the origin itself stays put.
  *
  * <p>Double-tapping enters reposition mode: the next drag moves the base, and
- * another double-tap cancels and restores the saved position.
+ * another double-tap while repositioning still starts a drag rather than
+ * cancelling, so the control can be moved repeatedly. A cancelled gesture
+ * restores the saved position.
  */
 public final class Joystick implements TouchRouter.Claim {
+
+    public enum Mode {
+        JOYSTICK, ORIGIN;
+
+        public static Mode parse(String value) {
+            final String v = value == null ? "" : value.trim();
+            for (Mode m : values()) {
+                if (m.name().equalsIgnoreCase(v)) {
+                    return m;
+                }
+            }
+            return JOYSTICK;
+        }
+
+        public String value() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
 
     public enum Visibility {
         AUTO, ALWAYS, OFF;
@@ -55,6 +78,7 @@ public final class Joystick implements TouchRouter.Claim {
     private final LongSupplier clock;
 
     private Listener listener;
+    private Mode mode = Mode.JOYSTICK;
     private Visibility visibility = Visibility.AUTO;
     private boolean pannable;
 
@@ -66,6 +90,7 @@ public final class Joystick implements TouchRouter.Claim {
     private int activeId = NONE;
     private long spare;
     private float startX, startY;
+    private float lastX, lastY;
     private float ux, uy;
     private boolean panning;
     private boolean repositioning;
@@ -89,6 +114,20 @@ public final class Joystick implements TouchRouter.Claim {
 
     public void setListener(Listener l) {
         this.listener = l;
+    }
+
+    public void setMode(Mode m) {
+        final Mode next = m == null ? Mode.JOYSTICK : m;
+        if (mode == next) {
+            return;
+        }
+        mode = next;
+        stop();
+        changed();
+    }
+
+    public Mode mode() {
+        return mode;
     }
 
     public void setVisibility(Visibility v) {
@@ -180,8 +219,16 @@ public final class Joystick implements TouchRouter.Claim {
         return cfg.joystickKnobPx / 2.0f;
     }
 
+    public float originRingRadius() {
+        return cfg.originRingPx / 2.0f;
+    }
+
+    public float originDotRadius() {
+        return cfg.originDotPx / 2.0f;
+    }
+
     public float touchRadius() {
-        return cfg.joystickTouchPx / 2.0f;
+        return (mode == Mode.ORIGIN ? cfg.originTouchPx : cfg.joystickTouchPx) / 2.0f;
     }
 
     public boolean repositioning() {
@@ -225,23 +272,17 @@ public final class Joystick implements TouchRouter.Claim {
         activeId = id;
         startX = x;
         startY = y;
+        lastX = x;
+        lastY = y;
         panning = false;
         knobOffsetX = knobOffsetY = 0;
         final boolean doubleTap = isDoubleTap(x, y, t);
-        if (repositioning) {
-            if (doubleTap) {
-                cancelReposition();
-                activeId = NONE;
-                return true;
-            }
-            repositionDrag = true;
-            repositionMoved = false;
-            dragOffsetX = baseX() - x;
-            dragOffsetY = baseY() - y;
-        } else if (doubleTap) {
+        if (doubleTap && !repositioning) {
             repositioning = true;
             savedX = posX;
             savedY = posY;
+        }
+        if (repositioning) {
             repositionDrag = true;
             repositionMoved = false;
             dragOffsetX = baseX() - x;
@@ -270,6 +311,20 @@ public final class Joystick implements TouchRouter.Claim {
             posY = h <= 0 ? 0 : clamp((ny - top) / h, 0, 1);
             repositionMoved = true;
             changed();
+            return;
+        }
+        if (mode == Mode.ORIGIN) {
+            final float dx = x - lastX;
+            final float dy = y - lastY;
+            lastX = x;
+            lastY = y;
+            if (dx != 0 || dy != 0) {
+                panning = true;
+                if (pan != null) {
+                    pan.panBy(dx, dy);
+                }
+                changed();
+            }
             return;
         }
         final float dx = x - startX;
@@ -307,13 +362,12 @@ public final class Joystick implements TouchRouter.Claim {
             repositionDrag = false;
             if (repositionMoved) {
                 repositioning = false;
+                lastTapTime = -1;
                 if (listener != null) {
                     listener.joystickMoved(posX, posY);
                 }
-            } else if (repositioning) {
-                lastTapTime = t;
-                lastTapX = x;
-                lastTapY = y;
+            } else {
+                lastTapTime = -1;
             }
             changed();
             return;
@@ -325,6 +379,8 @@ public final class Joystick implements TouchRouter.Claim {
             lastTapTime = t;
             lastTapX = x;
             lastTapY = y;
+        } else {
+            lastTapTime = -1;
         }
         changed();
     }
@@ -346,6 +402,8 @@ public final class Joystick implements TouchRouter.Claim {
             cancelReposition();
         }
         repositionDrag = false;
+        repositionMoved = false;
+        lastTapTime = -1;
         changed();
     }
 

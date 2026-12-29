@@ -317,6 +317,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                     invalidate();
                 },
                 scheduler, SystemClock::uptimeMillis);
+        joystick.setMode(InputSettings.panMode(ctx));
         joystick.setVisibility(InputSettings.joystickVisibility(ctx));
         joystick.setPosition(AppSettings.joystickX(ctx, joystickLandscape),
                 AppSettings.joystickY(ctx, joystickLandscape));
@@ -449,6 +450,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     public void applySettings(Config now) {
         cfg.copyFrom(now);
+        joystick.setMode(InputSettings.panMode(getContext()));
         joystick.setVisibility(InputSettings.joystickVisibility(getContext()));
         syncPointerCapture();
         applyInsets();
@@ -1241,17 +1243,16 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 panMargin(edgeRight, right), panMargin(edgeBottom, bottom));
         cursor.setInsets(0, 0, right, bottom);
         // The toolbar floats over the picture, so it is not inset like the
-        // desktop. It needs the band it may be dragged in: inside this window's
-        // edges, and clear of the keyboard's full height, which is larger than
-        // the keyboard's inset.
-        // Keep the toolbar clear of the notch side only; the other three edges
-        // keep a small margin so the floating icon does not look glued to the
-        // glass. The keyboard still takes the bottom of the band.
+        // desktop. It sits against the screen edge itself: the rounded-corner
+        // radius in windowEdges is not a safe area for a floating control and
+        // would leave a wide gap on every side. The notch side stays flush; the
+        // other three edges keep a small margin. The keyboard still takes the
+        // bottom of the band.
         final int margin = (int) cfg.toolbarEdgeMarginPx;
-        final int toolbarLeft = edgeLeft + (windowCutout[0] > 0 ? 0 : margin);
-        final int toolbarTop = edgeTop + (windowCutout[1] > 0 ? 0 : margin);
-        final int toolbarRight = edgeRight + (windowCutout[2] > 0 ? 0 : margin);
-        final int toolbarBottom = (int) Math.max(edgeBottom, keyboard.heightPx())
+        final int toolbarLeft = windowCutout[0] > 0 ? 0 : margin;
+        final int toolbarTop = windowCutout[1] > 0 ? 0 : margin;
+        final int toolbarRight = windowCutout[2] > 0 ? 0 : margin;
+        final int toolbarBottom = (int) keyboard.heightPx()
                 + (windowCutout[3] > 0 ? 0 : margin);
         toolbar.setInsets(toolbarLeft, toolbarTop, toolbarRight, toolbarBottom);
         joystick.setInsets(0, edgeTop, 0,
@@ -1317,14 +1318,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 setRemoteMultitouch(!remoteMultitouchWanted);
                 syncToolbarState();
             }
-            case TapRegions.JOYSTICK -> {
-                final Joystick.Visibility next = switch (joystick.visibility()) {
-                    case AUTO -> Joystick.Visibility.ALWAYS;
-                    case ALWAYS -> Joystick.Visibility.OFF;
-                    case OFF -> Joystick.Visibility.AUTO;
-                };
-                InputSettings.setJoystickVisibility(getContext(), next.value());
-                joystick.setVisibility(next);
+            case TapRegions.PAN_MODE -> {
+                final Joystick.Mode next = joystick.mode() == Joystick.Mode.ORIGIN
+                        ? Joystick.Mode.JOYSTICK : Joystick.Mode.ORIGIN;
+                joystick.setMode(next);
+                InputSettings.setPanMode(getContext(), next.value());
                 syncToolbarState();
                 invalidate();
             }
@@ -1397,13 +1395,17 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             if (modes.mode() == TouchMode.TOUCHPAD) {
                 items.removeIf(i -> TapRegions.REMOTE_MULTITOUCH.equals(i.name()));
             }
+            if (joystick.mode() == Joystick.Mode.ORIGIN) {
+                items.replaceAll(i -> TapRegions.PAN_MODE.equals(i.name())
+                        ? new Toolbar.Item(i.name(), "origin") : i);
+            }
             toolbar.setItems(items);
         }
         toolbar.setActive(TapRegions.MOUSE, overlay.visible());
         toolbar.setActive(TapRegions.KEYBOARD, keyboard.visible());
         toolbar.setActive(TapRegions.MODE, modes.mode() == TouchMode.TOUCHPAD);
         toolbar.setActive(TapRegions.REMOTE_MULTITOUCH, remoteMultitouchWanted);
-        toolbar.setActive(TapRegions.JOYSTICK, joystick.visible());
+        toolbar.setActive(TapRegions.PAN_MODE, joystick.mode() == Joystick.Mode.ORIGIN);
     }
 
     /**
