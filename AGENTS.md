@@ -94,9 +94,9 @@ git push origin v1 --force
 
 ### GitHub Release
 
-- `.github/workflows/release.yml` 在 tag push 时校验版本并构建 Android release APK，当前上传 unsigned APK artifact；不自动创建 GitHub Release。
+- `.github/workflows/release.yml` 在 tag push 时校验版本并使用 `environment: release` 的签名 Secrets 构建已签名的 Android release APK，上传 `app-release.apk` artifact；不自动创建 GitHub Release。
 - 如需发布 Release，使用 `gh release create vX --title vX --notes-file 更新日志.md`，正文与 Tag Message 同源；事后修正正文用 `gh release edit <tag> --notes-file <文件>`。
-- **资产命名保持稳定**（如 `app-release-unsigned.apk`），文档与 App 内下载入口只引用固定名字，不要把带时间戳的临时产物名写进长期文档。
+- **资产命名保持稳定**（如 `app-release.apk`），文档与 App 内下载入口只引用固定名字，不要把带时间戳的临时产物名写进长期文档。
 - **不覆盖已发布资产**：已分享出去的 Release 默认不替换资产或改名；确需修正时新建 Tag 发布，避免历史链接指向的内容漂移。
 - 文档中的下载链接指向本仓库 Releases 页面，不指向具体 tag。
 
@@ -106,6 +106,14 @@ git push origin v1 --force
 2. 提交版本变更并推送分支。
 3. 写入 Tag Message 临时文件，执行 `git tag -a vX -F tag_msg.txt`，再 `git push origin vX`。
 4. 推送后按上文校验 tag 指向；用户未明确要求时不持续跟踪 Actions 结果。
+
+## CI 构建与签名
+
+- 所有 CI 构建的 APK 必须使用 `release` 环境配置的固定 Android 签名，只构建正式 release APK（`:app:assembleRelease`），不得上传 debug 或 unsigned APK。
+- `.github/workflows/ci.yml` 的 App 任务与 `.github/workflows/release.yml` 的 Android 任务必须声明 `environment: release`，从该环境读取 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_ALIAS`。
+- 禁止打印这些 Secrets，禁止把任何 Secret、keystore 或解码内容写入 Git、Workflow 普通文本、日志或持久化文件；keystore 只解码到 `$RUNNER_TEMP/release.jks`，并在步骤结束用 `if: always()` 清理。
+- 构建前必须先用 `.github/scripts/release_signing.py verify` 校验 store 密码、alias 与 key 密码；构建通过 `.github/scripts/release_signing.py gradle ./gradlew :app:assembleRelease` 传入规范化后的环境变量；构建后用 `apksigner verify` 校验已签名 APK。
+- 详细流程、Secret 配置、本地验证与排障见 [docs/CI构建说明.md](docs/CI构建说明.md)。
 
 ## Code Structure（模块化设计）
 

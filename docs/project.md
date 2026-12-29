@@ -79,9 +79,10 @@ FreeRDP shim 在连接后 3 秒内通道仍未打开时上报 `UNAVAILABLE/NOT_O
 - Gradle 模块：`:app`、`:control`、`:backends`、`:backends:freerdp`。
 - Cargo workspace 成员：`backends/runtime`、`backends/api`、`backends/platform/android`、`backends/platform/android/codegen`、`backends/modules/freerdp`。
 - 子模块：`third_party/freerdp`、`third_party/openssl`。
-- CI（`.github/workflows/ci.yml`）运行 Rust 检查/测试/clippy、control 单元测试与 Android debug 构建。
+- CI（`.github/workflows/ci.yml`）运行 Rust 检查/测试/clippy、control 单元测试与 Android 已签名 release APK 构建；App 任务使用 `environment: release`。
 - 原生代码由 Meson 从锁定的 FreeRDP 与 OpenSSL 源码构建；`patch.sh -n` 应用 `patches/freerdp`。
-- 发布工作流（`.github/workflows/release.yml`）在 `v*` tag 上校验 `versionName`/`versionCode` 并构建 Android release APK。
+- 发布工作流（`.github/workflows/release.yml`）在 `v*` tag 上校验 `versionName`/`versionCode`，并使用 `environment: release` 签名构建 Android release APK。
+- CI 签名与构建流程见 [CI 构建说明](./CI构建说明.md)。
 
 ## 已知限制
 
