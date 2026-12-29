@@ -328,7 +328,7 @@ public final class Toolbar implements TouchRouter.Claim {
         }
         return switch (edge) {
             case LEFT -> insetLeft;
-            case RIGHT -> viewW - insetRight - cfg.toolbarButtonPx;
+            case RIGHT -> viewW - insetRight - width();
             case TOP, BOTTOM -> insetLeft + fraction * band();
         };
     }
@@ -343,7 +343,7 @@ public final class Toolbar implements TouchRouter.Claim {
         }
         return switch (edge) {
             case TOP -> insetTop;
-            case BOTTOM -> viewH - insetBottom - cfg.toolbarButtonPx;
+            case BOTTOM -> viewH - insetBottom - height();
             case LEFT, RIGHT -> insetTop + fraction * band();
         };
     }
@@ -357,19 +357,25 @@ public final class Toolbar implements TouchRouter.Claim {
         if (defs.isEmpty()) {
             return 0;
         }
-        return edge == Edge.TOP || edge == Edge.BOTTOM ? along() : cfg.toolbarButtonPx;
+        return edge == Edge.TOP || edge == Edge.BOTTOM ? along() : cross();
     }
 
     public float height() {
         if (defs.isEmpty()) {
             return 0;
         }
-        return edge == Edge.TOP || edge == Edge.BOTTOM ? cfg.toolbarButtonPx : along();
+        return edge == Edge.TOP || edge == Edge.BOTTOM ? cross() : along();
     }
 
     private float along() {
         return collapsed ? cfg.toolbarButtonPx
                 : defs.size() * cfg.toolbarButtonPx + cfg.toolbarGripPx;
+    }
+
+    private float cross() {
+        return collapsed
+                ? Math.max(0, cfg.toolbarButtonPx - 2 * cfg.toolbarCollapsedPaddingPx)
+                : cfg.toolbarButtonPx;
     }
 
     private List<Item> visibleDefs() {
@@ -398,12 +404,13 @@ public final class Toolbar implements TouchRouter.Claim {
         final float l = left(), t = top();
         float x = l, y = t;
         final boolean horizontal = edge == Edge.TOP || edge == Edge.BOTTOM;
+        final float across = cross();
         for (Item d : visibleDefs()) {
             if (horizontal) {
-                items.add(new Bounds(d, x, y, x + cfg.toolbarButtonPx, y + cfg.toolbarButtonPx));
+                items.add(new Bounds(d, x, y, x + cfg.toolbarButtonPx, y + across));
                 x += cfg.toolbarButtonPx;
             } else {
-                items.add(new Bounds(d, x, y, x + cfg.toolbarButtonPx, y + cfg.toolbarButtonPx));
+                items.add(new Bounds(d, x, y, x + across, y + cfg.toolbarButtonPx));
                 y += cfg.toolbarButtonPx;
             }
         }

@@ -250,13 +250,13 @@ public final class Chrome {
         if (joystick.mode() == Joystick.Mode.ORIGIN) {
             panel.setColor(joystick.repositioning() ? 0x664a5a70 : 0x40151a20);
             c.drawCircle(bx, by, br, panel);
-            marker.setColor(joystick.panning() ? 0xffffffff
-                    : joystick.repositioning() ? 0xccffffff : 0x99ffffff);
-            marker.setStrokeWidth(cfg.dp(1.5f));
-            final float arm = br * 0.55f;
-            c.drawLine(bx - arm, by, bx + arm, by, marker);
-            c.drawLine(bx, by - arm, bx, by + arm, marker);
-            marker.setStrokeWidth(1f);
+            final KeyIcons.Icon glyph = KeyIcons.of(KeyIcons.ORIGIN);
+            if (glyph != null) {
+                final float size = br * 1.15f;
+                drawIcon(c, glyph, bx - size / 2f, by - size / 2f, size,
+                        joystick.panning() ? 0xffffffff
+                                : joystick.repositioning() ? 0xccffffff : 0x99ffffff);
+            }
             return;
         }
         final float kr = joystick.knobRadius();

@@ -16,10 +16,9 @@ import org.junit.Test;
 import java.util.List;
 
 /**
- * The toolbar: four buttons and a grip on the left edge of the harness's
+ * The toolbar: three buttons and a grip on the left edge of the harness's
  * 2400×1080 view at density 2.625, so a button is 115.5 px (44 dp) square, the
- * grip is 63 px (24 dp), and the whole column is 525 px: the 200 dp the
- * platform will give back per edge.
+ * grip is 63 px (24 dp), and the whole column is 409.5 px.
  */
 public class ToolbarTest {
 
@@ -240,8 +239,8 @@ public class ToolbarTest {
     // ---- the item list is the caller's -------------------------------------
 
     /**
-     * A shorter list is how a view-only session offers three buttons rather than
-     * four greyed ones, and a single item checks that nothing assumes four.
+     * A shorter list is how a view-only session offers fewer buttons rather than
+     * greyed ones, and a single item checks that nothing assumes a fixed count.
      */
     @Test
     public void aListOfOneWorks() {
@@ -271,6 +270,27 @@ public class ToolbarTest {
         h.down(0, q[0], q[1]).up(0);
         assertEquals(List.of("toolbar mode"), h.toolbarTaps);
         assertTrue("an action collapses the menu again", h.toolbar.collapsed());
+    }
+
+    @Test
+    public void aCollapsedToolbarShrinksAcrossItsEdge() {
+        final Harness h = bar();
+        h.toolbar.setCollapsed(true);
+        final float inset = h.cfg.toolbarCollapsedPaddingPx;
+        assertEquals("along the left edge the height stays the button size",
+                h.cfg.dp(44), h.toolbar.height(), 0.01f);
+        assertEquals("the collapsed width loses its inner padding",
+                h.cfg.dp(44) - 2 * inset, h.toolbar.width(), 0.01f);
+        assertEquals(0f, h.toolbar.left(), 0.01f);
+        assertEquals(h.toolbar.width(), h.toolbar.items().get(0).width(), 0.01f);
+
+        h.toolbar.setEdge(Toolbar.Edge.TOP);
+        assertEquals("along the top edge the width stays the button size",
+                h.cfg.dp(44), h.toolbar.width(), 0.01f);
+        assertEquals("the collapsed height loses its inner padding",
+                h.cfg.dp(44) - 2 * inset, h.toolbar.height(), 0.01f);
+        assertEquals(0f, h.toolbar.top(), 0.01f);
+        assertEquals(h.toolbar.height(), h.toolbar.items().get(0).height(), 0.01f);
     }
 
     /** Hidden, it claims nothing: the touch belongs to the desktop again. */

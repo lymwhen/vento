@@ -223,7 +223,7 @@ public class RemoteTouchTest {
 
     private void useDelayedFirstFinger(FakeScheduler scheduler) {
         remote = new RemoteTouch(strict, zoomSink,
-                (dx, dy) -> pan.add(dx + "," + dy), scheduler, 80);
+                (dx, dy) -> pan.add(dx + "," + dy), scheduler, 80, 8);
         router = new TouchRouter(remote);
         router.addClaim(strict);
     }
@@ -240,6 +240,20 @@ public class RemoteTouchTest {
                 desktop.log.isEmpty());
         assertTrue(remote.localMulti());
         assertTrue(zoom.contains("began"));
+    }
+
+    @Test
+    public void smallMovementWithinSlopKeepsTheFirstContactPending() {
+        final FakeScheduler scheduler = new FakeScheduler();
+        useDelayedFirstFinger(scheduler);
+        down(0, 400, 300);
+        move(0, 402, 301);
+        assertTrue("jitter must not send the first contact", desktop.log.isEmpty());
+        down(1, 600, 300);
+        scheduler.advance(100);
+        assertTrue("the second finger drops the pending first contact",
+                desktop.log.isEmpty());
+        assertTrue(remote.localMulti());
     }
 
     @Test

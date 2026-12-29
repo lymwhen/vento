@@ -302,7 +302,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 (dx, dy) -> {
                     viewport.panBy(dx, dy);
                     invalidate();
-                }, scheduler, cfg.rtFirstFingerDelayMs);
+                }, scheduler, cfg.rtFirstFingerDelayMs, cfg.rtFirstFingerSlopPx);
         modes = new TouchModes(gestures, remoteTouch);
         modes.setListener(mode -> host.touchModeChanged(mode));
         joystickLandscape = isLandscape();

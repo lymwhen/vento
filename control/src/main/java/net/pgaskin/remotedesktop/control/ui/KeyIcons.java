@@ -113,7 +113,7 @@ final class KeyIcons {
             case GRIP -> new Icon(grip(), 0.09f);
             case MODE -> new Icon(mode(), 0.09f);
             case JOYSTICK -> new Icon(joystick(), 0.09f);
-            case ORIGIN -> new Icon(origin(), 0.09f);
+            case ORIGIN -> new Icon(origin(), 0f);
             case ZOOM_IN -> new Icon(zoom(true), 0.09f);
             case ZOOM_OUT -> new Icon(zoom(false), 0.09f);
             case ZOOM_FIT -> new Icon(zoomFit(), 0.09f);
@@ -352,19 +352,21 @@ final class KeyIcons {
         return p;
     }
 
-    /** A ring with a centre dot and four ticks: the fixed pan origin. */
+    /** An open hand: the fixed pan origin, which grabs and drags the picture. */
     private static Path origin() {
         final Path p = new Path();
-        p.addCircle(0.50f, 0.50f, 0.34f, Path.Direction.CW);
-        p.addCircle(0.50f, 0.50f, 0.10f, Path.Direction.CW);
-        p.moveTo(0.50f, 0.04f);
-        p.lineTo(0.50f, 0.14f);
-        p.moveTo(0.50f, 0.86f);
-        p.lineTo(0.50f, 0.96f);
-        p.moveTo(0.04f, 0.50f);
-        p.lineTo(0.14f, 0.50f);
-        p.moveTo(0.86f, 0.50f);
-        p.lineTo(0.96f, 0.50f);
+        p.addRoundRect(new RectF(0.30f, 0.42f, 0.80f, 0.94f),
+                0.14f, 0.14f, Path.Direction.CW);
+        p.addRoundRect(new RectF(0.34f, 0.16f, 0.43f, 0.54f),
+                0.05f, 0.05f, Path.Direction.CW);
+        p.addRoundRect(new RectF(0.46f, 0.08f, 0.55f, 0.54f),
+                0.05f, 0.05f, Path.Direction.CW);
+        p.addRoundRect(new RectF(0.58f, 0.12f, 0.67f, 0.54f),
+                0.05f, 0.05f, Path.Direction.CW);
+        p.addRoundRect(new RectF(0.70f, 0.22f, 0.79f, 0.54f),
+                0.05f, 0.05f, Path.Direction.CW);
+        p.addRoundRect(new RectF(0.10f, 0.48f, 0.34f, 0.58f),
+                0.05f, 0.05f, Path.Direction.CW);
         return p;
     }
 

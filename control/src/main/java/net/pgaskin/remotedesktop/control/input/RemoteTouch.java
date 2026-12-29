@@ -29,6 +29,7 @@ public final class RemoteTouch implements TouchRouter.Listener {
     private final Pan pan;
     private final Scheduler scheduler;
     private final long firstFingerDelayMs;
+    private final float firstFingerSlopPx;
 
     private boolean pending;
     private int pendingId;
@@ -52,16 +53,23 @@ public final class RemoteTouch implements TouchRouter.Listener {
     private float lastMidX, lastMidY;
 
     public RemoteTouch(StrictTouch strict, ZoomSink zoom, Pan pan) {
-        this(strict, zoom, pan, null, 0);
+        this(strict, zoom, pan, null, 0, 0);
     }
 
     public RemoteTouch(StrictTouch strict, ZoomSink zoom, Pan pan,
                        Scheduler scheduler, long firstFingerDelayMs) {
+        this(strict, zoom, pan, scheduler, firstFingerDelayMs, 0);
+    }
+
+    public RemoteTouch(StrictTouch strict, ZoomSink zoom, Pan pan,
+                       Scheduler scheduler, long firstFingerDelayMs,
+                       float firstFingerSlopPx) {
         this.strict = strict;
         this.zoom = zoom;
         this.pan = pan;
         this.scheduler = scheduler;
         this.firstFingerDelayMs = Math.max(0, firstFingerDelayMs);
+        this.firstFingerSlopPx = Math.max(0, firstFingerSlopPx);
     }
 
     public StrictTouch strict() {
@@ -201,6 +209,13 @@ public final class RemoteTouch implements TouchRouter.Listener {
         ys[slot] = y;
         if (!localMulti) {
             if (pending && id == pendingId) {
+                final float dx = x - pendingX;
+                final float dy = y - pendingY;
+                if (dx * dx + dy * dy <= firstFingerSlopPx * firstFingerSlopPx) {
+                    pendingX = x;
+                    pendingY = y;
+                    return;
+                }
                 flushPending();
             }
             strict.touchMoved(id, prevX, prevY, x, y, t);
