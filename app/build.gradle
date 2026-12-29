@@ -56,6 +56,15 @@ android {
         disable 'TypographyDashes'
     }
 
+    signingConfigs {
+        release {
+            storeFile = file(System.getenv("RUNNER_TEMP") + "/release.jks")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
@@ -66,6 +75,7 @@ android {
             // Otherwise the git HEAD is stamped into the APK, so the same
             // sources at two commits differ.
             vcsInfo.include = false
+            signingConfig = signingConfigs.release
         }
     }
 
