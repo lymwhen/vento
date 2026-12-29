@@ -495,7 +495,7 @@ public class ViewportTest {
      * pushed inside the content rect, not centred in the content rect as the
      * original does. On this axis there is no clamp to hold the picture still,
      * so centring in the content rect would move the whole desktop by half of
-     * every inset that appears, such as the mouse overlay.
+     * every inset that appears, such as the extension keyboard.
      */
     @Test
     public void aDesktopSmallerThanTheWindowIsCentredInTheViewAndPushedInside() {

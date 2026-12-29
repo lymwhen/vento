@@ -12,10 +12,10 @@ package net.pgaskin.remotedesktop.control.input;
  * connection.
  *
  * <p>A mode says nothing about the <em>controls</em> (the toolbar, the tap
- * regions, the mouse overlay, the extension keyboard, a physical mouse or
- * keyboard). Those live above this choice and work with any mode: the overlay
- * and the row claim their pointers in {@link TouchRouter} before a mode ever
- * sees them, and the toolbar's buttons are its own pointers.
+ * regions, the extension keyboard, the pan control, a physical mouse or
+ * keyboard). Those live above this choice and work with any mode: the controls
+ * claim their pointers in {@link TouchRouter} before a mode ever sees them, and
+ * the toolbar's buttons are its own pointers.
  */
 public enum TouchMode {
 

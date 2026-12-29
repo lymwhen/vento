@@ -62,7 +62,6 @@ final class KeyIcons {
     static final String DISCONNECT = "disconnect";
     static final String INFO = "info";
     static final String KEYBOARD = "keyboard";
-    static final String MOUSE = "mouse";
     static final String GRIP = "grip";
     static final String MODE = "mode";
     static final String JOYSTICK = "joystick";
@@ -111,7 +110,6 @@ final class KeyIcons {
             case DISCONNECT -> new Icon(disconnect(), 0.09f);
             case INFO -> new Icon(info(), 0.09f);
             case KEYBOARD -> new Icon(keyboard(), 0.09f);
-            case MOUSE -> new Icon(mouse(), 0.09f);
             case GRIP -> new Icon(grip(), 0.09f);
             case MODE -> new Icon(mode(), 0.09f);
             case JOYSTICK -> new Icon(joystick(), 0.09f);
@@ -318,16 +316,6 @@ final class KeyIcons {
         }
         p.moveTo(0.30f, 0.62f);
         p.lineTo(0.70f, 0.62f);
-        return p;
-    }
-
-    /** A mouse: an outline with a wheel in the top of it. */
-    private static Path mouse() {
-        final Path p = new Path();
-        final RectF r = new RectF(0.28f, 0.06f, 0.72f, 0.94f);
-        p.addRoundRect(r, 0.22f, 0.22f, Path.Direction.CW);
-        p.moveTo(0.50f, 0.22f);
-        p.lineTo(0.50f, 0.38f);
         return p;
     }
 

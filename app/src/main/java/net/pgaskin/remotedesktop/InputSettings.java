@@ -17,9 +17,7 @@ import java.util.function.Function;
  *
  * <p>{@link Config} has about ninety fields and nearly all of them are
  * reverse-engineered constants for comparison against RealVNC Viewer, not user
- * settings. Offered here are the ones that are a matter of preference, plus
- * the four scroll bar numbers, which can only be judged against a document
- * that really scrolls.
+ * settings. Offered here are the ones that are a matter of preference.
  *
  * <p>The table is read twice: once to build the screen and once to build a
  * {@link Config}, so every preference shown has an effect. The same idea as
@@ -109,20 +107,6 @@ public final class InputSettings {
             number("mouseWheelStep", "Physical mouse wheel step",
                     "Wheel detents per scroll event sent. Increase for high-resolution wheels.",
                     c -> c.mouseWheelStep, (c, v) -> c.mouseWheelStep = v),
-            number("overlayWheelTicksPerClick", "Scroll bar gearing (ticks per click)",
-                    "Ticks between scroll events at rate 1, scaling down towards the ends of the bar.",
-                    c -> c.overlayWheelTicksPerClick, (c, v) -> c.overlayWheelTicksPerClick = v),
-            number("overlayWheelMaxRate", "Scroll bar maximum rate (clicks per tick)",
-                    "Scroll rate at the ends of the bar, scaling to zero at the middle.",
-                    c -> c.overlayWheelMaxRate, (c, v) -> c.overlayWheelMaxRate = v),
-            number("overlayWheelTickMs", "Scroll bar tick (ms)",
-                    "Interval the two settings above are counted in.",
-                    c -> (float) c.overlayWheelTickMs,
-                    (c, v) -> c.overlayWheelTickMs = (long) (float) v),
-            number("overlayWheelStartDelayTicks", "Scroll bar repeat delay (ticks)",
-                    "Ticks before the first scroll event repeats, so a tap is a single scroll.",
-                    c -> (float) c.overlayWheelStartDelayTicks,
-                    (c, v) -> c.overlayWheelStartDelayTicks = (int) (float) v),
             number("tp.pointerSpeed", "Touchpad pointer speed",
                     "Multiplier for touchpad pointer movement (0.25 to 3.00).",
                     c -> c.padSpeed, (c, v) -> c.padSpeed = clamp(v, 0.25f, 3.0f)),

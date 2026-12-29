@@ -15,7 +15,7 @@ ToRDP 是基于 [vento](https://github.com/pgaskin/vento) 代码库独立演进�
 ## 仓库结构
 
 - `app/` — Android 应用：首页、连接编辑、会话 Activity、设置、剪贴板、镜像与绘制。
-- `control/` — 纯 Java 输入栈与控件（JVM 单元测试）：`TouchRouter`、`TouchMode`/`TouchModes`、`StrictTouch`、`Contacts`、`Viewport`、`CursorController`、工具栏、鼠标覆盖层、扩展键盘与物理输入。
+- `control/` — 纯 Java 输入栈与控件（JVM 单元测试）：`TouchRouter`、`TouchMode`/`TouchModes`、`StrictTouch`、`Contacts`、`Viewport`、`CursorController`、工具栏、扩展键盘与物理输入。
 - `backends/api/` — `Backend` trait、事件、选项、catalog 与 C vtable 适配。
 - `backends/runtime/` — 协议运行时、TLS、媒体解码/转换/音频队列。
 - `backends/modules/freerdp/` — FreeRDP 适配 crate、C shim（`freerdp_session.c`）、H.264 与 rdpsnd 桥接、Android provider。
@@ -29,17 +29,17 @@ ToRDP 是基于 [vento](https://github.com/pgaskin/vento) 代码库独立演进�
 
 `TouchMode` 当前有 `TOUCH`（RT）与 `TOUCHPAD`（TP）两个值。`TouchModes` 是 `TouchRouter` 唯一的 `TouchRouter.Listener`，负责把事件分发给当前模式，并在画面触点组结束后应用待切换的模式；它也是后续新增模式的接入点。
 
-- **RT（`TOUCH`）**：`RemoteTouch` 包装 `StrictTouch`。单指立即透传到 RDPEI；默认关闭远端多指时，第二指落下立即取消远端活动触点并交给本地视口缩放/平移，三指暂停变换，剩一指不恢复远端；开启远端多指后所有手指完整透传。RT 没有鼠标回退路径。
+- **RT（`TOUCH`）**：`RemoteTouch` 包装 `StrictTouch`。默认 RT 下首指先暂存最多 80 ms，等待可能的第二指；窗口内第二指落下则丢弃首指并交给本地视口缩放/平移，窗口到期、移动或抬起才提交首指。默认关闭远端多指时，第二指落下立即取消已提交的远端活动触点，三指暂停变换，剩一指不恢复远端；开启远端多指后所有手指完整透传。RT 没有鼠标回退路径。
 - **TP（`TOUCHPAD`）**：`GestureRecognizer` 实现相对移指、轻点/双击/左键拖动、长按与双指右击、双指滚动/捏合、指针加速与惯性滚动，通过 `CursorController` 发送鼠标事件，不发送 RDPEI 触点。
-- **画面移动控件**：`Joystick` 作为 `TouchRouter.Claim` 在触摸模式之前抢占自己的触点，只平移本地视口；支持摇杆与原点两种模式、自动/显示/关闭、双击换位与横竖屏位置记忆。摇杆恒速推动，原点按手指位移一比一拖动且自身不随拖动移动。
-- **工具栏与虚拟按键条**：`Toolbar` 默认收起为单个模式图标，展开后提供模式、远端多指、键盘、移动方式（摇杆/原点）、鼠标覆盖层、信息与断开，拖动时跟手、松手后吸附最近边缘；`ExtensionKeyboard.virtualKeys()` 提供设计文档中的虚拟按键条，IME/关闭固定在右侧，不随左侧按键滚动。
+- **画面移动控件**：`Joystick` 作为 `TouchRouter.Claim` 在触摸模式之前抢占自己的触点，只平移本地视口；支持摇杆与原点两种模式、自动/显示/关闭、双击换位与横竖屏位置记忆。摇杆恒速推动；原点为与摇杆基座同尺寸的圆片加十字标，按手指位移一比一拖动且自身不随拖动移动。
+- **工具栏与虚拟按键条**：`Toolbar` 默认收起为单个模式图标，展开后提供模式、远端多指、键盘、移动方式（摇杆/原点）、信息与断开，拖动时跟手、松手后吸附最近边缘并紧贴屏幕边缘；`ExtensionKeyboard.virtualKeys()` 提供设计文档中的虚拟按键条，IME/关闭固定在右侧，不随左侧按键滚动。
 
 `StrictTouch` 是 RDPEI 模式：
 
 - **无客户端手势**：`StrictTouch` 与 `Contacts` 中没有阈值或定时器。手指按下/移动/抬起对应 `DOWN`/`MOTION`/`UP`，取消的触摸流对应 `CANCEL`。
 - **坐标**：屏幕坐标在事件入口经 `Viewport` 转换并向下取整一次；FreeRDP shim 再将其钳位到桌面范围。
 - **工具栏**：工具栏在 `TouchRouter` 中先被抢占，不会进入触摸通道，因此工具栏点击不会变成触点。
-- **通道状态**：`Contacts` 有四种状态：`UNAVAILABLE`、`INITIALIZING`、`READY`、`PAUSED`。只有 `READY` 才发送触点；暂停时冻结触点，恢复时补发欠下的闭合；通道丢失时取消触点并清空记录。
+- **通道状态**：`Contacts` 有四种状态：`UNAVAILABLE`、`INITIALIZING`、`READY`、`PAUSED`。只有 `READY` 才发送触点；暂停时冻结触点，恢复时补发欠下的闭合；通道丢失时取消触点并清空记录。连接后仅在通道已就绪且实际变为不可用时提示，暂停状态不弹 Toast。
 - **容量**：最多 10 个触点（`FREERDP_MAX_TOUCH_CONTACTS`）。超出上限的手指被丢弃并上报 `OVERFULL`。
 - **无鼠标回退**：`StrictTouch.Desktop` 没有按键、滚轮或光标方法。FreeRDP shim 直接调用 `RdpeiClientContext.TouchBegin/TouchUpdate/TouchEnd/TouchCancel`，而不是 `freerdp_client_handle_touch`——后者在 RDPEI 缺失时会模拟鼠标。
 

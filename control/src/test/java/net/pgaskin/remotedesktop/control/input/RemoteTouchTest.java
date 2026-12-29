@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import net.pgaskin.remotedesktop.control.harness.FakeScheduler;
 import net.pgaskin.remotedesktop.control.harness.FakeTouchDesktop;
 
 import org.junit.Before;
@@ -22,6 +23,7 @@ public class RemoteTouchTest {
     private StrictTouch strict;
     private RemoteTouch remote;
     private TouchRouter router;
+    private ZoomSink zoomSink;
     private final List<String> zoom = new ArrayList<>();
     private final List<String> pan = new ArrayList<>();
 
@@ -40,7 +42,7 @@ public class RemoteTouchTest {
         }, new Contacts.Events() {
         });
         strict.setChannel(Contacts.READY);
-        final ZoomSink z = new ZoomSink() {
+        zoomSink = new ZoomSink() {
             @Override
             public void zoomBegan() {
                 zoom.add("began");
@@ -66,7 +68,7 @@ public class RemoteTouchTest {
                 zoom.add("centre " + x + "," + y);
             }
         };
-        remote = new RemoteTouch(strict, z, (dx, dy) -> pan.add(dx + "," + dy));
+        remote = new RemoteTouch(strict, zoomSink, (dx, dy) -> pan.add(dx + "," + dy));
         router = new TouchRouter(remote);
         router.addClaim(strict);
         desktop.clear();
@@ -217,5 +219,71 @@ public class RemoteTouchTest {
         assertEquals(List.of("down 0 200,150", "cancel 0 200,150"), desktop.log);
         assertFalse(remote.active());
         assertEquals(0, strict.contacts().active());
+    }
+
+    private void useDelayedFirstFinger(FakeScheduler scheduler) {
+        remote = new RemoteTouch(strict, zoomSink,
+                (dx, dy) -> pan.add(dx + "," + dy), scheduler, 80);
+        router = new TouchRouter(remote);
+        router.addClaim(strict);
+    }
+
+    @Test
+    public void secondFingerWithinTheGraceWindowNeverSendsTheFirstContact() {
+        final FakeScheduler scheduler = new FakeScheduler();
+        useDelayedFirstFinger(scheduler);
+        down(0, 400, 300);
+        assertTrue("the first contact waits for a possible second finger", desktop.log.isEmpty());
+        down(1, 600, 300);
+        scheduler.advance(100);
+        assertTrue("the first contact is dropped before it reaches the far end",
+                desktop.log.isEmpty());
+        assertTrue(remote.localMulti());
+        assertTrue(zoom.contains("began"));
+    }
+
+    @Test
+    public void firstFingerIsSentWhenTheGraceWindowExpires() {
+        final FakeScheduler scheduler = new FakeScheduler();
+        useDelayedFirstFinger(scheduler);
+        down(0, 400, 300);
+        scheduler.advance(80);
+        assertEquals(List.of("down 0 200,150"), desktop.log);
+        move(0, 420, 320);
+        up(0, 420, 320);
+        assertEquals(List.of("down 0 200,150", "move 0 210,160", "up 0 210,160"), desktop.log);
+    }
+
+    @Test
+    public void movingBeforeTheGraceWindowSendsTheFirstContactImmediately() {
+        final FakeScheduler scheduler = new FakeScheduler();
+        useDelayedFirstFinger(scheduler);
+        down(0, 400, 300);
+        move(0, 420, 320);
+        assertEquals(List.of("down 0 200,150", "move 0 210,160"), desktop.log);
+        scheduler.advance(100);
+        assertEquals("the timer does not send a second down",
+                List.of("down 0 200,150", "move 0 210,160"), desktop.log);
+    }
+
+    @Test
+    public void liftingBeforeTheGraceWindowSendsTheTap() {
+        final FakeScheduler scheduler = new FakeScheduler();
+        useDelayedFirstFinger(scheduler);
+        down(0, 400, 300);
+        up(0, 400, 300);
+        assertEquals(List.of("down 0 200,150", "up 0 200,150"), desktop.log);
+        scheduler.advance(100);
+        assertEquals(List.of("down 0 200,150", "up 0 200,150"), desktop.log);
+    }
+
+    @Test
+    public void cancellingBeforeTheGraceWindowDropsTheFirstContact() {
+        final FakeScheduler scheduler = new FakeScheduler();
+        useDelayedFirstFinger(scheduler);
+        down(0, 400, 300);
+        remote.cancelAll(1010);
+        scheduler.advance(100);
+        assertTrue(desktop.log.isEmpty());
     }
 }

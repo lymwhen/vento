@@ -33,13 +33,11 @@ import net.pgaskin.remotedesktop.backend.Monitor;
 import net.pgaskin.remotedesktop.control.CursorController;
 import net.pgaskin.remotedesktop.control.Viewport;
 import net.pgaskin.remotedesktop.control.input.AndroidScheduler;
-import net.pgaskin.remotedesktop.control.input.Button;
 import net.pgaskin.remotedesktop.control.input.Config;
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
 import net.pgaskin.remotedesktop.control.input.GestureRecognizer;
 import net.pgaskin.remotedesktop.control.input.Joystick;
 import net.pgaskin.remotedesktop.control.input.KeySink;
-import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
 import net.pgaskin.remotedesktop.control.input.RemoteTouch;
@@ -77,7 +75,7 @@ import java.util.Set;
 @SuppressLint("ViewConstructor")
 public final class SessionView extends View implements ZoomSink, CursorController.Listener,
         CursorController.PointerSink, Backend.Listener, KeySink,
-        MouseOverlay.Listener, ExtensionKeyboard.Listener, Toolbar.Listener,
+        ExtensionKeyboard.Listener, Toolbar.Listener,
         PhysicalMouse.Listener, PhysicalKeyboard.Listener {
 
     public interface Host {
@@ -180,7 +178,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private final RemoteTouch remoteTouch;
     private final Joystick joystick;
     private final TouchModes modes;
-    private final MouseOverlay overlay;
     private final ExtensionKeyboard keyboard;
     private TextInput textInput;
     private final Toolbar toolbar;
@@ -215,8 +212,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * applied.
      */
     private int[] windowEdges = {-1, -1, -1, -1};
-    /** The display cutout's own insets, to leave the notch side flush. */
-    private int[] windowCutout = {0, 0, 0, 0};
     /** The toolbar's box, handed back to the system: see {@link #applyGestureExclusion}. */
     private final android.graphics.Rect exclusion = new android.graphics.Rect();
     private final android.graphics.Rect second = new android.graphics.Rect();
@@ -307,7 +302,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 (dx, dy) -> {
                     viewport.panBy(dx, dy);
                     invalidate();
-                });
+                }, scheduler, cfg.rtFirstFingerDelayMs);
         modes = new TouchModes(gestures, remoteTouch);
         modes.setListener(mode -> host.touchModeChanged(mode));
         joystickLandscape = isLandscape();
@@ -322,24 +317,19 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         joystick.setPosition(AppSettings.joystickX(ctx, joystickLandscape),
                 AppSettings.joystickY(ctx, joystickLandscape));
         router = new TouchRouter(modes);
-        // Its own button source, so a tap on the touchpad during an
-        // overlay-held drag cannot release what the overlay is holding.
-        overlay = new MouseOverlay(cfg, cursor.newButtonSource(), scheduler);
-        router.addClaim(overlay);
         keyboard = new ExtensionKeyboard(cfg, this, scheduler, keyList(ctx));
         keyboard.setFixedKeys(ExtensionKeyboard.virtualFixedKeys());
         router.addClaim(keyboard);
-        // The three helpers the callbacks below delegate to, built before the
-        // overlay and keyboard listeners are set: measuring the row counts as a
-        // change to it, and Chrome measures it when attached, so a change
-        // notification arrives during this constructor.
-        softInput = new SoftInput(this, keyboard, overlay, () -> {
+        // The helpers the callbacks below delegate to, built before the keyboard
+        // listener is set: measuring the row counts as a change to it, and Chrome
+        // measures it when attached, so a change notification arrives during this
+        // constructor.
+        softInput = new SoftInput(this, keyboard, () -> {
             syncToolbarState();
             applyInsets();
         });
         paste = new PasteTyper(this, scheduler, host::confirmPaste, host::nothingToPaste);
         follower = new WindowFollower(backend);
-        overlay.setListener(this);
         keyboard.setListener(this);
         toolbar = new Toolbar(cfg);
         toolbar.setItems(Toolbar.session());
@@ -370,9 +360,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // band. See StrictTouch#claimTouch for why a band is claimed rather than
         // dropped, and StrictTouch#setActive for why the mode has to say so.
         router.addClaim(touch.mode());
-        // A third button source, for the same reason the overlay has its own: a
-        // mouse holding LEFT while a finger taps the touchpad must not have its
-        // button released by the tap's 250 ms click window.
+        // Its own button source: a mouse holding LEFT while a finger taps the
+        // touchpad must not have its button released by the tap's 250 ms click
+        // window.
         mouse = new PhysicalMouse(cfg, cursor.newButtonSource());
         mouse.setListener(this);
         keys = new PhysicalKeyboard(this);
@@ -386,7 +376,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         syncToolbarState();
         clipboard = new SessionClipboard(ctx, backend::clipboardToRemote);
         hud = new SessionHud(cfg, backend, clipboard, cursor, viewport,
-                overlay, keyboard, mouse, keys);
+                keyboard, mouse, keys);
         // vento: the channel's state on the debug line, from the same place the
         // screen reads it, so what a user sees and what the mode sends cannot differ.
         hud.setTouch(touch::state, touch::notice);
@@ -778,7 +768,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         viewport.setViewSize(w, h);
         modes.setViewSize(w, h);
         joystick.setViewSize(w, h);
-        overlay.setViewSize(w, h);
         keyboard.setViewSize(w, h);
         toolbar.setViewSize(w, h);
         final boolean landscape = isLandscape();
@@ -842,11 +831,14 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             return true;
         }
         // Tapping outside the expanded menu closes it without sending the tap
-        // to the desktop.
+        // to the desktop. A tap on the pan control still reaches it, so the
+        // first tap of a double-tap is not swallowed by the collapsing menu.
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && toolbar.expanded()
                 && !toolbar.contains(ev.getX(), ev.getY())) {
             toolbar.collapse();
-            return true;
+            if (!joystick.contains(ev.getX(), ev.getY())) {
+                return true;
+            }
         }
         return router.onTouchEvent(ev);
     }
@@ -1077,11 +1069,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
         final int[] edges = windowEdges(insets);
-        final int[] cutout = cutoutEdges(insets);
-        boolean changed = !Arrays.equals(edges, windowEdges)
-                || !Arrays.equals(cutout, windowCutout);
+        boolean changed = !Arrays.equals(edges, windowEdges);
         windowEdges = edges;
-        windowCutout = cutout;
         // Not short-circuiting: the IME is checked whatever the edges did.
         changed |= softInput.imeInsets(insets);
         if (changed) {
@@ -1117,12 +1106,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         };
     }
 
-    private static int[] cutoutEdges(WindowInsets insets) {
-        final android.graphics.Insets c = insets.getInsetsIgnoringVisibility(
-                WindowInsets.Type.displayCutout());
-        return new int[]{c.left, c.top, c.right, c.bottom};
-    }
-
     /**
      * Zero for a corner this window does not have (a square display, or a
      * split screen half that does not reach it).
@@ -1130,15 +1113,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private static int cornerRadius(WindowInsets insets, int position) {
         final RoundedCorner corner = insets.getRoundedCorner(position);
         return corner == null ? 0 : corner.getRadius();
-    }
-
-    // ---- MouseOverlay.Listener ---------------------------------------------
-
-    @Override
-    public void overlayChanged() {
-        modes.setExternalButtonHeld((overlay.heldMask() & Button.DRAG_MASK) != 0);
-        softInput.overlayChanged();
-        invalidate();
     }
 
     // ---- ExtensionKeyboard.Listener ----------------------------------------
@@ -1222,9 +1196,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     }
 
     /**
-     * Set the area the viewport clamps to, excluding whatever the overlay or the
-     * keyboard covers. Through the cursor rather than the viewport directly,
-     * because the desktop must not jump when a widget appears over it (see
+     * Set the area the viewport clamps to, excluding whatever the keyboard
+     * covers. Through the cursor rather than the viewport directly, because the
+     * desktop must not jump when a widget appears over it (see
      * {@link CursorController#setInsets}).
      */
     private void applyInsets() {
@@ -1232,29 +1206,19 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         final int edgeTop = Math.max(0, windowEdges[1]);
         final int edgeRight = Math.max(0, windowEdges[2]);
         final int edgeBottom = Math.max(0, windowEdges[3]);
-        final int right = (int) overlay.insetRightPx();
-        int bottom = (int) Math.max(overlay.insetBottomPx(), keyboard.insetBottomPx());
+        int bottom = (int) keyboard.insetBottomPx();
         // The IME on its own, in case it outlives the row that requested it.
         bottom = Math.max(bottom, softInput.imeHeight());
         // Nothing insets the left or the top, so those margins are the full
         // edge size. Set before the insets so that the re-clamp setInsets ends
         // with comes last; a margin that changed alone re-clamps by itself.
         viewport.setPanMargins(panMargin(edgeLeft, 0), panMargin(edgeTop, 0),
-                panMargin(edgeRight, right), panMargin(edgeBottom, bottom));
-        cursor.setInsets(0, 0, right, bottom);
-        // The toolbar floats over the picture, so it is not inset like the
-        // desktop. It sits against the screen edge itself: the rounded-corner
-        // radius in windowEdges is not a safe area for a floating control and
-        // would leave a wide gap on every side. The notch side stays flush; the
-        // other three edges keep a small margin. The keyboard still takes the
-        // bottom of the band.
-        final int margin = (int) cfg.toolbarEdgeMarginPx;
-        final int toolbarLeft = windowCutout[0] > 0 ? 0 : margin;
-        final int toolbarTop = windowCutout[1] > 0 ? 0 : margin;
-        final int toolbarRight = windowCutout[2] > 0 ? 0 : margin;
-        final int toolbarBottom = (int) keyboard.heightPx()
-                + (windowCutout[3] > 0 ? 0 : margin);
-        toolbar.setInsets(toolbarLeft, toolbarTop, toolbarRight, toolbarBottom);
+                panMargin(edgeRight, 0), panMargin(edgeBottom, bottom));
+        cursor.setInsets(0, 0, 0, bottom);
+        // The toolbar floats over the picture and sits flush against the screen
+        // edge on every side. Only the keyboard or IME takes the bottom of its
+        // band.
+        toolbar.setInsets(0, 0, 0, (int) Math.max(keyboard.heightPx(), softInput.imeHeight()));
         joystick.setInsets(0, edgeTop, 0,
                 Math.max(edgeBottom, keyboard.heightPx()));
         updateJoystickPannable();
@@ -1291,12 +1255,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         switch (name) {
             case TapRegions.DISCONNECT -> host.disconnectRequested();
             case TapRegions.INFORMATION -> host.informationRequested();
-            case TapRegions.MOUSE -> {
-                if (backend.viewOnly()) {
-                    return false;
-                }
-                softInput.toggleOverlay();
-            }
             case TapRegions.KEYBOARD -> {
                 if (backend.viewOnly()) {
                     return false;
@@ -1382,10 +1340,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     }
 
     /**
-     * A view-only session gets a shorter toolbar rather than two disabled
-     * buttons, since the keyboard and the mouse overlay are not available. The
-     * keyboard and mouse buttons show whether their widget is visible, as the
-     * key row shows an armed modifier.
+     * A view-only session gets a shorter toolbar rather than disabled buttons,
+     * since the keyboard is not available. The keyboard button shows whether its
+     * widget is visible, as the key row shows an armed modifier.
      */
     private void syncToolbarState() {
         if (backend.viewOnly()) {
@@ -1401,7 +1358,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             }
             toolbar.setItems(items);
         }
-        toolbar.setActive(TapRegions.MOUSE, overlay.visible());
         toolbar.setActive(TapRegions.KEYBOARD, keyboard.visible());
         toolbar.setActive(TapRegions.MODE, modes.mode() == TouchMode.TOUCHPAD);
         toolbar.setActive(TapRegions.REMOTE_MULTITOUCH, remoteMultitouchWanted);
@@ -1411,7 +1367,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     /**
      * A connection option this screen depends on changed. Currently only
      * view-only, which is a control on the connection panel and so can be
-     * turned on with the keyboard and the overlay open; both are then hidden
+     * turned on with the keyboard open; it is then hidden
      * ({@link SoftInput#hideAll}).
      */
     public void optionsChanged() {
@@ -1443,9 +1399,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             drawCursor(c);
         }
 
-        if (overlay.visible()) {
-            chrome.drawOverlay(c, overlay);
-        }
         if (keyboard.visible() && chrome.drawKeyboard(c, keyboard, getWidth())) {
             postInvalidateOnAnimation();
         }

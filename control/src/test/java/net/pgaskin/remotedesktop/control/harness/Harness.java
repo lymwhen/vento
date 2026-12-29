@@ -11,7 +11,6 @@ import net.pgaskin.remotedesktop.control.input.KeySink;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
 import net.pgaskin.remotedesktop.control.input.Keysym;
-import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.MouseSink;
 import net.pgaskin.remotedesktop.control.input.RegionSink;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
@@ -53,7 +52,6 @@ public final class Harness implements ZoomSink, CursorController.PointerSink, Mo
     public final GestureRecognizer gestures;
     public final TouchRouter router;
     // Each null until the matching with*() wires one in.
-    public MouseOverlay overlay;
     public ExtensionKeyboard keyboard;
     public Toolbar toolbar;
     public PhysicalMouse physicalMouse;
@@ -141,47 +139,6 @@ public final class Harness implements ZoomSink, CursorController.PointerSink, Mo
     public Harness withRegions(TapRegions r) {
         gestures.setRegions(r, this);
         return this;
-    }
-
-    /**
-     * Add the mouse overlay, visible, claiming touches that land on it. Its
-     * presses go to their own {@link CursorController} button source (the same
-     * wiring the playground uses) and are logged to {@link #mouse} with an
-     * {@code ovl} prefix so they can be told apart from the gesture layer's.
-     */
-    public Harness withOverlay() {
-        final MouseSink source = cursor.newButtonSource();
-        overlay = new MouseOverlay(cfg, new MouseSink() {
-            @Override
-            public void mouseMove(float dx, float dy) {
-                record(mouse, fmt("ovl move %.2f,%.2f", dx, dy));
-                source.mouseMove(dx, dy);
-            }
-
-            @Override
-            public void mouseDown(int mask) {
-                record(mouse, "ovl down " + Button.maskName(mask));
-                source.mouseDown(mask);
-            }
-
-            @Override
-            public void mouseUp(int mask) {
-                record(mouse, "ovl up " + Button.maskName(mask));
-                source.mouseUp(mask);
-            }
-
-        }, clock);
-        overlay.setViewSize(viewW, viewH);
-        overlay.setListener(() -> gestures.setExternalButtonHeld(
-                (overlay.heldMask() & Button.DRAG_MASK) != 0));
-        overlay.setVisible(true);
-        router.addClaim(overlay);
-        return this;
-    }
-
-    /** Overlay events only: {@code ovl down LEFT} … */
-    public List<String> overlayEvents() {
-        return only(mouse, "ovl ");
     }
 
     /**

@@ -36,13 +36,13 @@ public class ToolbarTest {
     // ---- the buttons -------------------------------------------------------
 
     @Test
-    public void theColumnIsFourButtonsAndAGripOnTheLeftEdge() {
+    public void theColumnIsThreeButtonsAndAGripOnTheLeftEdge() {
         final Harness h = bar();
-        assertEquals(4, h.toolbar.items().size());
+        assertEquals(3, h.toolbar.items().size());
         assertEquals(0f, h.toolbar.left(), 0.01f);
         assertEquals(h.cfg.dp(44), h.toolbar.right(), 0.01f);
-        assertEquals(h.cfg.dp(200), h.toolbar.bottom() - h.toolbar.top(), 0.01f);
-        for (int i = 0; i < 4; i++) {
+        assertEquals(h.cfg.dp(156), h.toolbar.bottom() - h.toolbar.top(), 0.01f);
+        for (int i = 0; i < 3; i++) {
             final Toolbar.Bounds b = h.toolbar.items().get(i);
             assertEquals(h.cfg.dp(44), b.height(), 0.01f);
             assertEquals(h.cfg.dp(44), b.width(), 0.01f);
@@ -50,7 +50,7 @@ public class ToolbarTest {
         final Toolbar.Bounds grip = h.toolbar.grip();
         assertNotNull(grip);
         assertEquals("the grip is under the buttons, away from disconnect",
-                h.toolbar.items().get(3).bottom(), grip.top(), 0.01f);
+                h.toolbar.items().get(2).bottom(), grip.top(), 0.01f);
     }
 
     /**
@@ -270,6 +270,7 @@ public class ToolbarTest {
         final float[] q = button(h, 0);
         h.down(0, q[0], q[1]).up(0);
         assertEquals(List.of("toolbar mode"), h.toolbarTaps);
+        assertTrue("an action collapses the menu again", h.toolbar.collapsed());
     }
 
     /** Hidden, it claims nothing: the touch belongs to the desktop again. */

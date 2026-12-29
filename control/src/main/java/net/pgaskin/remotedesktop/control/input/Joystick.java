@@ -219,16 +219,18 @@ public final class Joystick implements TouchRouter.Claim {
         return cfg.joystickKnobPx / 2.0f;
     }
 
-    public float originRingRadius() {
-        return cfg.originRingPx / 2.0f;
-    }
-
-    public float originDotRadius() {
-        return cfg.originDotPx / 2.0f;
-    }
-
     public float touchRadius() {
-        return (mode == Mode.ORIGIN ? cfg.originTouchPx : cfg.joystickTouchPx) / 2.0f;
+        return cfg.joystickTouchPx / 2.0f;
+    }
+
+    /** Whether a screen point is inside the control's touch hot zone. */
+    public boolean contains(float x, float y) {
+        if (!visible() || viewW <= 0 || viewH <= 0) {
+            return false;
+        }
+        final float dx = x - baseX();
+        final float dy = y - baseY();
+        return dx * dx + dy * dy <= touchRadius() * touchRadius();
     }
 
     public boolean repositioning() {
@@ -257,12 +259,7 @@ public final class Joystick implements TouchRouter.Claim {
 
     @Override
     public boolean claimTouch(int id, float x, float y, long t) {
-        if (!visible() || viewW <= 0 || viewH <= 0) {
-            return false;
-        }
-        final float dx = x - baseX();
-        final float dy = y - baseY();
-        if (dx * dx + dy * dy > touchRadius() * touchRadius()) {
+        if (!contains(x, y)) {
             return false;
         }
         if (activeId != NONE) {

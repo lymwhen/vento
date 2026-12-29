@@ -27,7 +27,6 @@ import java.util.Map;
  */
 public class SuspendTest {
 
-    private static final float[] OVERLAY_LEFT = {400, 1000};
     /** The extension keyboard's Ctrl, at the harness's geometry. */
     private static final float KBD_CTRL_X = 150, KBD_ROW_Y = 1000;
 
@@ -65,18 +64,6 @@ public class SuspendTest {
         h.suspend();
         assertEquals(0, h.cursor.buttons());
         assertEquals(0, h.gestures.downCount());
-    }
-
-    /** The overlay's hold is the other producer of a button mask. */
-    @Test
-    public void theOverlaysHeldButtonIsReleased() {
-        final Harness h = Harness.improved().withOverlay().reset();
-        h.down(0, OVERLAY_LEFT[0], OVERLAY_LEFT[1]);
-        assertEquals(1, h.cursor.buttons());
-
-        h.suspend();
-        assertEquals(List.of("ovl down LEFT", "ovl up LEFT"), h.overlayEvents());
-        assertEquals(0, h.cursor.buttons());
     }
 
     /**
@@ -118,16 +105,12 @@ public class SuspendTest {
 
     @Test
     public void theStackStillWorksAfterwards() {
-        final Harness h = Harness.improved().withOverlay();
+        final Harness h = Harness.improved();
         h.down(0, 500, 500).move(0, 600, 500);
         h.suspend().reset();
 
         h.tap(700, 500);
         assertEquals(List.of("down LEFT", "up LEFT"), h.buttonEvents());
-
-        h.reset();
-        h.down(0, OVERLAY_LEFT[0], OVERLAY_LEFT[1]).up(0);
-        assertEquals(List.of("ovl down LEFT", "ovl up LEFT"), h.overlayEvents());
     }
 
     /** The keyboard is the other half of that, tested on its own: the two
@@ -149,7 +132,7 @@ public class SuspendTest {
      */
     @Test
     public void anIdleSuspendIsSilent() {
-        final Harness h = Harness.improved().withOverlay().withKeyboard().reset();
+        final Harness h = Harness.improved().withKeyboard().reset();
         h.suspend().suspend();
         assertEquals(List.of(), h.mouse);
         assertEquals(List.of(), h.keys);

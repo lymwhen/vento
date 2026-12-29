@@ -43,7 +43,6 @@ public final class TapRegions {
     public static final String DISCONNECT = "disconnect";
     public static final String INFORMATION = "information";
     public static final String KEYBOARD = "keyboard";
-    public static final String MOUSE = "mouse";
     public static final String MODE = "mode";
     public static final String REMOTE_MULTITOUCH = "remote_multitouch";
     public static final String PAN_MODE = "pan_mode";
@@ -79,9 +78,7 @@ public final class TapRegions {
     }
 
     /**
-     * vncpatch's replacement for the floating toolbar. The bottom-right corner
-     * is where the mouse overlay's own dismiss button sits, so that region
-     * toggles it.
+     * vncpatch's replacement for the floating toolbar.
      *
      * <pre>
      *   ┌────────────┬──────────────────────────┐
@@ -90,10 +87,9 @@ public final class TapRegions {
      *   │                                       │
      *   │              (no region)              │  17/22
      *   │                                       │
-     *   ├───────────────────────────────┬───────┤
-     *   │           keyboard            │ mouse │  3/22
-     *   └───────────────────────────────┴───────┘
-     *          4/5                         1/5
+     *   ├───────────────────────────────────────┤
+     *   │               keyboard                │  3/22
+     *   └───────────────────────────────────────┘
      * </pre>
      */
     public static TapRegions standard() {
@@ -102,7 +98,6 @@ public final class TapRegions {
         return new TapRegions(
                 new Region(DISCONNECT, 0f, 0f, 1f / 5f, top),
                 new Region(INFORMATION, 1f / 5f, 0f, 1f, top),
-                new Region(KEYBOARD, 0f, bottom, 4f / 5f, 1f),
-                new Region(MOUSE, 4f / 5f, bottom, 1f, 1f));
+                new Region(KEYBOARD, 0f, bottom, 1f, 1f));
     }
 }

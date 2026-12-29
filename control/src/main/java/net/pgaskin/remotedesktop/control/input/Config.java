@@ -163,18 +163,6 @@ public final class Config {
     public float axisLockMaxTurnDeg = 10.0f;
     public float axisLockCornerDeg = 45.0f;
 
-    // ---- mouse button overlay (ui.MouseButtons / ui.ScrollButton) ---------
-
-    public float overlayStripWidthPx;   // wheel strip up the right edge, 60 dp
-    public float overlayRowHeightPx;    // button row across the bottom, 72 dp
-    public float overlayDismissPx;      // the square dismiss button, and its corner margin
-    public float overlayDismissMarginPx;
-    public float overlayMiddleMinPx;    // the middle button never narrows past this, 100 dp
-    public long overlayWheelTickMs = 40;
-    public float overlayWheelMaxRate = 4.0f;       // clicks per tick at the ends of the strip
-    public float overlayWheelTicksPerClick = 3.0f; // the strip's gearing at rate 1
-    public int overlayWheelStartDelayTicks = 8;    // before the first repeat, so a tap is one click
-
     // ---- extension keyboard (ui.ExtensionKeyboard) -------------------------
 
     public float keyboardKeyHeightPx;   // extension_keyboard_height, 46 dp
@@ -183,9 +171,9 @@ public final class Config {
      * row on its own: 46 dp twice over is most of what is left of a phone, and
      * a line with another above or below it is aimed at against its neighbour
      * rather than against the picture, so it can lose a little padding and still
-     * be hit. 40 dp is where it stops: the size of the overlay's dismiss
-     * button, which is the smallest target this screen already has, and a key
-     * that is hard to hit sends the wrong keysym to the far end with no undo.
+     * be hit. 40 dp is where it stops: the smallest target this screen already
+     * has, and a key that is hard to hit sends the wrong keysym to the far end
+     * with no undo.
      */
     public float keyboardKeyHeightMultiPx;
     public float keyboardKeyPadPx;      // key_horizontal_margin
@@ -225,7 +213,6 @@ public final class Config {
     public float toolbarButtonPx;
     public float toolbarGripPx;
     public float toolbarDragSlopPx;   // movement that turns a button press into a drag
-    public float toolbarEdgeMarginPx; // gap from the snapped edge, except the cutout side
 
     // ---- the on-screen joystick (ours) ------------------------------------
 
@@ -237,9 +224,6 @@ public final class Config {
     public float joystickSpeedPx;     // dp/s at speed 1.0
     public float joystickEdgePx;
     public float joystickSpeed = 1.0f;
-    public float originRingPx;
-    public float originDotPx;
-    public float originTouchPx;
 
     // ---- momentum ----------------------------------------------------------
 
@@ -351,6 +335,14 @@ public final class Config {
     public long longPressMs = 500;
 
     /**
+     * RT default: how long the first finger waits for a second before its remote
+     * contact is sent. A second finger arriving inside this window cancels the
+     * pending first contact before it ever reaches the far end, so a pinch does
+     * not leave a click behind. Zero sends the first contact immediately.
+     */
+    public long rtFirstFingerDelayMs = 80;
+
+    /**
      * Whether that hold means right. The only way to a context menu with one
      * finger in TP mode, whose second finger pinches or scrolls rather than
      * clicks.
@@ -392,11 +384,6 @@ public final class Config {
         this.hoverAssistMaxSpeedPx = dp(0.35f); // above the axis lock's band, and a little over
         this.hoverAssistSpanPx = dp(12);        // 4.5 dp of it is withheld
         this.hoverAssistMinTravelPx = dp(6);
-        this.overlayStripWidthPx = dp(60);
-        this.overlayRowHeightPx = dp(72);
-        this.overlayDismissPx = dp(40);
-        this.overlayDismissMarginPx = dp(17.5f);
-        this.overlayMiddleMinPx = dp(100);
         this.keyboardKeyHeightPx = dp(46);
         this.keyboardKeyHeightMultiPx = dp(40);
         this.keyboardKeyPadPx = dp(8);
@@ -408,17 +395,13 @@ public final class Config {
         this.toolbarButtonPx = dp(44);
         this.toolbarGripPx = dp(24);
         this.toolbarDragSlopPx = dp(8);
-        this.toolbarEdgeMarginPx = dp(6);
-        this.joystickBasePx = dp(32);
-        this.joystickKnobPx = dp(24);
-        this.joystickTouchPx = dp(48);
+        this.joystickBasePx = dp(36);
+        this.joystickKnobPx = dp(28);
+        this.joystickTouchPx = dp(52);
         this.joystickDeadzonePx = dp(4);
-        this.joystickOffsetPx = dp(9);
+        this.joystickOffsetPx = dp(10);
         this.joystickSpeedPx = dp(360);
         this.joystickEdgePx = dp(6);
-        this.originRingPx = dp(22);
-        this.originDotPx = dp(8);
-        this.originTouchPx = dp(48);
         this.keyboardFlingMinPx = dp(0.3f);
         this.keyboardFlingStopPx = dp(0.02f);
     }
@@ -465,15 +448,6 @@ public final class Config {
         axisLockMaxTurnDeg = o.axisLockMaxTurnDeg;
         axisLockCornerDeg = o.axisLockCornerDeg;
         rawMotionWhenRelative = o.rawMotionWhenRelative;
-        overlayStripWidthPx = o.overlayStripWidthPx;
-        overlayRowHeightPx = o.overlayRowHeightPx;
-        overlayDismissPx = o.overlayDismissPx;
-        overlayDismissMarginPx = o.overlayDismissMarginPx;
-        overlayMiddleMinPx = o.overlayMiddleMinPx;
-        overlayWheelTickMs = o.overlayWheelTickMs;
-        overlayWheelMaxRate = o.overlayWheelMaxRate;
-        overlayWheelTicksPerClick = o.overlayWheelTicksPerClick;
-        overlayWheelStartDelayTicks = o.overlayWheelStartDelayTicks;
         keyboardKeyHeightPx = o.keyboardKeyHeightPx;
         keyboardKeyHeightMultiPx = o.keyboardKeyHeightMultiPx;
         keyboardKeyPadPx = o.keyboardKeyPadPx;
@@ -485,7 +459,6 @@ public final class Config {
         toolbarButtonPx = o.toolbarButtonPx;
         toolbarGripPx = o.toolbarGripPx;
         toolbarDragSlopPx = o.toolbarDragSlopPx;
-        toolbarEdgeMarginPx = o.toolbarEdgeMarginPx;
         joystickBasePx = o.joystickBasePx;
         joystickKnobPx = o.joystickKnobPx;
         joystickTouchPx = o.joystickTouchPx;
@@ -494,9 +467,6 @@ public final class Config {
         joystickSpeedPx = o.joystickSpeedPx;
         joystickEdgePx = o.joystickEdgePx;
         joystickSpeed = o.joystickSpeed;
-        originRingPx = o.originRingPx;
-        originDotPx = o.originDotPx;
-        originTouchPx = o.originTouchPx;
         keyboardFlingTickMs = o.keyboardFlingTickMs;
         keyboardFlingDecay = o.keyboardFlingDecay;
         keyboardFlingMinPx = o.keyboardFlingMinPx;
@@ -537,6 +507,7 @@ public final class Config {
         padMomentum = o.padMomentum;
         scrollSpeed = o.scrollSpeed;
         longPressMs = o.longPressMs;
+        rtFirstFingerDelayMs = o.rtFirstFingerDelayMs;
         longPressRight = o.longPressRight;
         clickFeedback = o.clickFeedback;
     }

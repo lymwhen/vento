@@ -120,15 +120,14 @@ public final class Toolbar implements TouchRouter.Claim {
     }
 
     /**
-     * The four the tap regions already declare, in the order a column of them
-     * reads; what each one does is up to the host.
+     * The standard controls, in the order a column of them reads; what each one
+     * does is up to the host.
      */
     public static List<Item> standard() {
         return List.of(
                 new Item(TapRegions.DISCONNECT, "disconnect"),
                 new Item(TapRegions.INFORMATION, "info"),
-                new Item(TapRegions.KEYBOARD, "keyboard"),
-                new Item(TapRegions.MOUSE, "mouse"));
+                new Item(TapRegions.KEYBOARD, "keyboard"));
     }
 
     /**
@@ -141,7 +140,6 @@ public final class Toolbar implements TouchRouter.Claim {
                 new Item(TapRegions.REMOTE_MULTITOUCH, "multitouch"),
                 new Item(TapRegions.KEYBOARD, "keyboard"),
                 new Item(TapRegions.PAN_MODE, "joystick"),
-                new Item(TapRegions.MOUSE, "mouse"),
                 new Item(TapRegions.INFORMATION, "info"),
                 new Item(TapRegions.DISCONNECT, "disconnect"));
     }
@@ -274,9 +272,9 @@ public final class Toolbar implements TouchRouter.Claim {
 
     /**
      * Mark a button as showing something that is on right now (the keyboard is
-     * up, the mouse overlay is out), so that it can be drawn the way the info
-     * bar draws an armed modifier. Which of them have a state at all is up to
-     * the host, as their names are.
+     * up, the pan control is in origin mode), so that it can be drawn the way
+     * the info bar draws an armed modifier. Which of them have a state at all
+     * is up to the host, as their names are.
      */
     public void setActive(String name, boolean on) {
         if (on ? active.add(name) : active.remove(name)) {
@@ -492,11 +490,15 @@ public final class Toolbar implements TouchRouter.Claim {
             if (collapsed) {
                 collapsed = false;
                 layout();
-            } else if (listener != null) {
-                // Still on the button it started on, which is the extension row's
-                // rule and an ordinary click's: lifting somewhere else is how a
-                // mis-aimed button is abandoned.
-                listener.toolbarAction(item.name());
+            } else {
+                if (listener != null) {
+                    // Still on the button it started on, which is the extension row's
+                    // rule and an ordinary click's: lifting somewhere else is how a
+                    // mis-aimed button is abandoned.
+                    listener.toolbarAction(item.name());
+                }
+                collapsed = true;
+                layout();
             }
         }
         changed();

@@ -18,8 +18,7 @@ public interface MouseSink {
      *
      * <p>A <em>mask</em>, not a {@link Button}, because the gesture layer is not
      * the only producer: a physical mouse reports its whole button state at once
-     * and a chorded press arrives as one event, and the on-screen overlay can
-     * hold more than one button down.
+     * and a chorded press arrives as one event.
      */
     void mouseDown(int mask);
 

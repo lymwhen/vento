@@ -13,16 +13,15 @@ import android.graphics.RectF;
 import net.pgaskin.remotedesktop.control.input.Config;
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
 import net.pgaskin.remotedesktop.control.input.Joystick;
-import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
 import net.pgaskin.remotedesktop.control.input.Toolbar;
 
 import java.util.function.Function;
 
 /**
- * Draws the on-screen controls (the mouse overlay, the extension keyboard and
- * its info bar, the toolbar, the tap regions) and the cursor from the geometry
- * those models compute.
+ * Draws the on-screen controls (the extension keyboard and its info bar, the
+ * toolbar, the tap regions) and the cursor from the geometry those models
+ * compute.
  *
  * <p>Those are models, not views: they decide where every part is and what
  * state it is in, and know nothing about a {@code Canvas}, which is what lets
@@ -47,7 +46,7 @@ public final class Chrome {
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final RectF box = new RectF();
-    private final Path path = new Path();       // the overlay's per-corner rounding
+    private final Path path = new Path();       // per-corner rounding
     private final float[] corners = new float[8];
     private final Rect bounds = new Rect();
     private final Matrix matrix = new Matrix();
@@ -117,58 +116,6 @@ public final class Chrome {
         rippleStartNanos = System.nanoTime();
         rippleX = x;
         rippleY = y;
-    }
-
-    // ---- the mouse overlay -------------------------------------------------
-
-    /** @return whether another frame is wanted (never; the overlay is static) */
-    public boolean drawOverlay(Canvas c, MouseOverlay overlay) {
-        for (MouseOverlay.Bounds b : overlay.parts()) {
-            box.set(b.left(), b.top(), b.right(), b.bottom());
-            final boolean down = overlay.pressed(b.part());
-            // Faint on purpose: the overlay shares the touch surface with the
-            // desktop rather than covering it, and a zoomed-in picture runs
-            // underneath these. The fills carry the state (pressed is the same
-            // colour half again as opaque), and the outline carries the shape,
-            // which is why it is the one part that is not faint.
-            panel.setColor(b.part() == MouseOverlay.Part.DISMISS
-                    ? (down ? 0x99404a58 : 0x5005090e)
-                    : (down ? 0x994a5a70 : 0x60151a20));
-            edged(box, cfg.dp(3), 0, 0, overlay.viewWidth(), overlay.viewHeight());
-            c.drawPath(path, panel);
-            marker.setColor(0x70ffffff);
-            c.drawPath(path, marker);
-
-            // The three buttons are unlabelled: they are in the order a mouse
-            // has them, left to right, which is the only thing a label could
-            // have said. The dismiss keeps its glyph, being the one part whose
-            // position does not say what it does.
-            if (b.part() == MouseOverlay.Part.DISMISS) {
-                text.setTextSize(cfg.dp(14));
-                text.setTextAlign(Paint.Align.CENTER);
-                text.setColor(0xffe8f0ff);
-                c.drawText("✕", (b.left() + b.right()) / 2f,
-                        b.centreY() + text.getTextSize() / 3f, text);
-                text.setTextAlign(Paint.Align.LEFT);
-            }
-        }
-
-        // The wheel strip's handle: where it sits is the scroll rate.
-        final MouseOverlay.Bounds s = overlay.bounds(MouseOverlay.Part.SCROLL);
-        if (s != null) {
-            box.set(s.left() + cfg.dp(6), overlay.handleTop(),
-                    s.right() - cfg.dp(6), overlay.handleBottom());
-            panel.setColor(overlay.scrollRate() != 0 ? 0xaa6a7a90 : 0x772a3240);
-            c.drawRoundRect(box, cfg.dp(6), cfg.dp(6), panel);
-            marker.setColor(0x90ffffff);
-            c.drawRoundRect(box, cfg.dp(6), cfg.dp(6), marker);
-            for (int i = -1; i <= 1; i++) {
-                final float gy = box.centerY() + i * cfg.dp(9);
-                c.drawLine(box.left + cfg.dp(8), gy, box.right - cfg.dp(8), gy, marker);
-            }
-        }
-        marker.setColor(0x66ffffff);
-        return false;
     }
 
     /**
@@ -299,22 +246,19 @@ public final class Chrome {
             return;
         }
         final float bx = joystick.baseX(), by = joystick.baseY();
+        final float br = joystick.baseRadius();
         if (joystick.mode() == Joystick.Mode.ORIGIN) {
-            final float ring = joystick.originRingRadius();
-            final float dot = joystick.originDotRadius();
             panel.setColor(joystick.repositioning() ? 0x664a5a70 : 0x40151a20);
-            c.drawCircle(bx, by, ring, panel);
-            marker.setColor(joystick.repositioning() ? 0xccffffff : 0x66ffffff);
+            c.drawCircle(bx, by, br, panel);
+            marker.setColor(joystick.panning() ? 0xffffffff
+                    : joystick.repositioning() ? 0xccffffff : 0x99ffffff);
             marker.setStrokeWidth(cfg.dp(1.5f));
-            c.drawCircle(bx, by, ring, marker);
+            final float arm = br * 0.55f;
+            c.drawLine(bx - arm, by, bx + arm, by, marker);
+            c.drawLine(bx, by - arm, bx, by + arm, marker);
             marker.setStrokeWidth(1f);
-            panel.setColor(joystick.panning() ? 0xcc6a7a90 : 0x994a5a70);
-            c.drawCircle(bx, by, dot, panel);
-            marker.setColor(0x99ffffff);
-            c.drawCircle(bx, by, dot, marker);
             return;
         }
-        final float br = joystick.baseRadius();
         final float kr = joystick.knobRadius();
         panel.setColor(joystick.repositioning() ? 0x664a5a70 : 0x40151a20);
         c.drawCircle(bx, by, br, panel);

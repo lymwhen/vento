@@ -13,17 +13,12 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
-import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 
 /**
- * The overlays along the bottom of the desktop, and keeping the system
- * keyboard in sync with them.
+ * The extension row and the system IME under it.
  *
- * <p>There are three, with limited room: the extension row, the mouse overlay,
- * and the system IME under the extension row. This class enforces the rules
- * between them: showing one overlay hides the other, and a hidden one comes
- * back afterwards; the row and the IME act as one keyboard, so dismissing
- * either dismisses both.
+ * <p>The row and the IME act as one keyboard, so dismissing either dismisses
+ * both.
  *
  * <p>The IME is a window rather than a widget, so "showing" is a request and
  * "shown" is an inset that arrives later. Both are tracked, because the gap
@@ -35,29 +30,25 @@ final class SoftInput {
     interface Listener {
 
         /**
-         * The extension row or the overlay was shown or hidden. The host
-         * updates the toolbar's toggle buttons and the viewport insets.
+         * The extension row was shown or hidden. The host updates the toolbar's
+         * toggle buttons and the viewport insets.
          */
         void chromeChanged();
     }
 
     private final View view;
     private final ExtensionKeyboard keyboard;
-    private final MouseOverlay overlay;
     private final Listener listener;
 
-    private boolean overlayHiddenByKeyboard;  // show it again when the keyboard hides
-    private boolean overlayShown;
     private boolean keyboardShown;
     private int imeHeight;                    // the system IME's, from the window insets
     private boolean imeUp;                    // tracked separately from the height
     private boolean imeRequested;             // requested and not shown yet
     private boolean imeUserHidden;            // the user hid the IME while the bar stayed
 
-    SoftInput(View view, ExtensionKeyboard keyboard, MouseOverlay overlay, Listener listener) {
+    SoftInput(View view, ExtensionKeyboard keyboard, Listener listener) {
         this.view = view;
         this.keyboard = keyboard;
-        this.overlay = overlay;
         this.listener = listener;
     }
 
@@ -70,14 +61,11 @@ final class SoftInput {
         return imeHeight;
     }
 
-    /** Showing one overlay hides the other, and a displaced one comes back. */
     void setKeyboardVisible(boolean show) {
         if (show == keyboard.visible()) {
             return;
         }
         if (show) {
-            overlayHiddenByKeyboard = overlay.visible();
-            overlay.setVisible(false);
             imeUserHidden = false;
         }
         // Everything else happens in keyboardChanged(), because the model can
@@ -141,24 +129,13 @@ final class SoftInput {
         keyboard.clearModifiers();
     }
 
-    void toggleOverlay() {
-        if (overlay.visible()) {
-            overlay.setVisible(false);
-        } else {
-            setKeyboardVisible(false);
-            overlay.setVisible(true);
-        }
-    }
-
     /**
-     * Hide both, and do not show the overlay again later. For a session that
-     * has become view-only, where they are hidden rather than disabled: a row of
-     * keys that types nothing looks like a session that has stopped responding.
+     * Hide the row. For a session that has become view-only, where it is hidden
+     * rather than disabled: a row of keys that types nothing looks like a
+     * session that has stopped responding.
      */
     void hideAll() {
         setKeyboardVisible(false);
-        overlay.setVisible(false);
-        overlayHiddenByKeyboard = false;
     }
 
     /** The extension row's model changed, from here or from its own ✕. */
@@ -166,14 +143,6 @@ final class SoftInput {
         if (keyboardShown != keyboard.visible()) {
             keyboardShown = keyboard.visible();
             sync();
-            listener.chromeChanged();
-        }
-    }
-
-    /** The overlay's model changed. It has no IME to sync, so only the listener is called. */
-    void overlayChanged() {
-        if (overlayShown != overlay.visible()) {
-            overlayShown = overlay.visible();
             listener.chromeChanged();
         }
     }
@@ -202,10 +171,6 @@ final class SoftInput {
         } else {
             imeRequested = false;
             requestIme(false);
-            if (overlayHiddenByKeyboard) {
-                overlayHiddenByKeyboard = false;
-                overlay.setVisible(true);
-            }
         }
     }
 

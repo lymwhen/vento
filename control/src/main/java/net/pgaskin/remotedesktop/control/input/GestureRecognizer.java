@@ -191,7 +191,7 @@ public final class GestureRecognizer implements TouchRouter.Listener {
     }
 
     /**
-     * Tell the state machine that something outside it (the mouse overlay) is
+     * Tell the state machine that something outside it (a physical mouse) is
      * holding a mouse button down. The only thing it changes is that bump
      * scroll (§1.6) arms for a drag started while that button is held, which is
      * the case the original cannot have: its only way to hold a button is the
@@ -296,7 +296,7 @@ public final class GestureRecognizer implements TouchRouter.Listener {
                 pendingRelease = null;
             }
             // Armed while a button is held, whoever is holding it: a button held
-            // by the mouse overlay is a drag too, and the original knows only
+            // by a physical mouse is a drag too, and the original knows only
             // about its own 250 ms window.
             bumpArmed = cfg.bumpScrollEnabled && (resumed || externalHold);
             if (cfg.accelResetOnDown) {

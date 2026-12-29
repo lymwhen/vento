@@ -970,8 +970,8 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     }
 
     /**
-     * A click finished somewhere else: the touchpad, the mouse overlay, a real
-     * mouse. Consumes the armed modifiers, because Ctrl+click is a chord in
+     * A click finished somewhere else: the touchpad or a real mouse. Consumes
+     * the armed modifiers, because Ctrl+click is a chord in
      * the same way Ctrl+C is and this row is the only half of either that can
      * be armed.
      *

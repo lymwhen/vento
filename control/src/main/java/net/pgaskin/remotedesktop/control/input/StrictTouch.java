@@ -91,7 +91,7 @@ public final class StrictTouch implements TouchRouter.Listener, TouchRouter.Clai
     /**
      * The pointers claimed for a band, so their moves and lifts keep coming here
      * rather than to the listener. Claimed at the landing, released at the lift:
-     * the bargain {@link TouchRouter} strikes with the mouse overlay.
+     * the bargain {@link TouchRouter} strikes with the other controls.
      */
     private final int[] claimedId = new int[Contacts.MAX];
     private final float[] claimedX = new float[Contacts.MAX];

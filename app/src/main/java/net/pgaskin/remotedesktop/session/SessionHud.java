@@ -12,7 +12,6 @@ import net.pgaskin.remotedesktop.control.Viewport;
 import net.pgaskin.remotedesktop.control.input.Button;
 import net.pgaskin.remotedesktop.control.input.Config;
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
-import net.pgaskin.remotedesktop.control.input.MouseOverlay;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
 import net.pgaskin.remotedesktop.control.ui.Hud;
@@ -37,7 +36,6 @@ final class SessionHud {
     private final SessionClipboard clipboard;
     private final CursorController cursor;
     private final Viewport viewport;
-    private final MouseOverlay overlay;
     private final ExtensionKeyboard keyboard;
     private final PhysicalMouse mouse;
     private final PhysicalKeyboard keys;
@@ -51,15 +49,14 @@ final class SessionHud {
     private long frames;
 
     SessionHud(Config cfg, Backend backend, SessionClipboard clipboard, CursorController cursor,
-               Viewport viewport, MouseOverlay overlay,
-               ExtensionKeyboard keyboard, PhysicalMouse mouse, PhysicalKeyboard keys) {
+               Viewport viewport, ExtensionKeyboard keyboard, PhysicalMouse mouse,
+               PhysicalKeyboard keys) {
         this.hud = new Hud(cfg);
         this.cfg = cfg;
         this.backend = backend;
         this.clipboard = clipboard;
         this.cursor = cursor;
         this.viewport = viewport;
-        this.overlay = overlay;
         this.keyboard = keyboard;
         this.mouse = mouse;
         this.keys = keys;
@@ -114,11 +111,7 @@ final class SessionHud {
                         + " [" + (viewport.zoomIndex() + 1) + "/" + viewport.zoomLadder().length + "]"
                         + "  origin " + (int) viewport.originX() + "," + (int) viewport.originY()
                         + "  content " + viewport.contentWidth() + "x" + viewport.contentHeight(),
-                "ovl " + (overlay.visible()
-                        ? Button.maskName(overlay.heldMask())
-                        + " rate " + String.format(Locale.ROOT, "%.1f", overlay.scrollRate())
-                        : "off")
-                        + "   kbd " + (keyboard.visible()
+                "kbd " + (keyboard.visible()
                         ? "on ime " + imeHeight + " mod " + keyboard.heldModifierCount()
                         : "off")
                         + "   region " + lastRegion
@@ -148,6 +141,6 @@ final class SessionHud {
         }
         // The keyboard's heightPx(), which is the row and the IME under it.
         hud.draw(c, lines, viewW, viewH,
-                Math.max(Math.max(overlay.insetBottomPx(), keyboard.heightPx()), imeHeight));
+                Math.max(keyboard.heightPx(), imeHeight));
     }
 }

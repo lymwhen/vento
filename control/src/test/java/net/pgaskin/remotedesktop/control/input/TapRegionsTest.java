@@ -25,7 +25,6 @@ public class TapRegionsTest {
     private static final float[] DISCONNECT = {200, 50};
     private static final float[] INFORMATION = {1200, 50};
     private static final float[] KEYBOARD = {1000, 1000};
-    private static final float[] MOUSE = {2200, 1000};
     private static final float[] MIDDLE = {1200, 540};
 
     private static Harness withToolbar() {
@@ -44,18 +43,18 @@ public class TapRegionsTest {
         assertEquals(TapRegions.DISCONNECT, t.hit(200, 50, 2400, 1080).name());
         assertEquals(TapRegions.INFORMATION, t.hit(1200, 50, 2400, 1080).name());
         assertEquals(TapRegions.KEYBOARD, t.hit(1000, 1000, 2400, 1080).name());
-        assertEquals(TapRegions.MOUSE, t.hit(2200, 1000, 2400, 1080).name());
+        assertEquals(TapRegions.KEYBOARD, t.hit(2200, 1000, 2400, 1080).name());
 
         // The 17/22 middle is in no region: it is the touchpad.
         assertNull(t.hit(1200, 540, 2400, 1080));
         assertNull(t.hit(1200, 99, 2400, 1080));
         assertNull(t.hit(1200, 932, 2400, 1080));
 
-        // The vertical splits: 1:4 across the top, 4:1 across the bottom.
+        // The vertical split across the top: 1:4.
         assertEquals(TapRegions.DISCONNECT, t.hit(479, 50, 2400, 1080).name());
         assertEquals(TapRegions.INFORMATION, t.hit(481, 50, 2400, 1080).name());
         assertEquals(TapRegions.KEYBOARD, t.hit(1919, 1000, 2400, 1080).name());
-        assertEquals(TapRegions.MOUSE, t.hit(1921, 1000, 2400, 1080).name());
+        assertEquals(TapRegions.KEYBOARD, t.hit(1921, 1000, 2400, 1080).name());
     }
 
     @Test
@@ -64,16 +63,16 @@ public class TapRegionsTest {
         assertEquals(TapRegions.DISCONNECT, t.hit(0, 0, 2400, 1080).name());
         assertEquals(TapRegions.INFORMATION, t.hit(2400, 0, 2400, 1080).name());
         assertEquals(TapRegions.KEYBOARD, t.hit(0, 1080, 2400, 1080).name());
-        assertEquals(TapRegions.MOUSE, t.hit(2400, 1080, 2400, 1080).name());
+        assertEquals(TapRegions.KEYBOARD, t.hit(2400, 1080, 2400, 1080).name());
     }
 
     /** Fractions, so a rotation moves the bands with the view rather than off it. */
     @Test
     public void regionsScaleWithTheView() {
         final TapRegions t = TapRegions.standard();
-        assertEquals(TapRegions.MOUSE, t.hit(2200, 1000, 2400, 1080).name());
+        assertEquals(TapRegions.KEYBOARD, t.hit(2200, 1000, 2400, 1080).name());
         // The same physical corner of a portrait view.
-        assertEquals(TapRegions.MOUSE, t.hit(990, 2220, 1080, 2400).name());
+        assertEquals(TapRegions.KEYBOARD, t.hit(990, 2220, 1080, 2400).name());
         // ... and that position is nowhere near the bands of the landscape one.
         assertNull(t.hit(990, 2220, 2400, 1080));
     }
@@ -99,12 +98,10 @@ public class TapRegionsTest {
         tapAt(h, DISCONNECT);
         tapAt(h, INFORMATION);
         tapAt(h, KEYBOARD);
-        tapAt(h, MOUSE);
         assertEquals(asList(
                         "region disconnect 200,50",
                         "region information 1200,50",
-                        "region keyboard 1000,1000",
-                        "region mouse 2200,1000"),
+                        "region keyboard 1000,1000"),
                 h.regionTaps);
         assertEquals("a consumed region tap must not also click",
                 asList(), h.buttonEvents());
@@ -195,9 +192,9 @@ public class TapRegionsTest {
         h.down(0, MIDDLE[0], MIDDLE[1]).up(0).advance(100);
         assertEquals(asList("down LEFT"), h.buttonEvents());
 
-        tapAt(h, MOUSE);
+        tapAt(h, KEYBOARD);
         assertEquals("the pending release still has to happen",
                 asList("down LEFT", "up LEFT"), h.buttonEvents());
-        assertEquals(asList("region mouse 2200,1000"), h.regionTaps);
+        assertEquals(asList("region keyboard 1000,1000"), h.regionTaps);
     }
 }

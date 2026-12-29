@@ -124,10 +124,11 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
         if (state == Contacts.READY) {
             seenReady = true;
             clearNotice(); // the news was the reason for the line, and it has gone
-        } else if (seenReady) {
+        } else if (seenReady && state == Contacts.UNAVAILABLE) {
             // A server that never offers RDPEI is a fact about the session, not
-            // an interruption: do not toast it on connect. Report losses and
-            // pauses only after the channel has actually been usable.
+            // an interruption: do not toast it on connect. Pauses are the far
+            // end's own flow control and can arrive right after the channel
+            // opens, so only a channel that is actually gone is reported.
             tell(stateText(state, why), NOTICE_MS);
         }
         host.repaint();
@@ -150,6 +151,7 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
     void sessionGone() {
         mode.forgetSession();
         clearNotice();
+        seenReady = false;
     }
 
     /** The mode's own view of the channel, for a HUD line or a toolbar light. */

@@ -44,15 +44,15 @@ public final class TouchRouter {
 
     /**
      * First refusal on every new pointer, for a widget sharing the touch
-     * surface with the touchpad: the mouse overlay ({@link MouseOverlay}) and
-     * the extension keyboard ({@link ExtensionKeyboard}).
+     * surface with the touchpad: the extension keyboard
+     * ({@link ExtensionKeyboard}), the toolbar and the pan control.
      *
      * <p>A claimed pointer belongs to the claimant for the rest of its life and
      * is never shown to the {@link Listener}, so the gesture layer's finger
      * count stays right and a second finger on the desktop drives the cursor
      * normally while the first holds a button down. That combination is the
-     * whole point of the overlay, and it is why the split happens here rather
-     * than by putting a clickable view on top: the two have to work at once. The
+     * whole point of the split, and it is why it happens here rather than by
+     * putting a clickable view on top: the two have to work at once. The
      * original arrives at the same place from the other direction, with real
      * {@code View}s that swallow their own touches and a special case in
      * {@code InterceptingRelativeLayout} to undo it for the second finger.
