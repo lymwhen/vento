@@ -230,9 +230,8 @@ public final class Toolbar implements TouchRouter.Claim {
         if (this.collapsed == collapsed) {
             return;
         }
-        this.collapsed = collapsed;
         release();
-        layout();
+        collapseAroundCentre(collapsed);
         changed();
     }
 
@@ -364,6 +363,29 @@ public final class Toolbar implements TouchRouter.Claim {
         return collapsed ? cfg.toolbarButtonPx : defs.size() * cfg.toolbarButtonPx;
     }
 
+    /**
+     * Collapse or expand around the toolbar's centre along its edge, clamped
+     * to the band when the centre is too close to an end to stay symmetric.
+     */
+    private void collapseAroundCentre(boolean next) {
+        final boolean horizontal = edge == Edge.TOP || edge == Edge.BOTTOM;
+        final float oldAlong = along();
+        final float start = horizontal ? left() : top();
+        final float centre = start + oldAlong / 2.0f;
+        collapsed = next;
+        if (!defs.isEmpty() && viewW > 0 && viewH > 0) {
+            final float avail = horizontal
+                    ? viewW - insetLeft - insetRight
+                    : viewH - insetTop - insetBottom;
+            final float newAlong = along();
+            final float band = Math.max(0, avail - newAlong);
+            final float insetStart = horizontal ? insetLeft : insetTop;
+            fraction = band <= 0 ? 0
+                    : clamp((centre - newAlong / 2.0f - insetStart) / band, 0, 1);
+        }
+        layout();
+    }
+
     private float cross() {
         return collapsed
                 ? Math.max(0, cfg.toolbarButtonPx - 2 * cfg.toolbarCollapsedPaddingPx)
@@ -477,8 +499,7 @@ public final class Toolbar implements TouchRouter.Claim {
             }
         } else if (item != null && item == itemAt(x, y)) {
             if (collapsed) {
-                collapsed = false;
-                layout();
+                collapseAroundCentre(false);
             } else {
                 if (listener != null) {
                     // Still on the button it started on, which is the extension row's
@@ -486,8 +507,7 @@ public final class Toolbar implements TouchRouter.Claim {
                     // mis-aimed button is abandoned.
                     listener.toolbarAction(item.name());
                 }
-                collapsed = true;
-                layout();
+                collapseAroundCentre(true);
             }
         }
         changed();

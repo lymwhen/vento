@@ -4,6 +4,8 @@
 package net.pgaskin.remotedesktop.session;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import net.pgaskin.remotedesktop.R;
@@ -64,6 +66,8 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
     /** How long a line about the channel stays on screen, ms. */
     private static final long NOTICE_MS = 6000;
     private static final long CAPACITY_MS = 4000;
+    /** A reconnect can report the old channel closed just before READY again. */
+    private static final long CLOSED_SETTLE_MS = 1200;
     private static final String TAG = "ToRDP-Touch";
 
     private final Context ctx;
@@ -72,9 +76,18 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
     private final Host host;
     private final StrictTouch mode;
 
+    private final Handler main = new Handler(Looper.getMainLooper());
     /** The last notice's text, so a stretch of one state is said once. */
     private String notice;
     private long noticeUntil;
+    private String pendingNotice;
+    private final Runnable announcePending = () -> {
+        final String text = pendingNotice;
+        pendingNotice = null;
+        if (text != null) {
+            tell(text, NOTICE_MS);
+        }
+    };
     /** Whether the channel has ever been ready in this session. */
     private boolean seenReady;
 
@@ -137,7 +150,18 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
             // an interruption: do not toast it on connect. Pauses are the far
             // end's own flow control and can arrive right after the channel
             // opens, so only a channel that is actually gone is reported.
-            tell(stateText(state, why), NOTICE_MS);
+            final String text = stateText(state, why);
+            if (why == Backend.TOUCH_WHY_CLOSED) {
+                // Reconnecting tears the old channel down and opens a new one;
+                // the closed report can arrive just before READY. Only tell
+                // the user if the channel does not come back.
+                scheduleNotice(text);
+            } else {
+                cancelPendingNotice();
+                tell(text, NOTICE_MS);
+            }
+        } else {
+            cancelPendingNotice();
         }
         host.repaint();
     }
@@ -152,12 +176,19 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
         mode.setChannel(state);
         if (state == Contacts.READY) {
             seenReady = true;
+            clearNotice();
         }
     }
 
     /** The session is gone: no contacts carry over into whatever connects next. */
     void sessionGone() {
         mode.forgetSession();
+        clearNotice();
+        seenReady = false;
+    }
+
+    /** The connection ended: any pending channel notice is stale. */
+    void sessionEnded() {
         clearNotice();
         seenReady = false;
     }
@@ -238,7 +269,19 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
         host.touchNotice(text);
     }
 
+    private void scheduleNotice(String text) {
+        pendingNotice = text;
+        main.removeCallbacks(announcePending);
+        main.postDelayed(announcePending, CLOSED_SETTLE_MS);
+    }
+
+    private void cancelPendingNotice() {
+        pendingNotice = null;
+        main.removeCallbacks(announcePending);
+    }
+
     private void clearNotice() {
         notice = null;
+        cancelPendingNotice();
     }
 }

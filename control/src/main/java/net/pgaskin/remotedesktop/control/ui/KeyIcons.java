@@ -341,23 +341,31 @@ final class KeyIcons {
     /** Four solid arrows from the centre: the fixed pan origin. */
     private static Path origin() {
         final Path p = new Path();
-        for (int i = 0; i < 4; i++) {
-            final Path arm = new Path();
-            arm.moveTo(0.50f, 0.06f);
-            arm.lineTo(0.78f, 0.32f);
-            arm.lineTo(0.60f, 0.32f);
-            arm.lineTo(0.60f, 0.60f);
-            arm.lineTo(0.40f, 0.60f);
-            arm.lineTo(0.40f, 0.32f);
-            arm.lineTo(0.22f, 0.32f);
-            arm.close();
-            if (i != 0) {
-                final Matrix m = new Matrix();
-                m.setRotate(i * 90f, 0.5f, 0.5f);
-                arm.transform(m);
-            }
-            p.addPath(arm);
-        }
+        p.moveTo(0.50f, 0.04f);
+        p.lineTo(0.76f, 0.30f);
+        p.lineTo(0.60f, 0.30f);
+        p.lineTo(0.60f, 0.40f);
+        p.lineTo(0.72f, 0.40f);
+        p.lineTo(0.72f, 0.26f);
+        p.lineTo(0.96f, 0.50f);
+        p.lineTo(0.72f, 0.74f);
+        p.lineTo(0.72f, 0.60f);
+        p.lineTo(0.60f, 0.60f);
+        p.lineTo(0.60f, 0.70f);
+        p.lineTo(0.76f, 0.70f);
+        p.lineTo(0.50f, 0.96f);
+        p.lineTo(0.24f, 0.70f);
+        p.lineTo(0.40f, 0.70f);
+        p.lineTo(0.40f, 0.60f);
+        p.lineTo(0.28f, 0.60f);
+        p.lineTo(0.28f, 0.74f);
+        p.lineTo(0.04f, 0.50f);
+        p.lineTo(0.28f, 0.26f);
+        p.lineTo(0.28f, 0.40f);
+        p.lineTo(0.40f, 0.40f);
+        p.lineTo(0.40f, 0.30f);
+        p.lineTo(0.24f, 0.30f);
+        p.close();
         return p;
     }
 

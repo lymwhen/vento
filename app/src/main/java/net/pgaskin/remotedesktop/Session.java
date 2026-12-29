@@ -619,6 +619,9 @@ public final class Session implements Backend.Listener, Prompt.Handler {
     @Override
     public void touchStateChanged(int state, int why) {
         assertMain("touchStateChanged");
+        if (closed || this.state == Backend.State.CLOSED) {
+            return;
+        }
         view.touchStateChanged(state, why);
     }
 

@@ -968,6 +968,10 @@ public final class SessionActivity extends Activity
      */
     @Override
     public void touchProblem(String text) {
+        if (session == null || session.state() == Backend.State.CLOSED
+                || session.leaving()) {
+            return;
+        }
         Log.i(TAG, text);
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }

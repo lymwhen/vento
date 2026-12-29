@@ -262,14 +262,8 @@ public final class Chrome {
         final float kr = joystick.knobRadius();
         panel.setColor(joystick.repositioning() ? 0x664a5a70 : 0x40151a20);
         c.drawCircle(bx, by, br, panel);
-        marker.setColor(joystick.repositioning() ? 0xccffffff : 0x66ffffff);
-        marker.setStrokeWidth(cfg.dp(1.5f));
-        c.drawCircle(bx, by, br, marker);
-        marker.setStrokeWidth(1f);
         panel.setColor(joystick.panning() ? 0xcc6a7a90 : 0x994a5a70);
         c.drawCircle(joystick.knobX(), joystick.knobY(), kr, panel);
-        marker.setColor(0x99ffffff);
-        c.drawCircle(joystick.knobX(), joystick.knobY(), kr, marker);
     }
 
     // ---- the toolbar --------------------------------------------------------

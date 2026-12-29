@@ -245,6 +245,47 @@ public class ToolbarTest {
     }
 
     @Test
+    public void expandingCentresAroundTheIcon() {
+        final Harness h = Harness.improved()
+                .withToolbar(Toolbar.session()).reset();
+        h.toolbar.setCollapsed(true);
+        h.toolbar.setPosition(0.5f);
+        final float centre = h.toolbar.top() + h.toolbar.height() / 2f;
+        h.toolbar.expand();
+        assertEquals(centre, h.toolbar.top() + h.toolbar.height() / 2f, 0.01f);
+        h.toolbar.collapse();
+        assertEquals(centre, h.toolbar.top() + h.toolbar.height() / 2f, 0.01f);
+    }
+
+    @Test
+    public void aHorizontalToolbarExpandsAroundTheIcon() {
+        final Harness h = Harness.improved()
+                .withToolbar(Toolbar.session()).reset();
+        h.toolbar.setEdge(Toolbar.Edge.TOP);
+        h.toolbar.setCollapsed(true);
+        h.toolbar.setPosition(0.5f);
+        final float centre = h.toolbar.left() + h.toolbar.width() / 2f;
+        h.toolbar.expand();
+        assertEquals(centre, h.toolbar.left() + h.toolbar.width() / 2f, 0.01f);
+        h.toolbar.collapse();
+        assertEquals(centre, h.toolbar.left() + h.toolbar.width() / 2f, 0.01f);
+    }
+
+    @Test
+    public void expandingNearTheEdgeClampsToTheBand() {
+        final Harness h = Harness.improved()
+                .withToolbar(Toolbar.session()).reset();
+        h.toolbar.setCollapsed(true);
+        h.toolbar.setPosition(0f);
+        h.toolbar.expand();
+        assertEquals(0f, h.toolbar.top(), 0.01f);
+        h.toolbar.collapse();
+        h.toolbar.setPosition(1f);
+        h.toolbar.expand();
+        assertEquals(h.viewH, h.toolbar.bottom(), 0.01f);
+    }
+
+    @Test
     public void aCollapsedToolbarExpandsOnTapAndFiresOnTheNextTap() {
         final Harness h = Harness.improved()
                 .withToolbar(Toolbar.session()).reset();

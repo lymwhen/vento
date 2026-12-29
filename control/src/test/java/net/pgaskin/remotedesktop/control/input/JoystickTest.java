@@ -54,6 +54,12 @@ public class JoystickTest {
     }
 
     @Test
+    public void thePanControlStartsAtTheDefaultPosition() {
+        assertEquals(0.25f, joystick.positionX(), 0.001f);
+        assertEquals(0.50f, joystick.positionY(), 0.001f);
+    }
+
+    @Test
     public void thePanControlUsesTheLargerSizes() {
         assertEquals(cfg.dp(21), joystick.baseRadius(), 0.01f);
         assertEquals(cfg.dp(16), joystick.knobRadius(), 0.01f);

@@ -84,7 +84,7 @@ public final class Joystick implements TouchRouter.Claim {
 
     private int viewW, viewH;
     private float insetL, insetT, insetR, insetB;
-    private float posX = 0.16f, posY = 0.52f;
+    private float posX = 0.25f, posY = 0.50f;
 
     private static final int NONE = Integer.MIN_VALUE;
     private int activeId = NONE;

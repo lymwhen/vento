@@ -79,10 +79,10 @@ public final class AppSettings {
         m.put(KEY_MODIFIER_RESETS_IME, true);
         m.put(KEY_TOOLBAR_POS, "30");
         m.put(KEY_TOOLBAR_SIDE, "right");
-        m.put(KEY_JOYSTICK_X, "16");
-        m.put(KEY_JOYSTICK_Y, "52");
-        m.put(KEY_JOYSTICK_X_LANDSCAPE, "16");
-        m.put(KEY_JOYSTICK_Y_LANDSCAPE, "52");
+        m.put(KEY_JOYSTICK_X, "25");
+        m.put(KEY_JOYSTICK_Y, "50");
+        m.put(KEY_JOYSTICK_X_LANDSCAPE, "25");
+        m.put(KEY_JOYSTICK_Y_LANDSCAPE, "50");
         m.put(KEY_CLIPBOARD_OUT, true);
         m.put(KEY_CLIPBOARD_IN, true);
         m.put(KEY_RELEASE_KEYS, true);
@@ -277,11 +277,11 @@ public final class AppSettings {
 
     /** The joystick's saved normalized position, separately for portrait and landscape. */
     public static float joystickX(Context ctx, boolean landscape) {
-        return joystickCoord(ctx, landscape ? KEY_JOYSTICK_X_LANDSCAPE : KEY_JOYSTICK_X, 0.16f);
+        return joystickCoord(ctx, landscape ? KEY_JOYSTICK_X_LANDSCAPE : KEY_JOYSTICK_X, 0.25f);
     }
 
     public static float joystickY(Context ctx, boolean landscape) {
-        return joystickCoord(ctx, landscape ? KEY_JOYSTICK_Y_LANDSCAPE : KEY_JOYSTICK_Y, 0.52f);
+        return joystickCoord(ctx, landscape ? KEY_JOYSTICK_Y_LANDSCAPE : KEY_JOYSTICK_Y, 0.50f);
     }
 
     private static float joystickCoord(Context ctx, String key, float def) {

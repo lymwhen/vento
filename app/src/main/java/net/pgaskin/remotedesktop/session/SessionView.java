@@ -495,6 +495,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         }
         final boolean wasClosed = backendState == Backend.State.CLOSED;
         backendState = state;
+        if (state == Backend.State.CLOSED && !wasClosed) {
+            touch.sessionEnded();
+        }
         host.status(state, detail);
         if (state == Backend.State.CLOSED && !wasClosed) {
             host.disconnected();
@@ -557,6 +560,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     @Override
     public void touchStateChanged(int state, int why) {
+        if (backendState == Backend.State.CLOSED) {
+            return;
+        }
         touch.stateChanged(state, why);
     }
 
