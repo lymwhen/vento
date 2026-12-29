@@ -1993,6 +1993,10 @@ static void doTouch(Session *s, int flags, int finger, int x, int y) {
         LOGW("rdpei: the channel refused a contact (finger %d, flags 0x%x, 0x%08x)",
              finger, flags, error);
     }
+    if (flags & (FREERDP_TOUCH_DOWN | FREERDP_TOUCH_UP | FREERDP_TOUCH_CANCEL)) {
+        LOGI("rdpei: touch flags 0x%x finger %d at %d,%d -> contact %d error 0x%08x",
+             flags, finger, x, y, contactId, error);
+    }
     pthread_mutex_unlock(&s->rdpeiLock);
 #else
     (void) s;

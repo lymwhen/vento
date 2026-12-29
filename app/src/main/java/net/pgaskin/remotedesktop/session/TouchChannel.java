@@ -4,6 +4,7 @@
 package net.pgaskin.remotedesktop.session;
 
 import android.content.Context;
+import android.util.Log;
 
 import net.pgaskin.remotedesktop.R;
 import net.pgaskin.remotedesktop.backend.Backend;
@@ -63,6 +64,7 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
     /** How long a line about the channel stays on screen, ms. */
     private static final long NOTICE_MS = 6000;
     private static final long CAPACITY_MS = 4000;
+    private static final String TAG = "ToRDP-Touch";
 
     private final Context ctx;
     private final Viewport viewport;
@@ -109,7 +111,12 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
      */
     @Override
     public int sendTouch(int flags, int contact, int x, int y) {
-        return backend.touch(flags, contact, x, y);
+        final int answer = backend.touch(flags, contact, x, y);
+        if (flags != Contacts.MOTION) {
+            Log.i(TAG, "send flags=" + flags + " contact=" + contact + " at " + x + "," + y
+                    + " -> " + answer);
+        }
+        return answer;
     }
 
     // ---- the channel's state ----------------------------------------------
@@ -120,6 +127,7 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
      * there is nothing to translate.
      */
     void stateChanged(int state, int why) {
+        Log.i(TAG, "channel state=" + state + " why=" + why);
         mode.setChannel(state);
         if (state == Contacts.READY) {
             seenReady = true;
