@@ -62,11 +62,6 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
           cache: gradle
-      - run: yes | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --licenses; ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager 'ndk;28.2.13676358' 'build-tools;36.0.0'
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build # for Meson, which Gradle fetches
-      - run: ./patch.sh -n
-      - run: rustup toolchain install
-      - run: cargo install cargo-ndk@4.1.2
       - name: Check signing secrets
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -113,12 +108,23 @@ jobs:
               f.write(data)
           PY
           test -s "$RUNNER_TEMP/release.jks"
+      - name: Verify Android keystore
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: python3 .github/scripts/release_signing.py verify
+      - run: yes | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --licenses; ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager 'ndk;28.2.13676358' 'build-tools;36.0.0'
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build # for Meson, which Gradle fetches
+      - run: ./patch.sh -n
+      - run: rustup toolchain install
+      - run: cargo install cargo-ndk@4.1.2
       - name: Build release
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: ./gradlew :app:assembleRelease
+        run: python3 .github/scripts/release_signing.py gradle ./gradlew :app:assembleRelease
       - name: Verify signed APK
         run: |
           apk=app/build/outputs/apk/release/app-release.apk
