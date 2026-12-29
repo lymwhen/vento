@@ -27,15 +27,6 @@ public final class RemoteTouch implements TouchRouter.Listener {
     private final StrictTouch strict;
     private final ZoomSink zoom;
     private final Pan pan;
-    private final Scheduler scheduler;
-    private final long firstFingerDelayMs;
-    private final float firstFingerSlopPx;
-
-    private boolean pending;
-    private int pendingId;
-    private float pendingX, pendingY;
-    private long pendingT;
-    private final Runnable sendPending = this::flushPending;
 
     private boolean wantedRemoteMultitouch;
     private boolean remoteMultitouch;
@@ -53,23 +44,9 @@ public final class RemoteTouch implements TouchRouter.Listener {
     private float lastMidX, lastMidY;
 
     public RemoteTouch(StrictTouch strict, ZoomSink zoom, Pan pan) {
-        this(strict, zoom, pan, null, 0, 0);
-    }
-
-    public RemoteTouch(StrictTouch strict, ZoomSink zoom, Pan pan,
-                       Scheduler scheduler, long firstFingerDelayMs) {
-        this(strict, zoom, pan, scheduler, firstFingerDelayMs, 0);
-    }
-
-    public RemoteTouch(StrictTouch strict, ZoomSink zoom, Pan pan,
-                       Scheduler scheduler, long firstFingerDelayMs,
-                       float firstFingerSlopPx) {
         this.strict = strict;
         this.zoom = zoom;
         this.pan = pan;
-        this.scheduler = scheduler;
-        this.firstFingerDelayMs = Math.max(0, firstFingerDelayMs);
-        this.firstFingerSlopPx = Math.max(0, firstFingerSlopPx);
     }
 
     public StrictTouch strict() {
@@ -100,7 +77,6 @@ public final class RemoteTouch implements TouchRouter.Listener {
         this.active = active;
         strict.setActive(active);
         if (!active) {
-            cancelPending();
             strict.cancelAll();
             endLocalMulti();
             count = 0;
@@ -125,7 +101,6 @@ public final class RemoteTouch implements TouchRouter.Listener {
     }
 
     public void forgetSession() {
-        cancelPending();
         strict.forgetSession();
         endLocalMulti();
         count = 0;
@@ -133,7 +108,6 @@ public final class RemoteTouch implements TouchRouter.Listener {
     }
 
     public void cancelAll(long t) {
-        cancelPending();
         strict.cancelAll();
         endLocalMulti();
         count = 0;
@@ -157,29 +131,15 @@ public final class RemoteTouch implements TouchRouter.Listener {
         }
         if (count == 0) {
             add(id, x, y);
-            if (scheduler != null && firstFingerDelayMs > 0) {
-                pending = true;
-                pendingId = id;
-                pendingX = x;
-                pendingY = y;
-                pendingT = t;
-                scheduler.postDelayed(sendPending, firstFingerDelayMs);
-            } else {
-                strict.touchBegan(id, x, y, t);
-            }
+            strict.touchBegan(id, x, y, t);
             return;
         }
         add(id, x, y);
         if (count == 2) {
-            // The second finger takes the gesture. If the first contact is
-            // still waiting out the two-finger grace window, drop it before it
-            // ever reaches the far end; otherwise cancel the contact that is
-            // already there.
-            if (pending) {
-                cancelPending();
-            } else {
-                strict.contacts().cancelAll();
-            }
+            // The second finger takes the gesture: cancel the remote contact
+            // before the local transform starts, so the far end does not keep
+            // a finger down that this end has stopped tracking.
+            strict.contacts().cancelAll();
             startLocalMulti();
         } else if (count > 2) {
             // Three or more: keep the local takeover but pause transforms.
@@ -208,16 +168,6 @@ public final class RemoteTouch implements TouchRouter.Listener {
         xs[slot] = x;
         ys[slot] = y;
         if (!localMulti) {
-            if (pending && id == pendingId) {
-                final float dx = x - pendingX;
-                final float dy = y - pendingY;
-                if (dx * dx + dy * dy <= firstFingerSlopPx * firstFingerSlopPx) {
-                    pendingX = x;
-                    pendingY = y;
-                    return;
-                }
-                flushPending();
-            }
             strict.touchMoved(id, prevX, prevY, x, y, t);
             return;
         }
@@ -247,9 +197,6 @@ public final class RemoteTouch implements TouchRouter.Listener {
             return;
         }
         final int before = count;
-        if (!localMulti && pending && id == pendingId) {
-            flushPending();
-        }
         remove(slot);
         if (!localMulti) {
             strict.touchEnded(id, prevX, prevY, x, y, t);
@@ -272,32 +219,10 @@ public final class RemoteTouch implements TouchRouter.Listener {
         if (!active) {
             return;
         }
-        cancelPending();
         strict.touchCancelled(t);
         endLocalMulti();
         count = 0;
         remoteMultitouch = wantedRemoteMultitouch;
-    }
-
-    private void cancelPending() {
-        if (!pending) {
-            return;
-        }
-        pending = false;
-        if (scheduler != null) {
-            scheduler.removeCallbacks(sendPending);
-        }
-    }
-
-    private void flushPending() {
-        if (!pending) {
-            return;
-        }
-        pending = false;
-        if (scheduler != null) {
-            scheduler.removeCallbacks(sendPending);
-        }
-        strict.touchBegan(pendingId, pendingX, pendingY, pendingT);
     }
 
     // ---- local multi-finger ----------------------------------------------

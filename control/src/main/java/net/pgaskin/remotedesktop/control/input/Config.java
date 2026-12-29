@@ -336,21 +336,6 @@ public final class Config {
     public long longPressMs = 500;
 
     /**
-     * RT default: how long the first finger waits for a second before its remote
-     * contact is sent. A second finger arriving inside this window cancels the
-     * pending first contact before it ever reaches the far end, so a pinch does
-     * not leave a click behind. Zero sends the first contact immediately.
-     */
-    public long rtFirstFingerDelayMs = 200;
-
-    /**
-     * RT default: movement of the pending first finger that still counts as a
-     * tap rather than a drag. Keeping the contact pending through this jitter
-     * lets a second finger arriving shortly after drop it before it is sent.
-     */
-    public float rtFirstFingerSlopPx;
-
-    /**
      * Whether that hold means right. The only way to a context menu with one
      * finger in TP mode, whose second finger pinches or scrolls rather than
      * clicks.
@@ -411,7 +396,6 @@ public final class Config {
         this.joystickOffsetPx = dp(10);
         this.joystickSpeedPx = dp(360);
         this.joystickEdgePx = dp(6);
-        this.rtFirstFingerSlopPx = dp(8);
         this.keyboardFlingMinPx = dp(0.3f);
         this.keyboardFlingStopPx = dp(0.02f);
     }
@@ -518,8 +502,6 @@ public final class Config {
         padMomentum = o.padMomentum;
         scrollSpeed = o.scrollSpeed;
         longPressMs = o.longPressMs;
-        rtFirstFingerDelayMs = o.rtFirstFingerDelayMs;
-        rtFirstFingerSlopPx = o.rtFirstFingerSlopPx;
         longPressRight = o.longPressRight;
         clickFeedback = o.clickFeedback;
     }

@@ -7,7 +7,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import net.pgaskin.remotedesktop.control.harness.FakeScheduler;
 import net.pgaskin.remotedesktop.control.harness.FakeTouchDesktop;
 
 import org.junit.Before;
@@ -221,83 +220,4 @@ public class RemoteTouchTest {
         assertEquals(0, strict.contacts().active());
     }
 
-    private void useDelayedFirstFinger(FakeScheduler scheduler) {
-        remote = new RemoteTouch(strict, zoomSink,
-                (dx, dy) -> pan.add(dx + "," + dy), scheduler, 80, 8);
-        router = new TouchRouter(remote);
-        router.addClaim(strict);
-    }
-
-    @Test
-    public void secondFingerWithinTheGraceWindowNeverSendsTheFirstContact() {
-        final FakeScheduler scheduler = new FakeScheduler();
-        useDelayedFirstFinger(scheduler);
-        down(0, 400, 300);
-        assertTrue("the first contact waits for a possible second finger", desktop.log.isEmpty());
-        down(1, 600, 300);
-        scheduler.advance(100);
-        assertTrue("the first contact is dropped before it reaches the far end",
-                desktop.log.isEmpty());
-        assertTrue(remote.localMulti());
-        assertTrue(zoom.contains("began"));
-    }
-
-    @Test
-    public void smallMovementWithinSlopKeepsTheFirstContactPending() {
-        final FakeScheduler scheduler = new FakeScheduler();
-        useDelayedFirstFinger(scheduler);
-        down(0, 400, 300);
-        move(0, 402, 301);
-        assertTrue("jitter must not send the first contact", desktop.log.isEmpty());
-        down(1, 600, 300);
-        scheduler.advance(100);
-        assertTrue("the second finger drops the pending first contact",
-                desktop.log.isEmpty());
-        assertTrue(remote.localMulti());
-    }
-
-    @Test
-    public void firstFingerIsSentWhenTheGraceWindowExpires() {
-        final FakeScheduler scheduler = new FakeScheduler();
-        useDelayedFirstFinger(scheduler);
-        down(0, 400, 300);
-        scheduler.advance(80);
-        assertEquals(List.of("down 0 200,150"), desktop.log);
-        move(0, 420, 320);
-        up(0, 420, 320);
-        assertEquals(List.of("down 0 200,150", "move 0 210,160", "up 0 210,160"), desktop.log);
-    }
-
-    @Test
-    public void movingBeforeTheGraceWindowSendsTheFirstContactImmediately() {
-        final FakeScheduler scheduler = new FakeScheduler();
-        useDelayedFirstFinger(scheduler);
-        down(0, 400, 300);
-        move(0, 420, 320);
-        assertEquals(List.of("down 0 200,150", "move 0 210,160"), desktop.log);
-        scheduler.advance(100);
-        assertEquals("the timer does not send a second down",
-                List.of("down 0 200,150", "move 0 210,160"), desktop.log);
-    }
-
-    @Test
-    public void liftingBeforeTheGraceWindowSendsTheTap() {
-        final FakeScheduler scheduler = new FakeScheduler();
-        useDelayedFirstFinger(scheduler);
-        down(0, 400, 300);
-        up(0, 400, 300);
-        assertEquals(List.of("down 0 200,150", "up 0 200,150"), desktop.log);
-        scheduler.advance(100);
-        assertEquals(List.of("down 0 200,150", "up 0 200,150"), desktop.log);
-    }
-
-    @Test
-    public void cancellingBeforeTheGraceWindowDropsTheFirstContact() {
-        final FakeScheduler scheduler = new FakeScheduler();
-        useDelayedFirstFinger(scheduler);
-        down(0, 400, 300);
-        remote.cancelAll(1010);
-        scheduler.advance(100);
-        assertTrue(desktop.log.isEmpty());
-    }
 }
