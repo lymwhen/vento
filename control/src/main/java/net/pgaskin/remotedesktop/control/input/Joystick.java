@@ -311,12 +311,23 @@ public final class Joystick implements TouchRouter.Claim {
             return;
         }
         if (mode == Mode.ORIGIN) {
+            final float fromStartX = x - startX;
+            final float fromStartY = y - startY;
+            final float len = (float) Math.sqrt(fromStartX * fromStartX
+                    + fromStartY * fromStartY);
+            if (!panning && len <= cfg.joystickDeadzonePx) {
+                return;
+            }
+            if (!panning) {
+                panning = true;
+                lastX = startX;
+                lastY = startY;
+            }
             final float dx = x - lastX;
             final float dy = y - lastY;
             lastX = x;
             lastY = y;
             if (dx != 0 || dy != 0) {
-                panning = true;
                 if (pan != null) {
                     pan.panBy(dx, dy);
                 }

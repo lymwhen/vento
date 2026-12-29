@@ -182,6 +182,22 @@ public class JoystickTest {
     }
 
     @Test
+    public void originModeDoubleTapIgnoresSmallMovement() {
+        joystick.setMode(Joystick.Mode.ORIGIN);
+        joystick.claimTouch(0, bx(), by(), 1000);
+        joystick.claimMoved(0, bx() + 2, by() + 1, 1010);
+        assertFalse("a tap with slight movement must not start panning",
+                joystick.panning());
+        joystick.claimEnded(0, bx() + 2, by() + 1, 1020);
+        joystick.claimTouch(0, bx(), by(), 1050);
+        assertTrue(joystick.repositioning());
+        joystick.claimMoved(0, bx() + 50, by() + 20, 1066);
+        joystick.claimEnded(0, bx() + 50, by() + 20, 1080);
+        assertFalse(joystick.repositioning());
+        assertEquals(1, moved.size());
+    }
+
+    @Test
     public void originModeDoubleTapMovesTheOriginRepeatedly() {
         joystick.setMode(Joystick.Mode.ORIGIN);
         final float x0 = joystick.positionX();
