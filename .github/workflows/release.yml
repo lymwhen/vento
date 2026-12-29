@@ -102,6 +102,7 @@ jobs:
           if "," in value and "base64" in value.split(",", 1)[0].lower():
               value = value.split(",", 1)[1]
           value = re.sub(r"\s+", "", value)
+          value = value.replace("\ufeff", "")
           value = value.replace("\\r", "").replace("\\n", "")
           if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
               value = value[1:-1]
