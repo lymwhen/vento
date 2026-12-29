@@ -26,7 +26,11 @@ import com.google.android.material.textfield.TextInputLayout;
 import net.pgaskin.remotedesktop.backend.BackendOption;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -174,11 +178,13 @@ final class PanelOptions {
      * which rows are visible: hiding the last row makes the one above it last.
      */
     void refresh() {
+        final Map<String, Row> byKey = new HashMap<>();
+        for (Row r : rows) {
+            byKey.put(r.option.key(), r);
+        }
         boolean moved = false;
         for (Row r : rows) {
-            final BackendOption.Gate gate = r.option.gate();
-            final int want = gate == null || gate.open(values.get(gate.key()))
-                    ? View.VISIBLE : View.GONE;
+            final int want = visible(r, byKey, new HashSet<>()) ? View.VISIBLE : View.GONE;
             if (r.view.getVisibility() != want) {
                 r.view.setVisibility(want);
                 moved = true;
@@ -190,6 +196,29 @@ final class PanelOptions {
         if (moved && !rows.isEmpty() && rows.get(0).view.getParent() instanceof ViewGroup g) {
             RowGroups.apply(g);
         }
+    }
+
+    /**
+     * A row is visible when its gate is open and the row named by that gate is
+     * itself visible. The second part matters for a custom field gated on a
+     * choice that is hidden in another mode.
+     */
+    private boolean visible(Row r, Map<String, Row> byKey, Set<String> seen) {
+        final BackendOption.Gate gate = r.option.gate();
+        if (gate == null) {
+            return true;
+        }
+        if (!gate.open(values.get(gate.key()))) {
+            return false;
+        }
+        final Row parent = byKey.get(gate.key());
+        if (parent == null) {
+            return true;
+        }
+        if (!seen.add(r.option.key())) {
+            return false;
+        }
+        return visible(parent, byKey, seen);
     }
 
     /**

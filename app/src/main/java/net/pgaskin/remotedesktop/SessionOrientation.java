@@ -11,9 +11,9 @@ import android.content.pm.ActivityInfo;
  * <p>One setting for two effects, because they are one request: a machine whose
  * desktop is tall wants a tall window to draw it in, and a window that turns
  * sideways under a phone that did not mean to turn defeats the choice. The names
- * are therefore one vocabulary, shared by {@link AppOptions#SCREEN_ORIENTATION}
- * here and the {@code Orientation} row of the FreeRDP backend's catalog — the last
- * of which is where the desktop's own size is decided, in the crate beside it.
+ * are therefore one vocabulary, shared by {@code SessionOrientation} here and the
+ * {@code Orientation} row of the FreeRDP backend's catalog — the last of which
+ * is where the desktop's own size is decided, in the crate beside it.
  *
  * <p>Locked, not preferred. What the user picked is what the screen stays: an
  * orientation the accelerometer may overrule is a setting nobody can rely on, and
@@ -29,7 +29,6 @@ import android.content.pm.ActivityInfo;
  */
 public final class SessionOrientation {
 
-    public static final String AUTO = "auto";
     public static final String PORTRAIT = "portrait";
     public static final String LANDSCAPE = "landscape";
 
@@ -50,36 +49,23 @@ public final class SessionOrientation {
     }
 
     /**
-     * What to ask the activity for, from a connection's option map. Absent, empty or
-     * unrecognised is auto, which is what every connection written before this row
-     * existed means.
+     * What to ask the activity for, from a connection's option map. Absent, empty
+     * or a legacy {@code auto} means landscape, the default orientation.
      */
     public static int requestedFrom(java.util.Map<String, String> options) {
         return toRequested(options.get(BACKEND_KEY));
     }
 
-    /** A stored value; anything unrecognised, or absent, means auto. */
+    /** A stored value; portrait is portrait, and anything else is landscape. */
     public static String parse(String value) {
         final String v = value == null ? "" : value.trim();
-        if (PORTRAIT.equalsIgnoreCase(v)) {
-            return PORTRAIT;
-        }
-        if (LANDSCAPE.equalsIgnoreCase(v)) {
-            return LANDSCAPE;
-        }
-        return AUTO;
+        return PORTRAIT.equalsIgnoreCase(v) ? PORTRAIT : LANDSCAPE;
     }
 
-    /**
-     * The argument for {@code Activity.setRequestedOrientation}. Auto gives the
-     * platform's own behaviour back, which is what a session with no opinion of its
-     * own — or one that has lost the activity it was set on — is supposed to get.
-     */
+    /** The argument for {@code Activity.setRequestedOrientation}. */
     public static int toRequested(String value) {
-        return switch (parse(value)) {
-            case PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
-            case LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
-            default -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
-        };
+        return PORTRAIT.equals(parse(value))
+                ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
     }
 }

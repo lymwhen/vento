@@ -78,6 +78,9 @@
     <string name="editor_keep_message">There are unsaved changes to this connection.</string>
     <string name="editor_discard_title">Discard this connection?</string>
     <string name="editor_address_required">Address is required.</string>
+    <string name="editor_resolution_range">Enter a number from 200 to 4096.</string>
+    <string name="editor_resolution_order">Long side must be at least the short side.</string>
+    <string name="editor_resolution_too_large">Resolution exceeds the 4096 px or 8,294,400 pixel limit.</string>
 
     <!-- settings -->
     <string name="settings_title">Settings</string>
@@ -243,8 +246,13 @@
     <string name="theme_dark">Dark</string>
     <string name="settings_dynamic_color">Dynamic color</string>
     <string name="settings_dynamic_color_summary">Use colors from the wallpaper on Android 12 and later.</string>
-    <string name="settings_defaults_resolution">Default remote resolution</string>
+    <string name="settings_defaults_resolution">Default resolution mode</string>
     <string name="settings_defaults_resolution_summary">Used when creating a new connection.</string>
+    <string name="settings_defaults_resolution_short">Default short side</string>
+    <string name="settings_defaults_resolution_short_custom">Custom short side</string>
+    <string name="settings_defaults_resolution_fixed">Default fixed resolution</string>
+    <string name="settings_defaults_resolution_fixed_long">Custom long side</string>
+    <string name="settings_defaults_resolution_fixed_short">Custom short side</string>
     <string name="settings_defaults_scale">Default Windows display scale</string>
     <string name="settings_defaults_scale_summary">Used when creating a new connection.</string>
     <string name="settings_defaults_orientation">Default screen orientation</string>
@@ -260,13 +268,17 @@
     <string name="settings_clear_passwords_summary">Remove all saved passwords while keeping connections and user names.</string>
     <string name="settings_clear_passwords_confirm">Clear all saved passwords?</string>
     <string name="settings_clear_passwords_done">Saved passwords cleared</string>
-    <string name="resolution_auto">Automatic</string>
+    <string name="resolution_mode_auto">Automatic</string>
+    <string name="resolution_mode_proportional">Proportional</string>
+    <string name="resolution_mode_fixed">Fixed</string>
+    <string name="resolution_custom">Custom</string>
+    <string name="resolution_800x600">800 × 600</string>
+    <string name="resolution_1024x768">1024 × 768</string>
     <string name="resolution_1280x720">1280 × 720</string>
     <string name="resolution_1600x900">1600 × 900</string>
     <string name="resolution_1920x1080">1920 × 1080</string>
     <string name="resolution_2560x1440">2560 × 1440</string>
     <string name="resolution_3840x2160">3840 × 2160</string>
-    <string name="orientation_auto">Follow system</string>
     <string name="orientation_landscape">Landscape</string>
     <string name="orientation_portrait">Portrait</string>
     <string name="input_mode_touch">RT remote touch</string>

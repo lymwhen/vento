@@ -130,6 +130,26 @@ public final class Connections {
         return null;
     }
 
+    /**
+     * Migrates old display options in saved connections once per start. Old
+     * default values are left unset; fixed resolutions become fixed mode.
+     */
+    static void migrateDisplayOptions(Context ctx) {
+        final List<Connection> list = all(ctx);
+        boolean changed = false;
+        for (int i = 0; i < list.size(); i++) {
+            final Connection c = list.get(i);
+            final Map<String, String> migrated = AppSettings.migrateConnectionOptions(c.options());
+            if (!migrated.equals(c.options())) {
+                list.set(i, c.withOptions(migrated));
+                changed = true;
+            }
+        }
+        if (changed) {
+            write(ctx, list);
+        }
+    }
+
     /** Adds the connection if new, or replaces the existing one in place. */
     public static void save(Context ctx, Connection conn) {
         final List<Connection> list = all(ctx);

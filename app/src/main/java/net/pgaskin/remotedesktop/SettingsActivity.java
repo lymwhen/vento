@@ -12,6 +12,7 @@ import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -22,6 +23,7 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
@@ -391,7 +393,12 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                 return true;
             });
             screen.addPreference(dynamicColor);
-            screen.addPreference(defaultsResolutionPref());
+            screen.addPreference(defaultsResolutionModePref());
+            screen.addPreference(defaultsResolutionShortPref());
+            screen.addPreference(defaultsResolutionShortCustomPref());
+            screen.addPreference(defaultsResolutionFixedPref());
+            screen.addPreference(defaultsResolutionFixedLongPref());
+            screen.addPreference(defaultsResolutionFixedShortPref());
             screen.addPreference(defaultsScalePref());
             screen.addPreference(defaultsOrientationPref());
             screen.addPreference(defaultsInputModePref());
@@ -447,6 +454,7 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                         R.string.settings_external_launch_summary, false));
             }
             store.built();
+            updateDefaultResolutionVisibility();
         }
 
         private ListPreference themePref() {
@@ -482,35 +490,161 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             return p;
         }
 
-        private ListPreference defaultsResolutionPref() {
+        private ListPreference defaultsResolutionModePref() {
             final ListPreference p = new ListPreference(requireContext());
-            p.setKey(AppSettings.KEY_DEFAULT_RESOLUTION);
+            p.setKey(AppSettings.KEY_DEFAULT_RESOLUTION_MODE);
             p.setTitle(R.string.settings_defaults_resolution);
             p.setDialogTitle(R.string.settings_defaults_resolution);
             p.setIconSpaceReserved(false);
             p.setSingleLineTitle(false);
-            p.setEntryValues(new CharSequence[]{"auto", "1280x720", "1600x900",
-                    "1920x1080", "2560x1440", "3840x2160"});
-            p.setEntries(new CharSequence[]{getString(R.string.resolution_auto),
-                    getString(R.string.resolution_1280x720),
-                    getString(R.string.resolution_1600x900),
-                    getString(R.string.resolution_1920x1080),
-                    getString(R.string.resolution_2560x1440),
-                    getString(R.string.resolution_3840x2160)});
+            p.setEntryValues(new CharSequence[]{"auto", "proportional", "fixed"});
+            p.setEntries(new CharSequence[]{
+                    getString(R.string.resolution_mode_auto),
+                    getString(R.string.resolution_mode_proportional),
+                    getString(R.string.resolution_mode_fixed)});
             p.setDefaultValue("auto");
             p.setSummaryProvider(x -> {
-                final String v = AppSettings.defaultResolution(requireContext());
+                final String v = AppSettings.defaultResolutionMode(requireContext());
                 final String label = switch (v) {
-                    case "1280x720" -> getString(R.string.resolution_1280x720);
-                    case "1600x900" -> getString(R.string.resolution_1600x900);
-                    case "1920x1080" -> getString(R.string.resolution_1920x1080);
-                    case "2560x1440" -> getString(R.string.resolution_2560x1440);
-                    case "3840x2160" -> getString(R.string.resolution_3840x2160);
-                    default -> getString(R.string.resolution_auto);
+                    case "proportional" -> getString(R.string.resolution_mode_proportional);
+                    case "fixed" -> getString(R.string.resolution_mode_fixed);
+                    default -> getString(R.string.resolution_mode_auto);
                 };
                 return label + "\n" + getString(R.string.settings_defaults_resolution_summary);
             });
+            p.setOnPreferenceChangeListener((x, v) -> {
+                requireView().post(this::updateDefaultResolutionVisibility);
+                return true;
+            });
             return p;
+        }
+
+        private ListPreference defaultsResolutionShortPref() {
+            final ListPreference p = new ListPreference(requireContext());
+            p.setKey(AppSettings.KEY_DEFAULT_RESOLUTION_SHORT);
+            p.setTitle(R.string.settings_defaults_resolution_short);
+            p.setDialogTitle(R.string.settings_defaults_resolution_short);
+            p.setIconSpaceReserved(false);
+            p.setSingleLineTitle(false);
+            p.setEntryValues(new CharSequence[]{"600", "720", "768", "900",
+                    "1080", "1440", "custom"});
+            p.setEntries(new CharSequence[]{"600", "720", "768", "900",
+                    "1080", "1440", getString(R.string.resolution_custom)});
+            p.setDefaultValue("768");
+            p.setSummaryProvider(x -> {
+                final String v = AppSettings.defaultResolutionShort(requireContext());
+                final String label = "custom".equals(v)
+                        ? getString(R.string.resolution_custom) : v;
+                return label + "\n" + getString(R.string.settings_defaults_resolution_summary);
+            });
+            p.setOnPreferenceChangeListener((x, v) -> {
+                requireView().post(this::updateDefaultResolutionVisibility);
+                return true;
+            });
+            return p;
+        }
+
+        private EditTextPreference defaultsResolutionShortCustomPref() {
+            return numericDefaultPref(AppSettings.KEY_DEFAULT_RESOLUTION_SHORT_CUSTOM,
+                    R.string.settings_defaults_resolution_short_custom, "768");
+        }
+
+        private ListPreference defaultsResolutionFixedPref() {
+            final ListPreference p = new ListPreference(requireContext());
+            p.setKey(AppSettings.KEY_DEFAULT_RESOLUTION_FIXED);
+            p.setTitle(R.string.settings_defaults_resolution_fixed);
+            p.setDialogTitle(R.string.settings_defaults_resolution_fixed);
+            p.setIconSpaceReserved(false);
+            p.setSingleLineTitle(false);
+            final CharSequence[] values = new CharSequence[
+                    AppSettings.FIXED_RESOLUTIONS.size() + 1];
+            final CharSequence[] entries = new CharSequence[values.length];
+            for (int i = 0; i < AppSettings.FIXED_RESOLUTIONS.size(); i++) {
+                values[i] = AppSettings.FIXED_RESOLUTIONS.get(i);
+                entries[i] = fixedLabel(AppSettings.FIXED_RESOLUTIONS.get(i));
+            }
+            values[values.length - 1] = "custom";
+            entries[entries.length - 1] = getString(R.string.resolution_custom);
+            p.setEntryValues(values);
+            p.setEntries(entries);
+            p.setDefaultValue("1920x1080");
+            p.setSummaryProvider(x -> {
+                final String v = AppSettings.defaultResolutionFixed(requireContext());
+                return fixedLabel(v) + "\n"
+                        + getString(R.string.settings_defaults_resolution_summary);
+            });
+            p.setOnPreferenceChangeListener((x, v) -> {
+                requireView().post(this::updateDefaultResolutionVisibility);
+                return true;
+            });
+            return p;
+        }
+
+        private EditTextPreference defaultsResolutionFixedLongPref() {
+            return numericDefaultPref(AppSettings.KEY_DEFAULT_RESOLUTION_FIXED_LONG,
+                    R.string.settings_defaults_resolution_fixed_long, "1920");
+        }
+
+        private EditTextPreference defaultsResolutionFixedShortPref() {
+            return numericDefaultPref(AppSettings.KEY_DEFAULT_RESOLUTION_FIXED_SHORT,
+                    R.string.settings_defaults_resolution_fixed_short, "1080");
+        }
+
+        private EditTextPreference numericDefaultPref(String key, int title, String def) {
+            final EditTextPreference p = new EditTextPreference(requireContext());
+            p.setKey(key);
+            p.setTitle(title);
+            p.setDialogTitle(title);
+            p.setIconSpaceReserved(false);
+            p.setSingleLineTitle(false);
+            p.setDefaultValue(def);
+            p.setSummaryProvider(x -> ((EditTextPreference) x).getText() + "\n"
+                    + getString(R.string.settings_defaults_resolution_summary));
+            p.setOnBindEditTextListener(t -> t.setInputType(InputType.TYPE_CLASS_NUMBER));
+            return p;
+        }
+
+        private String fixedLabel(String value) {
+            return switch (value) {
+                case "800x600" -> getString(R.string.resolution_800x600);
+                case "1024x768" -> getString(R.string.resolution_1024x768);
+                case "1280x720" -> getString(R.string.resolution_1280x720);
+                case "1600x900" -> getString(R.string.resolution_1600x900);
+                case "1920x1080" -> getString(R.string.resolution_1920x1080);
+                case "2560x1440" -> getString(R.string.resolution_2560x1440);
+                case "3840x2160" -> getString(R.string.resolution_3840x2160);
+                case "custom" -> getString(R.string.resolution_custom);
+                default -> value;
+            };
+        }
+
+        private void updateDefaultResolutionVisibility() {
+            if (getPreferenceScreen() == null) {
+                return;
+            }
+            final Context ctx = requireContext();
+            final String mode = AppSettings.defaultResolutionMode(ctx);
+            final String shortVal = AppSettings.defaultResolutionShort(ctx);
+            final String fixedVal = AppSettings.defaultResolutionFixed(ctx);
+            setPreferenceVisible(AppSettings.KEY_DEFAULT_RESOLUTION_SHORT,
+                    "proportional".equals(mode));
+            setPreferenceVisible(AppSettings.KEY_DEFAULT_RESOLUTION_SHORT_CUSTOM,
+                    "proportional".equals(mode) && "custom".equals(shortVal));
+            setPreferenceVisible(AppSettings.KEY_DEFAULT_RESOLUTION_FIXED,
+                    "fixed".equals(mode));
+            setPreferenceVisible(AppSettings.KEY_DEFAULT_RESOLUTION_FIXED_LONG,
+                    "fixed".equals(mode) && "custom".equals(fixedVal));
+            setPreferenceVisible(AppSettings.KEY_DEFAULT_RESOLUTION_FIXED_SHORT,
+                    "fixed".equals(mode) && "custom".equals(fixedVal));
+            setPreferenceVisible(AppSettings.KEY_DEFAULT_DESKTOP_SCALE,
+                    !"auto".equals(mode));
+        }
+
+        private void setPreferenceVisible(String key, boolean visible) {
+            final Preference p = findPreference(key);
+            if (p != null) {
+                p.setVisible(visible);
+            }
         }
 
         private ListPreference defaultsScalePref() {
@@ -535,18 +669,15 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setDialogTitle(R.string.settings_defaults_orientation);
             p.setIconSpaceReserved(false);
             p.setSingleLineTitle(false);
-            p.setEntryValues(new CharSequence[]{"auto", "landscape", "portrait"});
-            p.setEntries(new CharSequence[]{getString(R.string.orientation_auto),
-                    getString(R.string.orientation_landscape),
+            p.setEntryValues(new CharSequence[]{"landscape", "portrait"});
+            p.setEntries(new CharSequence[]{getString(R.string.orientation_landscape),
                     getString(R.string.orientation_portrait)});
-            p.setDefaultValue("auto");
+            p.setDefaultValue("landscape");
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.defaultOrientation(requireContext());
-                final String label = switch (v) {
-                    case "landscape" -> getString(R.string.orientation_landscape);
-                    case "portrait" -> getString(R.string.orientation_portrait);
-                    default -> getString(R.string.orientation_auto);
-                };
+                final String label = "portrait".equals(v)
+                        ? getString(R.string.orientation_portrait)
+                        : getString(R.string.orientation_landscape);
                 return label + "\n" + getString(R.string.settings_defaults_orientation_summary);
             });
             return p;

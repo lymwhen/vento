@@ -330,7 +330,9 @@ final class Transfer {
         }
         final Connection record = new Connection(id, name, backendId, address, user,
                 known.getOrDefault(id, ""),
-                options(ctx, o.optJSONObject("options"), backendId), o.optBoolean("pinned", false));
+                AppSettings.migrateConnectionOptions(
+                        options(ctx, o.optJSONObject("options"), backendId)),
+                o.optBoolean("pinned", false));
         // A file exported without passwords says nothing about them, so the
         // record keeps whatever was stored under its id, which is nothing
         // unless the connection already existed.

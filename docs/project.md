@@ -60,7 +60,7 @@ FreeRDP shim 在连接后 3 秒内通道仍未打开时上报 `UNAVAILABLE/NOT_O
 - `backends/modules/freerdp/cpp/freerdp_session.c` 是 FreeRDP 客户端的 shim：协商 `MultiTouchInput`、关闭 `MultiTouchGestures`、接管 RDPEI 客户端上下文、安装挂起/恢复处理器并驱动触摸通道。
 - `h264_vento.c` 通过 `vento/video.h` 把 H.264 画面交给平台解码器。
 - `rdpsnd_vento.c` 通过 `vento/audio.h` 播放远端音频。
-- `backends/modules/freerdp/catalog.rs` 定义连接选项：NLA、旧版 TLS、桌面尺寸、方向、显示缩放、显示器、图形模式、视觉效果、声音、压缩与只读。
+- `backends/modules/freerdp/catalog.rs` 定义连接选项：NLA、旧版 TLS、分辨率模式与等比/固定分辨率、方向、显示缩放、显示器、图形模式、视觉效果、声音、压缩与只读。
 - `backends/platform/android/` 提供 MediaCodec 视频解码与 AAudio 输出。
 
 ## 设计文档
@@ -89,7 +89,7 @@ FreeRDP shim 在连接后 3 秒内通道仍未打开时上报 `UNAVAILABLE/NOT_O
 - 远端触摸要求服务端接受 RDPEI（触摸重定向）。不提供 RDPEI 的服务器或网关会报告 `UNAVAILABLE/NOT_OFFERED`，没有回退模式。
 - 内部 Java 命名空间仍为 `net.pgaskin.remotedesktop`；本轮只改了应用名与 applicationId。
 - 设计文档中的 Compose Material 3 页面、Room/DataStore 存储与完整会话管理迁移尚未实施；当前外层页面仍为现有 XML/Material 实现。
-- 会话记录仍沿用现有 JSON 结构：独立端口字段、自定义分辨率、按上次成功连接时间排序/分组尚未实现；地址仍以 `host:port` 形式保存。
+- 会话记录仍沿用现有 JSON 结构：独立端口字段、按上次成功连接时间排序/分组尚未实现；地址仍以 `host:port` 形式保存。
 - 键盘输入策略的“优先 Unicode”已影响 IME 提交文本的发送路径，但后端仍会优先把可打印字符映射为 US 扫描码，尚未实现强制 Unicode 模式。
 
 ## 许可与归属

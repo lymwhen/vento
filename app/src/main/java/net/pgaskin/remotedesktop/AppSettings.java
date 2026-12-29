@@ -22,9 +22,15 @@ public final class AppSettings {
 
     public static final String KEY_THEME = "appearance.theme";
     public static final String KEY_DYNAMIC_COLOR = "appearance.dynamicColor";
-    public static final String KEY_DEFAULT_RESOLUTION = "defaults.resolution";
+    public static final String KEY_DEFAULT_RESOLUTION_MODE = "defaults.resolutionMode";
+    public static final String KEY_DEFAULT_RESOLUTION_SHORT = "defaults.resolutionShort";
+    public static final String KEY_DEFAULT_RESOLUTION_SHORT_CUSTOM = "defaults.resolutionShortCustom";
+    public static final String KEY_DEFAULT_RESOLUTION_FIXED = "defaults.resolutionFixed";
+    public static final String KEY_DEFAULT_RESOLUTION_FIXED_LONG = "defaults.resolutionFixedLong";
+    public static final String KEY_DEFAULT_RESOLUTION_FIXED_SHORT = "defaults.resolutionFixedShort";
     public static final String KEY_DEFAULT_DESKTOP_SCALE = "defaults.desktopScale";
     public static final String KEY_DEFAULT_ORIENTATION = "defaults.orientation";
+    private static final String LEGACY_KEY_DEFAULT_RESOLUTION = "defaults.resolution";
     public static final String KEY_DEFAULT_INPUT_MODE = "defaults.inputMode";
     public static final String KEY_CONFIRM_DISCONNECT = "connection.confirmDisconnect";
     public static final String KEY_HUD = "hud";                 // the diagnostic readout
@@ -61,9 +67,14 @@ public final class AppSettings {
         final Map<String, Object> m = new LinkedHashMap<>();
         m.put(KEY_THEME, "system");
         m.put(KEY_DYNAMIC_COLOR, true);
-        m.put(KEY_DEFAULT_RESOLUTION, "auto");
+        m.put(KEY_DEFAULT_RESOLUTION_MODE, "auto");
+        m.put(KEY_DEFAULT_RESOLUTION_SHORT, "768");
+        m.put(KEY_DEFAULT_RESOLUTION_SHORT_CUSTOM, "768");
+        m.put(KEY_DEFAULT_RESOLUTION_FIXED, "1920x1080");
+        m.put(KEY_DEFAULT_RESOLUTION_FIXED_LONG, "1920");
+        m.put(KEY_DEFAULT_RESOLUTION_FIXED_SHORT, "1080");
         m.put(KEY_DEFAULT_DESKTOP_SCALE, "100");
-        m.put(KEY_DEFAULT_ORIENTATION, "auto");
+        m.put(KEY_DEFAULT_ORIENTATION, "landscape");
         m.put(KEY_DEFAULT_INPUT_MODE, "touch");
         m.put(KEY_CONFIRM_DISCONNECT, true);
         m.put(KEY_HUD, false);
@@ -116,8 +127,48 @@ public final class AppSettings {
         return get(ctx, KEY_DYNAMIC_COLOR);
     }
 
-    public static String defaultResolution(Context ctx) {
-        return (String) value(ctx, KEY_DEFAULT_RESOLUTION);
+    static final List<String> RESOLUTION_SHORTS =
+            List.of("600", "720", "768", "900", "1080", "1440");
+
+    static final List<String> FIXED_RESOLUTIONS = List.of(
+            "800x600", "1024x768", "1280x720", "1600x900",
+            "1920x1080", "2560x1440", "3840x2160");
+
+    public static String defaultResolutionMode(Context ctx) {
+        final String v = (String) value(ctx, KEY_DEFAULT_RESOLUTION_MODE);
+        return "proportional".equals(v) || "fixed".equals(v) ? v : "auto";
+    }
+
+    public static String defaultResolutionShort(Context ctx) {
+        final String v = (String) value(ctx, KEY_DEFAULT_RESOLUTION_SHORT);
+        return RESOLUTION_SHORTS.contains(v) || "custom".equals(v) ? v : "768";
+    }
+
+    public static String defaultResolutionShortCustom(Context ctx) {
+        return intString(ctx, KEY_DEFAULT_RESOLUTION_SHORT_CUSTOM, 768);
+    }
+
+    public static String defaultResolutionFixed(Context ctx) {
+        final String v = (String) value(ctx, KEY_DEFAULT_RESOLUTION_FIXED);
+        return FIXED_RESOLUTIONS.contains(v) || "custom".equals(v) ? v : "1920x1080";
+    }
+
+    public static String defaultResolutionFixedLong(Context ctx) {
+        return intString(ctx, KEY_DEFAULT_RESOLUTION_FIXED_LONG, 1920);
+    }
+
+    public static String defaultResolutionFixedShort(Context ctx) {
+        return intString(ctx, KEY_DEFAULT_RESOLUTION_FIXED_SHORT, 1080);
+    }
+
+    private static String intString(Context ctx, String key, int fallback) {
+        final String v = (String) value(ctx, key);
+        try {
+            final int n = Integer.parseInt(v.trim());
+            return String.valueOf(Math.max(200, Math.min(4096, n)));
+        } catch (NumberFormatException e) {
+            return String.valueOf(fallback);
+        }
     }
 
     public static String defaultDesktopScale(Context ctx) {
@@ -125,7 +176,119 @@ public final class AppSettings {
     }
 
     public static String defaultOrientation(Context ctx) {
-        return (String) value(ctx, KEY_DEFAULT_ORIENTATION);
+        return "portrait".equals((String) value(ctx, KEY_DEFAULT_ORIENTATION))
+                ? "portrait" : "landscape";
+    }
+
+    /**
+     * Old builds stored a single resolution and an automatic orientation. Keep
+     * non-default fixed resolutions as the new fixed mode, and leave old default
+     * values unset so the new defaults apply.
+     */
+    static void migrateDisplayDefaults(Context ctx) {
+        final SharedPreferences p = prefs(ctx);
+        final SharedPreferences.Editor e = p.edit();
+        boolean changed = false;
+        final String oldRes = p.getString(LEGACY_KEY_DEFAULT_RESOLUTION, null);
+        if (oldRes != null) {
+            if (!oldRes.isEmpty() && !"auto".equalsIgnoreCase(oldRes)
+                    && !p.contains(KEY_DEFAULT_RESOLUTION_MODE)) {
+                final int[] size = parseLongShort(oldRes);
+                if (size != null) {
+                    e.putString(KEY_DEFAULT_RESOLUTION_MODE, "fixed");
+                    final String preset = fixedPreset(size[0], size[1]);
+                    if (preset != null) {
+                        e.putString(KEY_DEFAULT_RESOLUTION_FIXED, preset);
+                    } else {
+                        e.putString(KEY_DEFAULT_RESOLUTION_FIXED, "custom");
+                        e.putString(KEY_DEFAULT_RESOLUTION_FIXED_LONG,
+                                String.valueOf(size[0]));
+                        e.putString(KEY_DEFAULT_RESOLUTION_FIXED_SHORT,
+                                String.valueOf(size[1]));
+                    }
+                }
+            }
+            e.remove(LEGACY_KEY_DEFAULT_RESOLUTION);
+            changed = true;
+        }
+        final String oldOri = p.getString(KEY_DEFAULT_ORIENTATION, null);
+        if (oldOri != null && (oldOri.isEmpty() || "auto".equalsIgnoreCase(oldOri)
+                || "landscape".equalsIgnoreCase(oldOri))) {
+            e.remove(KEY_DEFAULT_ORIENTATION);
+            changed = true;
+        }
+        if ("100".equals(p.getString(KEY_DEFAULT_DESKTOP_SCALE, null))) {
+            e.remove(KEY_DEFAULT_DESKTOP_SCALE);
+            changed = true;
+        }
+        if (changed) {
+            e.apply();
+        }
+    }
+
+    /**
+     * Migrates a connection's display options from the old DesktopSize/Scale
+     * scheme. Old default values are removed (left unset) so the new defaults
+     * apply; non-default fixed sizes become fixed mode.
+     */
+    static Map<String, String> migrateConnectionOptions(Map<String, String> in) {
+        final LinkedHashMap<String, String> out = new LinkedHashMap<>(in);
+        final String desktop = out.remove("DesktopSize");
+        if (desktop != null && !desktop.isEmpty()
+                && !"auto".equalsIgnoreCase(desktop)
+                && !"device".equalsIgnoreCase(desktop)
+                && !"remote".equalsIgnoreCase(desktop)
+                && !out.containsKey("ResolutionMode")) {
+            final int[] size = parseLongShort(desktop);
+            if (size != null) {
+                out.put("ResolutionMode", "fixed");
+                final String preset = fixedPreset(size[0], size[1]);
+                if (preset != null) {
+                    out.put("ResolutionFixed", preset);
+                } else {
+                    out.put("ResolutionFixed", "custom");
+                    out.put("ResolutionFixedLong", String.valueOf(size[0]));
+                    out.put("ResolutionFixedShort", String.valueOf(size[1]));
+                }
+            }
+        }
+        final String mode = out.get("ResolutionMode");
+        if (mode == null || mode.isEmpty() || "auto".equalsIgnoreCase(mode)) {
+            out.remove("Scale");
+        } else if ("100".equals(out.get("Scale"))) {
+            out.remove("Scale");
+        }
+        final String ori = out.get("Orientation");
+        if (ori != null && (ori.isEmpty() || "auto".equalsIgnoreCase(ori)
+                || "landscape".equalsIgnoreCase(ori))) {
+            out.remove("Orientation");
+        }
+        return out;
+    }
+
+    private static int[] parseLongShort(String value) {
+        if (value == null) {
+            return null;
+        }
+        final String[] parts = value.trim().toLowerCase().split("x");
+        if (parts.length != 2) {
+            return null;
+        }
+        try {
+            final int w = Integer.parseInt(parts[0]);
+            final int h = Integer.parseInt(parts[1]);
+            if (w <= 0 || h <= 0) {
+                return null;
+            }
+            return new int[]{Math.max(w, h), Math.min(w, h)};
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String fixedPreset(int longSide, int shortSide) {
+        final String value = longSide + "x" + shortSide;
+        return FIXED_RESOLUTIONS.contains(value) ? value : null;
     }
 
     public static String defaultInputMode(Context ctx) {

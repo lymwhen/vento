@@ -5,11 +5,8 @@ package net.pgaskin.remotedesktop.backend;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Insets;
 import android.graphics.Rect;
-import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.view.WindowMetrics;
 
 import java.util.Locale;
 
@@ -77,31 +74,20 @@ public final class DesktopSizes {
     }
 
     /**
-     * The window a session gets on this phone, in pixels (the screen less the
-     * status and navigation bars, in its current orientation), or null where
+     * The full display size in pixels, in its current orientation, or null where
      * there is no window manager to ask.
      *
-     * <p>The bars are subtracted because the desktop is drawn in what is left of
-     * the window, so it is that rectangle, and not the panel, that makes a scale
-     * of 1 look like one pixel each. There is no activity here to ask (the
-     * session outlives every screen), so this is the display's own window, which
-     * differs from the session's only in a split screen. Whether a server will
-     * take the size is for the caller to check: the field is 16 bits, and a
-     * server handed something absurd refuses it.
+     * <p>System bars and display cutouts are deliberately not subtracted: the
+     * remote desktop is drawn edge to edge behind them, so the automatic
+     * resolution uses the whole screen as its reference, just as a remote
+     * desktop is not shortened by the phone's bars.
      */
     public static int[] device(Context ctx) {
         final WindowManager wm = ctx.getSystemService(WindowManager.class);
         if (wm == null) {
             return null;
         }
-        final WindowMetrics metrics = wm.getCurrentWindowMetrics();
-        // Ignoring visibility: a bar hidden at this instant is one the session
-        // will show again, and a desktop that changed size for it would be
-        // worse than one that is a few pixels short.
-        final Insets bars = metrics.getWindowInsets().getInsetsIgnoringVisibility(
-                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-        final Rect bounds = metrics.getBounds();
-        return new int[]{bounds.width() - bars.left - bars.right,
-                bounds.height() - bars.top - bars.bottom};
+        final Rect bounds = wm.getMaximumWindowMetrics().getBounds();
+        return new int[]{bounds.width(), bounds.height()};
     }
 }

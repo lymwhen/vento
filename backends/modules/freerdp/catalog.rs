@@ -11,6 +11,7 @@
 use crate::catalog::About;
 use crate::options::{
     Scope, Spec, Choice, VIEW_ONLY, DESKTOP_SIZES, MONITOR_COUNTS, choice, choices, bool,
+    integer, when,
 };
 use crate::trust::Pinning;
 
@@ -91,6 +92,102 @@ pub static OPTIONS: &[Spec] = &[
         false,
         DESKTOP_SIZES,
     ),
+    choices(
+        "ResolutionMode",
+        "Resolution mode",
+        Some(
+            "Automatic computes the resolution and Windows scale from this screen; proportional picks the short side; fixed uses the selected resolution.",
+        ),
+        "auto",
+        Scope::Connection,
+        false,
+        &[
+            choice("auto", "Automatic"),
+            choice("proportional", "Proportional"),
+            choice("fixed", "Fixed"),
+        ],
+    ),
+    when(
+        choices(
+            "ResolutionShort",
+            "Short side",
+            Some(
+                "Short side of the remote desktop. The long side follows this screen's aspect ratio.",
+            ),
+            "768",
+            Scope::Connection,
+            false,
+            &[
+                choice("600", "600"),
+                choice("720", "720"),
+                choice("768", "768"),
+                choice("900", "900"),
+                choice("1080", "1080"),
+                choice("1440", "1440"),
+                choice("custom", "Custom"),
+            ],
+        ),
+        "ResolutionMode",
+        &["proportional"],
+    ),
+    when(
+        integer(
+            "ResolutionShortCustom",
+            "Custom short side",
+            "Short side in pixels, 200 to 4096.",
+            "768",
+            Scope::Connection,
+            false,
+        ),
+        "ResolutionShort",
+        &["custom"],
+    ),
+    when(
+        choices(
+            "ResolutionFixed",
+            "Fixed resolution",
+            Some("Long side × short side. The phone's orientation decides which one is the width."),
+            "1920x1080",
+            Scope::Connection,
+            false,
+            &[
+                choice("800x600", "800 × 600"),
+                choice("1024x768", "1024 × 768"),
+                choice("1280x720", "1280 × 720"),
+                choice("1600x900", "1600 × 900"),
+                choice("1920x1080", "1920 × 1080"),
+                choice("2560x1440", "2560 × 1440"),
+                choice("3840x2160", "3840 × 2160"),
+                choice("custom", "Custom"),
+            ],
+        ),
+        "ResolutionMode",
+        &["fixed"],
+    ),
+    when(
+        integer(
+            "ResolutionFixedLong",
+            "Custom long side",
+            "Long side in pixels, 200 to 4096.",
+            "1920",
+            Scope::Connection,
+            false,
+        ),
+        "ResolutionFixed",
+        &["custom"],
+    ),
+    when(
+        integer(
+            "ResolutionFixedShort",
+            "Custom short side",
+            "Short side in pixels, 200 to 4096.",
+            "1080",
+            Scope::Connection,
+            false,
+        ),
+        "ResolutionFixed",
+        &["custom"],
+    ),
     // vento: one row, two effects. The desktop's shape is decided here (the crate
     // turns the size it passes on, and the C reads the orientation back off the
     // result), and the phone's screen is held to the same shape by
@@ -100,33 +197,38 @@ pub static OPTIONS: &[Spec] = &[
     choices(
         "Orientation",
         "Screen orientation",
-        Some("Hold the screen to this shape and ask the server for a desktop in it. Anything but automatic also stops the phone rotating while connected."),
-        "auto",
+        Some(
+            "Lock the screen to this orientation and ask the server for a desktop in the same shape.",
+        ),
+        "landscape",
         Scope::Connection,
         false,
         &[
-            choice("auto", "Automatic"),
-            choice("portrait", "Portrait"),
             choice("landscape", "Landscape"),
+            choice("portrait", "Portrait"),
         ],
     ),
-    choices(
-        "Scale",
-        "Display scale",
-        Some("Supported on Windows 8.1 and later."),
-        "100",
-        Scope::Connection,
-        false,
-        &[
-            choice("100", "100%"),
-            choice("125", "125%"),
-            choice("150", "150%"),
-            choice("175", "175%"),
-            choice("200", "200%"),
-            choice("225", "225%"),
-            choice("250", "250%"),
-            choice("300", "300%"),
-        ],
+    when(
+        choices(
+            "Scale",
+            "Display scale",
+            Some("Supported on Windows 8.1 and later."),
+            "100",
+            Scope::Connection,
+            false,
+            &[
+                choice("100", "100%"),
+                choice("125", "125%"),
+                choice("150", "150%"),
+                choice("175", "175%"),
+                choice("200", "200%"),
+                choice("225", "225%"),
+                choice("250", "250%"),
+                choice("300", "300%"),
+            ],
+        ),
+        "ResolutionMode",
+        &["proportional", "fixed"],
     ),
     choices(
         "Monitors",
@@ -210,9 +312,15 @@ mod tests {
                 "Nla",
                 "LegacyTls",
                 "DesktopSize",
-                // Added by this fork, after the size it is read with: `auto` is what
-                // every record written before it holds, and the key is also what the
-                // app reads to lock its own screen (SessionOrientation).
+                // Added by this fork: the display mode and its per-mode rows.
+                "ResolutionMode",
+                "ResolutionShort",
+                "ResolutionShortCustom",
+                "ResolutionFixed",
+                "ResolutionFixedLong",
+                "ResolutionFixedShort",
+                // The orientation key is also what the app reads to lock its own
+                // screen (SessionOrientation).
                 "Orientation",
                 "Scale",
                 "Monitors",

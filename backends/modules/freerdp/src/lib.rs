@@ -14,8 +14,8 @@
 
 use api::c::{Behaviour, CSession, start};
 use api::backend::{Backend, ConnectionFact, Field, Traffic};
-// vento: orient_size, for the connection's screen shape.
-use api::rdp::{desktop_size, monitor_count, orient_size};
+// vento: resolve_desktop, for the connection's display mode and screen shape.
+use api::rdp::{monitor_count, resolve_desktop};
 use api::kind::{CONNECT_TIMEOUT_MS, Connect, Kind, Platform};
 use api::options::Options;
 use std::ffi::CString;
@@ -72,19 +72,15 @@ static BEHAVIOUR: Behaviour = Behaviour {
     rdp_domain: true,
 };
 
-fn scale(o: &Options) -> i32 {
-    o.int("Scale", 100) as i32
-}
-
 fn create(c: &Connect) -> Result<std::sync::Arc<dyn Backend>, String> {
     let o = c.options;
     let (domain, user) = c.domain_and_user();
-    let (width, height) = desktop_size(o.get("DesktopSize"), c.screen, c.last_size);
-    // vento: the connection's shape, which is one of the two things its
-    // `Orientation` row answers. The C is not told: it reads the orientation back off
-    // the pair below, so the desktop's size and the desktop's orientation cannot be
-    // made to disagree by one of them being set and the other not.
-    let (width, height) = orient_size(o.get("Orientation"), (width, height));
+    // vento: the connection's display mode resolves the size and Windows scale
+    // together. The C reads the orientation back off the resulting pair, so the
+    // desktop's size and its orientation cannot disagree.
+    let resolved = resolve_desktop(o, c.screen);
+    let (width, height) = (resolved.width, resolved.height);
+    let scale = resolved.scale as i32;
     // The library sets up a certificate store here at connect and fails to
     // connect without a path for one. The store is never used.
     let store = c.dirs.state.join("freerdp");
@@ -117,7 +113,7 @@ fn create(c: &Connect) -> Result<std::sync::Arc<dyn Backend>, String> {
         graphics: graphics.as_ptr(),
         experience: experience.as_ptr(),
         sound: sound.as_ptr(),
-        scale: scale(o),
+        scale,
         width: width as i32,
         height: height as i32,
         monitors: monitor_count(o) as i32,

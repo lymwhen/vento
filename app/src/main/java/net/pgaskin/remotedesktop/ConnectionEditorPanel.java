@@ -29,6 +29,7 @@ import com.google.android.material.textfield.TextInputLayout;
 
 import net.pgaskin.remotedesktop.backend.BackendOption;
 import net.pgaskin.remotedesktop.backend.Backends;
+import net.pgaskin.remotedesktop.backend.DesktopSizes;
 
 import org.json.JSONObject;
 
@@ -251,7 +252,7 @@ final class ConnectionEditorPanel {
             record.put(USER, conn.userName());
             record.put(PASSWORD, copying ? "" : conn.password());
             record.put(BACKEND, conn.backendId());
-            chosen.putAll(conn.options());
+            chosen.putAll(AppSettings.migrateConnectionOptions(conn.options()));
         } else {
             record.put(BACKEND, Backends.ids().isEmpty() ? "" : Backends.ids().get(0));
             applyNewConnectionDefaults();
@@ -401,8 +402,12 @@ final class ConnectionEditorPanel {
     }
 
     private void applyNewConnectionDefaults() {
-        final String res = AppSettings.defaultResolution(activity);
-        chosen.put("DesktopSize", res);
+        chosen.put("ResolutionMode", AppSettings.defaultResolutionMode(activity));
+        chosen.put("ResolutionShort", AppSettings.defaultResolutionShort(activity));
+        chosen.put("ResolutionShortCustom", AppSettings.defaultResolutionShortCustom(activity));
+        chosen.put("ResolutionFixed", AppSettings.defaultResolutionFixed(activity));
+        chosen.put("ResolutionFixedLong", AppSettings.defaultResolutionFixedLong(activity));
+        chosen.put("ResolutionFixedShort", AppSettings.defaultResolutionFixedShort(activity));
         chosen.put("Scale", AppSettings.defaultDesktopScale(activity));
         chosen.put("Orientation", AppSettings.defaultOrientation(activity));
         chosen.put(AppOptions.TOUCH_MODE, AppSettings.defaultInputMode(activity));
@@ -468,6 +473,7 @@ final class ConnectionEditorPanel {
         final List<BackendOption> connectionOptions = new ArrayList<>(
                 Backends.options(backendId).stream()
                         .filter(o -> o.scope() != BackendOption.Scope.GLOBAL)
+                        .filter(o -> !"DesktopSize".equals(o.key()))
                         .map(o -> o.scope() == BackendOption.Scope.LAYERED
                                 ? withAppDefault(o, defaults.get(o.key())) : o)
                         .collect(Collectors.toList()));
@@ -557,6 +563,14 @@ final class ConnectionEditorPanel {
                 // rather than the schema's default.
                 if (chosen.containsKey(o.key()) || !value.equals(get(o))) {
                     chosen.put(o.key(), value);
+                }
+                if (optionRows != null && (o.key().equals("ResolutionShortCustom")
+                        || o.key().equals("ResolutionFixedLong")
+                        || o.key().equals("ResolutionFixedShort"))) {
+                    final TextInputLayout field = optionRows.fieldFor(o.key());
+                    if (field != null) {
+                        field.setError(null);
+                    }
                 }
                 // An option can change what the address field asks for, and a
                 // row's label is fixed when the row is built, so the form is
@@ -708,6 +722,9 @@ final class ConnectionEditorPanel {
             }
             return false;
         }
+        if (!validateDisplayOptions()) {
+            return false;
+        }
         final String backendId = value(BACKEND);
         // Only values the user set, and only this backend's options: the map
         // may still hold values chosen before the backend was changed. For a
@@ -723,8 +740,12 @@ final class ConnectionEditorPanel {
         // the same loop writes them; their default is the schema's, since no
         // backend provides one.
         saveable.addAll(AppOptions.options(activity));
+        final String mode = optionValue("ResolutionMode", "auto");
         for (BackendOption o : saveable) {
             if (o.scope() == BackendOption.Scope.GLOBAL) {
+                continue;
+            }
+            if ("DesktopSize".equals(o.key()) || hiddenDisplayOption(o.key(), mode)) {
                 continue;
             }
             final String v = chosen.get(o.key());
@@ -747,6 +768,122 @@ final class ConnectionEditorPanel {
         replace(openedRecord, record);
         replace(openedChosen, chosen);
         onChanged.run();
+        return true;
+    }
+
+    private String optionValue(String key, String fallback) {
+        final String v = chosen.get(key);
+        return v == null || v.isEmpty() ? fallback : v;
+    }
+
+    private boolean hiddenDisplayOption(String key, String mode) {
+        if ("auto".equals(mode)) {
+            return (!"ResolutionMode".equals(key) && key.startsWith("Resolution"))
+                    || "Scale".equals(key);
+        }
+        if ("proportional".equals(mode)) {
+            if ("ResolutionFixed".equals(key)
+                    || "ResolutionFixedLong".equals(key)
+                    || "ResolutionFixedShort".equals(key)) {
+                return true;
+            }
+            return "ResolutionShortCustom".equals(key)
+                    && !"custom".equals(optionValue("ResolutionShort", "768"));
+        }
+        if ("fixed".equals(mode)) {
+            if ("ResolutionShort".equals(key) || "ResolutionShortCustom".equals(key)) {
+                return true;
+            }
+            return ("ResolutionFixedLong".equals(key) || "ResolutionFixedShort".equals(key))
+                    && !"custom".equals(optionValue("ResolutionFixed", "1920x1080"));
+        }
+        return false;
+    }
+
+    private static Integer parsePositiveInt(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private boolean validateDisplayOptions() {
+        final TextInputLayout shortCustom = optionRows.fieldFor("ResolutionShortCustom");
+        final TextInputLayout fixedLong = optionRows.fieldFor("ResolutionFixedLong");
+        final TextInputLayout fixedShort = optionRows.fieldFor("ResolutionFixedShort");
+        if (shortCustom != null) {
+            shortCustom.setError(null);
+        }
+        if (fixedLong != null) {
+            fixedLong.setError(null);
+        }
+        if (fixedShort != null) {
+            fixedShort.setError(null);
+        }
+        final String mode = optionValue("ResolutionMode", "auto");
+        if ("proportional".equals(mode)
+                && "custom".equals(optionValue("ResolutionShort", "768"))) {
+            final Integer shortSide = parsePositiveInt(
+                    optionValue("ResolutionShortCustom", "768"));
+            if (shortSide == null || shortSide < 200 || shortSide > 4096) {
+                if (shortCustom != null) {
+                    shortCustom.setError(activity.getString(R.string.editor_resolution_range));
+                    shortCustom.requestFocus();
+                }
+                return false;
+            }
+            final int[] screen = DesktopSizes.device(activity);
+            if (screen != null) {
+                final long screenShort = Math.min(screen[0], screen[1]);
+                final long screenLong = Math.max(screen[0], screen[1]);
+                final long longSide = ((shortSide * screenLong / screenShort) / 2) * 2;
+                if (longSide > 4096 || longSide * shortSide > 8_294_400L) {
+                    if (shortCustom != null) {
+                        shortCustom.setError(activity.getString(R.string.editor_resolution_too_large));
+                        shortCustom.requestFocus();
+                    }
+                    return false;
+                }
+            }
+        }
+        if ("fixed".equals(mode) && "custom".equals(optionValue("ResolutionFixed", "1920x1080"))) {
+            final Integer longSide = parsePositiveInt(
+                    optionValue("ResolutionFixedLong", "1920"));
+            final Integer shortSide = parsePositiveInt(
+                    optionValue("ResolutionFixedShort", "1080"));
+            if (longSide == null || longSide < 200 || longSide > 4096) {
+                if (fixedLong != null) {
+                    fixedLong.setError(activity.getString(R.string.editor_resolution_range));
+                    fixedLong.requestFocus();
+                }
+                return false;
+            }
+            if (shortSide == null || shortSide < 200 || shortSide > 4096) {
+                if (fixedShort != null) {
+                    fixedShort.setError(activity.getString(R.string.editor_resolution_range));
+                    fixedShort.requestFocus();
+                }
+                return false;
+            }
+            if (longSide < shortSide) {
+                if (fixedLong != null) {
+                    fixedLong.setError(activity.getString(R.string.editor_resolution_order));
+                    fixedLong.requestFocus();
+                }
+                return false;
+            }
+            if (longSide * shortSide > 8_294_400L) {
+                if (fixedLong != null) {
+                    fixedLong.setError(activity.getString(R.string.editor_resolution_too_large));
+                    fixedLong.requestFocus();
+                }
+                return false;
+            }
+        }
         return true;
     }
 
