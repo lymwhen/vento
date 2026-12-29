@@ -10,6 +10,7 @@ import androidx.appcompat.app.AlertDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.color.MaterialColors;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.radiobutton.MaterialRadioButton;
 import android.content.Context;
 import android.content.Intent;
@@ -202,7 +203,6 @@ public final class SessionActivity extends Activity
                 ? connection.options() : optionsFromIntent();
         view.setFollowWindow(AppOptions.followWindow(chosen));
         view.setTouchMode(AppOptions.touchMode(chosen));
-        view.setRemoteMultitouch(AppOptions.remoteMultitouch(chosen));
         setRequestedOrientation(SessionOrientation.requestedFrom(chosen));
         // The setting, or --ez hud true for a session started from the command
         // line.
@@ -370,29 +370,27 @@ public final class SessionActivity extends Activity
     private View statusPanel;
     private TextView statusText;
     private TextView statusLine;
-    private View statusActions;
     /** The backend's status line, shown under the status while connecting. */
     private String statusLineText;
     /** Whether the panel keeps a line for the status line: while connecting. */
     private boolean statusLineKept;
     private View scrim;
     private View loading;
+    private AlertDialog disconnectDialog;
+    private String disconnectedText;
 
-    /** Find the panel's views and set up its two buttons. */
+    /** Find the connecting panel's views. */
     private void bindStatusPanel() {
         scrim = findViewById(R.id.scrim);
         statusPanel = findViewById(R.id.status_panel);
         statusText = findViewById(R.id.status_text);
         statusLine = findViewById(R.id.status_line);
-        statusActions = findViewById(R.id.status_actions);
         loading = findViewById(R.id.loading);
-        findViewById(R.id.reconnect).setOnClickListener(v -> panelReconnect());
-        findViewById(R.id.log).setOnClickListener(v -> SessionLog.show(this));
     }
 
     /**
      * Show the session status, computed by {@link Session.Status}: the panel
-     * text, the actions and the spinner map to its three fields.
+     * covers connecting, and an ended session gets a native dialog.
      */
     @Override
     public void status(Backend.State state, String detail) {
@@ -400,7 +398,6 @@ public final class SessionActivity extends Activity
             return;
         }
         final Session.Status s = Session.Status.of(this, state, detail);
-        final int panel = s.text().isEmpty() ? View.GONE : View.VISIBLE;
         statusText.setText(s.text());
         // Only while connecting: an ended session's message is the reason it
         // ended, and the wait it was in no longer matters.
@@ -410,12 +407,66 @@ public final class SessionActivity extends Activity
         }
         statusLineKept = s.working();
         showStatusLine();
-        statusPanel.setVisibility(panel);
-        scrim.setVisibility(panel);
-        // Only once the session has ended. A session still connecting has
-        // nothing to reconnect and no log to show yet.
-        statusActions.setVisibility(s.ended() ? View.VISIBLE : View.GONE);
+        final boolean panel = s.working() && !s.text().isEmpty();
+        statusPanel.setVisibility(panel ? View.VISIBLE : View.GONE);
+        scrim.setVisibility(panel ? View.VISIBLE : View.GONE);
         loading.setVisibility(s.working() ? View.VISIBLE : View.GONE);
+        if (s.ended()) {
+            if (!declined && (session == null || !session.leaving())) {
+                showDisconnectedDialog(s.text());
+            }
+        } else {
+            dismissDisconnectedDialog();
+        }
+    }
+
+    /** The native dialog for a session that ended on its own. */
+    private void showDisconnectedDialog(String text) {
+        if (disconnectDialog != null && disconnectDialog.isShowing()
+                && text.equals(disconnectedText)) {
+            return;
+        }
+        dismissDisconnectedDialog();
+        disconnectedText = text;
+        final String title = getString(R.string.session_disconnected);
+        final String message = title.equals(text) ? null : text;
+        final MaterialAlertDialogBuilder builder = Dialogs.builder(this)
+                .setTitle(title)
+                .setCancelable(false)
+                .setNegativeButton(R.string.panel_close, (d, w) -> leave())
+                .setNeutralButton(R.string.panel_log, (d, w) -> showDisconnectedLog())
+                .setPositiveButton(R.string.panel_reconnect, (d, w) -> panelReconnect());
+        if (message != null) {
+            builder.setMessage(message);
+        }
+        final AlertDialog dialog = builder.show();
+        disconnectDialog = dialogs.track(dialog, d -> {
+            if (disconnectDialog == dialog) {
+                disconnectDialog = null;
+            }
+        });
+    }
+
+    private void dismissDisconnectedDialog() {
+        final AlertDialog dialog = disconnectDialog;
+        disconnectDialog = null;
+        if (dialog != null) {
+            dialog.dismiss();
+        }
+    }
+
+    /** Open the log over the ended session, then bring the dialog back. */
+    private void showDisconnectedLog() {
+        final String text = disconnectedText;
+        final AlertDialog log = SessionLog.show(this);
+        dialogs.track(log, d -> {
+            if (!isFinishing() && !isDestroyed() && disconnectDialog == null
+                    && text != null && session != null
+                    && session.state() == Backend.State.CLOSED
+                    && !session.leaving() && !declined) {
+                showDisconnectedDialog(text);
+            }
+        });
     }
 
     @Override
@@ -666,11 +717,6 @@ public final class SessionActivity extends Activity
         updateConnectionOption(AppOptions.TOUCH_MODE, mode.value());
     }
 
-    @Override
-    public void remoteMultitouchChanged(boolean on) {
-        updateConnectionOption(AppOptions.REMOTE_MULTITOUCH, Boolean.toString(on));
-    }
-
     private void updateConnectionOption(String key, String value) {
         if (connection == null) {
             return;
@@ -842,6 +888,7 @@ public final class SessionActivity extends Activity
      */
     @Override
     public void panelReconnect() {
+        dismissDisconnectedDialog();
         if (session != null) {
             if (view != null) {
                 session.detach(view);

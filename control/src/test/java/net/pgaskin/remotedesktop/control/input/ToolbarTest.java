@@ -5,7 +5,6 @@ package net.pgaskin.remotedesktop.control.input;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -16,9 +15,9 @@ import org.junit.Test;
 import java.util.List;
 
 /**
- * The toolbar: three buttons and a grip on the left edge of the harness's
- * 2400×1080 view at density 2.625, so a button is 115.5 px (44 dp) square, the
- * grip is 63 px (24 dp), and the whole column is 409.5 px.
+ * The toolbar: three buttons on the left edge of the harness's 2400×1080 view
+ * at density 2.625, so a button is 115.5 px (44 dp) square and the whole column
+ * is 346.5 px (132 dp).
  */
 public class ToolbarTest {
 
@@ -35,21 +34,23 @@ public class ToolbarTest {
     // ---- the buttons -------------------------------------------------------
 
     @Test
-    public void theColumnIsThreeButtonsAndAGripOnTheLeftEdge() {
+    public void theSessionToolbarHasNoRemoteMultitouchButton() {
+        assertEquals(List.of("mode", "keyboard", "pan_mode", "information", "disconnect"),
+                Toolbar.session().stream().map(Toolbar.Item::name).toList());
+    }
+
+    @Test
+    public void theColumnIsThreeButtonsOnTheLeftEdge() {
         final Harness h = bar();
         assertEquals(3, h.toolbar.items().size());
         assertEquals(0f, h.toolbar.left(), 0.01f);
         assertEquals(h.cfg.dp(44), h.toolbar.right(), 0.01f);
-        assertEquals(h.cfg.dp(156), h.toolbar.bottom() - h.toolbar.top(), 0.01f);
+        assertEquals(h.cfg.dp(132), h.toolbar.bottom() - h.toolbar.top(), 0.01f);
         for (int i = 0; i < 3; i++) {
             final Toolbar.Bounds b = h.toolbar.items().get(i);
             assertEquals(h.cfg.dp(44), b.height(), 0.01f);
             assertEquals(h.cfg.dp(44), b.width(), 0.01f);
         }
-        final Toolbar.Bounds grip = h.toolbar.grip();
-        assertNotNull(grip);
-        assertEquals("the grip is under the buttons, away from disconnect",
-                h.toolbar.items().get(2).bottom(), grip.top(), 0.01f);
     }
 
     /**
@@ -125,8 +126,8 @@ public class ToolbarTest {
     // ---- the drag ----------------------------------------------------------
 
     /**
-     * The grip is a hint rather than a requirement: a pointer that lands on a
-     * button and travels drags the column too, and gives up on the button.
+     * A pointer that lands on a button and travels drags the column, and gives
+     * up on the button.
      */
     @Test
     public void aDragPastTheSlopAbandonsThePressAndMovesTheColumn() {
@@ -156,29 +157,18 @@ public class ToolbarTest {
         assertEquals(List.of("toolbar information"), h.toolbarTaps);
     }
 
-    /** A pointer on the grip is dragging from the first pixel. */
-    @Test
-    public void aTouchOnTheGripDragsAtOnce() {
-        final Harness h = bar();
-        final Toolbar.Bounds g = h.toolbar.grip();
-        h.down(0, g.centreX(), g.centreY());
-        assertTrue(h.toolbar.dragging());
-        h.up(0);
-        assertEquals(1, h.toolbarTaps.size());
-    }
-
     @Test
     public void theColumnClampsAtBothEndsOfItsBand() {
         final Harness h = bar();
-        final Toolbar.Bounds g = h.toolbar.grip();
-        h.down(0, g.centreX(), g.centreY());
-        h.move(0, g.centreX(), -5000);
+        final float[] p = button(h, 0);
+        h.down(0, p[0], p[1]);
+        h.move(0, p[0], -5000);
         assertEquals(0f, h.toolbar.top(), 0.01f);
         h.up(0);
         assertEquals(0f, h.toolbar.position(), 0.001f);
-        final Toolbar.Bounds g2 = h.toolbar.grip();
-        h.down(0, g2.centreX(), g2.centreY());
-        h.move(0, g2.centreX(), 5000);
+        final float[] p2 = button(h, 0);
+        h.down(0, p2[0], p2[1]);
+        h.move(0, p2[0], 5000);
         assertEquals(h.viewH, h.toolbar.bottom(), 0.01f);
         h.up(0);
         assertEquals(1f, h.toolbar.position(), 0.001f);
@@ -187,14 +177,14 @@ public class ToolbarTest {
     @Test
     public void aDragFollowsTheFingerAndSnapsOnRelease() {
         final Harness h = bar();
-        final Toolbar.Bounds g = h.toolbar.grip();
+        final float[] p = button(h, 1);
         final float left0 = h.toolbar.left();
         final float top0 = h.toolbar.top();
-        h.down(0, g.centreX(), g.centreY());
+        h.down(0, p[0], p[1]);
         h.move(0, 900, 500);
         assertTrue(h.toolbar.dragging());
-        assertEquals(left0 + 900 - g.centreX(), h.toolbar.left(), 0.01f);
-        assertEquals(top0 + 500 - g.centreY(), h.toolbar.top(), 0.01f);
+        assertEquals(left0 + 900 - p[0], h.toolbar.left(), 0.01f);
+        assertEquals(top0 + 500 - p[1], h.toolbar.top(), 0.01f);
         h.up(0, 900, 500);
         assertFalse(h.toolbar.dragging());
         assertEquals(Toolbar.Edge.TOP, h.toolbar.edge());
@@ -247,7 +237,7 @@ public class ToolbarTest {
         final Harness h = Harness.improved()
                 .withToolbar(List.of(new Toolbar.Item("disconnect", "disconnect"))).reset();
         assertEquals(1, h.toolbar.items().size());
-        assertEquals(h.cfg.dp(44) + h.cfg.dp(24),
+        assertEquals(h.cfg.dp(44),
                 h.toolbar.bottom() - h.toolbar.top(), 0.01f);
         final float[] p = button(h, 0);
         h.down(0, p[0], p[1]).up(0);
@@ -260,7 +250,6 @@ public class ToolbarTest {
                 .withToolbar(Toolbar.session()).reset();
         h.toolbar.setCollapsed(true);
         assertEquals(1, h.toolbar.items().size());
-        assertNull(h.toolbar.grip());
         final float[] p = button(h, 0);
         h.down(0, p[0], p[1]).up(0);
         assertTrue(h.toolbar.expanded());

@@ -204,14 +204,12 @@ public final class Config {
     // ---- the toolbar (ours; the original's is a floating panel) -------------
 
     /**
-     * A square button, and the grip under the column of them. Four buttons and a
-     * grip come to exactly 200 dp, which is what the platform will let an app
-     * take back from the system's own edge gesture
+     * A square button. The column is kept within what the platform will let an
+     * app take back from the system's own edge gesture
      * ({@code setSystemGestureExclusionRects}), so the size is that limit
      * divided up rather than Material's 48 dp.
      */
     public float toolbarButtonPx;
-    public float toolbarGripPx;
     public float toolbarDragSlopPx;   // movement that turns a button press into a drag
     public float toolbarCollapsedPaddingPx; // inner padding removed on the edge-normal axis when collapsed
 
@@ -386,12 +384,11 @@ public final class Config {
         this.keyboardMinKeyWidthPx = dp(32);
         this.keyboardScrollSlopPx = dp(8);
         this.toolbarButtonPx = dp(44);
-        this.toolbarGripPx = dp(24);
         this.toolbarDragSlopPx = dp(8);
         this.toolbarCollapsedPaddingPx = dp(4);
-        this.joystickBasePx = dp(36);
-        this.joystickKnobPx = dp(28);
-        this.joystickTouchPx = dp(52);
+        this.joystickBasePx = dp(42);
+        this.joystickKnobPx = dp(32);
+        this.joystickTouchPx = dp(60);
         this.joystickDeadzonePx = dp(4);
         this.joystickOffsetPx = dp(10);
         this.joystickSpeedPx = dp(360);
@@ -451,7 +448,6 @@ public final class Config {
         keyboardMinKeyWidthPx = o.keyboardMinKeyWidthPx;
         keyboardScrollSlopPx = o.keyboardScrollSlopPx;
         toolbarButtonPx = o.toolbarButtonPx;
-        toolbarGripPx = o.toolbarGripPx;
         toolbarDragSlopPx = o.toolbarDragSlopPx;
         toolbarCollapsedPaddingPx = o.toolbarCollapsedPaddingPx;
         joystickBasePx = o.joystickBasePx;

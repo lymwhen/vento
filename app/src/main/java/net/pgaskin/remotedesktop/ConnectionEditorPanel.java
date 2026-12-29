@@ -406,8 +406,6 @@ final class ConnectionEditorPanel {
         chosen.put("Scale", AppSettings.defaultDesktopScale(activity));
         chosen.put("Orientation", AppSettings.defaultOrientation(activity));
         chosen.put(AppOptions.TOUCH_MODE, AppSettings.defaultInputMode(activity));
-        chosen.put(AppOptions.REMOTE_MULTITOUCH,
-                Boolean.toString(AppSettings.defaultRemoteMultitouch(activity)));
     }
 
     /**

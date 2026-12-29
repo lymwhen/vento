@@ -236,8 +236,6 @@
     <string name="option_touch_mode_summary">How a finger on the screen reaches the remote desktop.</string>
     <string name="touch_mode_touch">Remote touch (RDPEI)</string>
     <string name="touch_mode_touchpad">Touchpad (TP)</string>
-    <string name="option_remote_multitouch">Remote multitouch</string>
-    <string name="option_remote_multitouch_summary">RT only: forward every finger to the remote touch channel instead of using two fingers to zoom and pan locally.</string>
     <string name="settings_appearance_theme">Theme</string>
     <string name="settings_appearance_theme_summary">Follow the system, or force light or dark.</string>
     <string name="theme_system">Follow system</string>
@@ -253,8 +251,6 @@
     <string name="settings_defaults_orientation_summary">Used when creating a new connection.</string>
     <string name="settings_defaults_input_mode">Default input mode</string>
     <string name="settings_defaults_input_mode_summary">Used when creating a new connection.</string>
-    <string name="settings_defaults_remote_multitouch">Default RT remote multitouch</string>
-    <string name="settings_defaults_remote_multitouch_summary">Used when creating a new connection.</string>
     <string name="settings_confirm_disconnect">Confirm before disconnecting</string>
     <string name="settings_confirm_disconnect_summary">Ask before ending a session from the session screen.</string>
     <string name="settings_reset_positions">Reset floating control positions</string>

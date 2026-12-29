@@ -40,7 +40,6 @@ import net.pgaskin.remotedesktop.control.input.Joystick;
 import net.pgaskin.remotedesktop.control.input.KeySink;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
-import net.pgaskin.remotedesktop.control.input.RemoteTouch;
 import net.pgaskin.remotedesktop.control.input.StrictTouch;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
 import net.pgaskin.remotedesktop.control.input.Toolbar;
@@ -137,10 +136,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         default void touchModeChanged(TouchMode mode) {
         }
 
-        /** The RT remote multitouch preference changed. */
-        default void remoteMultitouchChanged(boolean on) {
-        }
-
         /**
          * The session's sound switch changed: offered, withdrawn, toggled, or
          * its sound started or stopped. The switch is on the connection panel,
@@ -175,7 +170,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     /** vento: the strict RDPEI path: the mode, its desktop, and its report. */
     private final TouchChannel touch;
     private final GestureRecognizer gestures;
-    private final RemoteTouch remoteTouch;
     private final Joystick joystick;
     private final TouchModes modes;
     private final ExtensionKeyboard keyboard;
@@ -225,7 +219,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private Bitmap cursorShape;
     private int cursorHotX, cursorHotY;
     private boolean joystickLandscape;
-    private boolean remoteMultitouchWanted;
 
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
@@ -298,12 +291,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 host.touchProblem(text);
             }
         });
-        remoteTouch = new RemoteTouch(touch.mode(), this,
-                (dx, dy) -> {
-                    viewport.panBy(dx, dy);
-                    invalidate();
-                });
-        modes = new TouchModes(gestures, remoteTouch);
+        modes = new TouchModes(gestures, touch.mode());
         modes.setListener(mode -> host.touchModeChanged(mode));
         joystickLandscape = isLandscape();
         joystick = new Joystick(cfg,
@@ -399,18 +387,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         if (mode == TouchMode.TOUCH) {
             touch.prime();
         }
-        syncToolbarState();
-        invalidate();
-    }
-
-    /** RT remote multitouch: every finger is forwarded to the RDPEI channel. */
-    public void setRemoteMultitouch(boolean on) {
-        if (on == remoteMultitouchWanted) {
-            return;
-        }
-        remoteMultitouchWanted = on;
-        modes.setRemoteMultitouch(on);
-        host.remoteMultitouchChanged(on);
         syncToolbarState();
         invalidate();
     }
@@ -1269,13 +1245,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                         ? TouchMode.TOUCH : TouchMode.TOUCHPAD;
                 setTouchMode(next);
             }
-            case TapRegions.REMOTE_MULTITOUCH -> {
-                if (backend.viewOnly() || modes.mode() != TouchMode.TOUCH) {
-                    return false;
-                }
-                setRemoteMultitouch(!remoteMultitouchWanted);
-                syncToolbarState();
-            }
             case TapRegions.PAN_MODE -> {
                 final Joystick.Mode next = joystick.mode() == Joystick.Mode.ORIGIN
                         ? Joystick.Mode.JOYSTICK : Joystick.Mode.ORIGIN;
@@ -1349,9 +1318,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             toolbar.setItems(List.of(Toolbar.standard().get(0), Toolbar.standard().get(1)));
         } else {
             final List<Toolbar.Item> items = new ArrayList<>(Toolbar.session());
-            if (modes.mode() == TouchMode.TOUCHPAD) {
-                items.removeIf(i -> TapRegions.REMOTE_MULTITOUCH.equals(i.name()));
-            }
             if (joystick.mode() == Joystick.Mode.ORIGIN) {
                 items.replaceAll(i -> TapRegions.PAN_MODE.equals(i.name())
                         ? new Toolbar.Item(i.name(), "origin") : i);
@@ -1360,7 +1326,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         }
         toolbar.setActive(TapRegions.KEYBOARD, keyboard.visible());
         toolbar.setActive(TapRegions.MODE, modes.mode() == TouchMode.TOUCHPAD);
-        toolbar.setActive(TapRegions.REMOTE_MULTITOUCH, remoteMultitouchWanted);
         toolbar.setActive(TapRegions.PAN_MODE, joystick.mode() == Joystick.Mode.ORIGIN);
     }
 

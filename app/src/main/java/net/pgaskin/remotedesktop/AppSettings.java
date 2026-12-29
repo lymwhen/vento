@@ -26,7 +26,6 @@ public final class AppSettings {
     public static final String KEY_DEFAULT_DESKTOP_SCALE = "defaults.desktopScale";
     public static final String KEY_DEFAULT_ORIENTATION = "defaults.orientation";
     public static final String KEY_DEFAULT_INPUT_MODE = "defaults.inputMode";
-    public static final String KEY_DEFAULT_REMOTE_MULTITOUCH = "defaults.remoteMultitouch";
     public static final String KEY_CONFIRM_DISCONNECT = "connection.confirmDisconnect";
     public static final String KEY_HUD = "hud";                 // the diagnostic readout
     public static final String KEY_KEEP_AWAKE = "keepAwake";
@@ -70,7 +69,6 @@ public final class AppSettings {
         m.put(KEY_DEFAULT_DESKTOP_SCALE, "100");
         m.put(KEY_DEFAULT_ORIENTATION, "auto");
         m.put(KEY_DEFAULT_INPUT_MODE, "touch");
-        m.put(KEY_DEFAULT_REMOTE_MULTITOUCH, false);
         m.put(KEY_CONFIRM_DISCONNECT, true);
         m.put(KEY_HUD, false);
         m.put(KEY_KEEP_AWAKE, true);
@@ -140,10 +138,6 @@ public final class AppSettings {
 
     public static String defaultInputMode(Context ctx) {
         return (String) value(ctx, KEY_DEFAULT_INPUT_MODE);
-    }
-
-    public static boolean defaultRemoteMultitouch(Context ctx) {
-        return get(ctx, KEY_DEFAULT_REMOTE_MULTITOUCH);
     }
 
     public static boolean confirmDisconnect(Context ctx) {

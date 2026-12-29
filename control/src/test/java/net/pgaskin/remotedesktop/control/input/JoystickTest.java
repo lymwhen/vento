@@ -54,6 +54,13 @@ public class JoystickTest {
     }
 
     @Test
+    public void thePanControlUsesTheLargerSizes() {
+        assertEquals(cfg.dp(21), joystick.baseRadius(), 0.01f);
+        assertEquals(cfg.dp(16), joystick.knobRadius(), 0.01f);
+        assertEquals(cfg.dp(30), joystick.touchRadius(), 0.01f);
+    }
+
+    @Test
     public void aTouchOutsideTheHotZoneIsNotClaimed() {
         assertFalse(joystick.claimTouch(0, bx() + 200, by(), 1000));
     }

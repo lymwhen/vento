@@ -275,7 +275,7 @@ public final class Chrome {
     // ---- the toolbar --------------------------------------------------------
 
     /**
-     * The column of buttons on the left edge, and the grip under it.
+     * The column of buttons on the left edge.
      *
      * <p>Two rules the info bar does not have. <b>The hit test does not fade</b>:
      * a toolbar at a tenth is still a target at full size, which is the answer
@@ -295,8 +295,8 @@ public final class Chrome {
                         cursorX, cursorY);
 
         // Fainter than the info bar, which is a readout with nothing behind it:
-        // this covers 200 dp of the picture, and what it has to do is be
-        // findable rather than be looked at.
+        // this covers the picture, and what it has to do is be findable rather
+        // than be looked at.
         final float l = toolbar.left(), top = toolbar.top();
         final float r = toolbar.right(), bottom = toolbar.bottom();
         final float radius = cfg.dp(8);
@@ -323,16 +323,6 @@ public final class Chrome {
             }
         }
 
-        final Toolbar.Bounds g = toolbar.grip();
-        if (g != null) {
-            final KeyIcons.Icon glyph = KeyIcons.of(KeyIcons.GRIP);
-            if (glyph != null) {
-                drawIcon(c, glyph, g.centreX() - icon / 2, g.centreY() - icon / 2, icon,
-                        // Dimmer than the buttons: it is a handle rather than
-                        // one of the four things this widget is for.
-                        alpha(toolbar.dragging() ? 0xb3ffffff : 0x40ffffff, fade));
-            }
-        }
         return animating;
     }
 

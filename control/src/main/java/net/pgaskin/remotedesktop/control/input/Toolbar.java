@@ -13,7 +13,7 @@ import java.util.Set;
  * into a row or column of buttons, draggable along and between the four edges.
  *
  * <p>This class is the <em>model</em> and draws nothing: the view asks for
- * {@link #items()} and {@link #grip()} and paints them.
+ * {@link #items()} and paints them.
  *
  * <p><b>It does not inset the desktop.</b> The picture runs underneath and the
  * pointer can reach the pixels behind it, which is the floating info bar's
@@ -66,7 +66,7 @@ public final class Toolbar implements TouchRouter.Claim {
         }
     }
 
-    /** One target, in view pixels; {@code item} is null for the grip. */
+    /** One target, in view pixels. */
     public record Bounds(Item item, float left, float top, float right, float bottom) {
         public boolean contains(float x, float y) {
             return x >= left && x < right && y >= top && y < bottom;
@@ -95,7 +95,6 @@ public final class Toolbar implements TouchRouter.Claim {
     private List<Item> defs = List.of();
     private final List<Bounds> items = new ArrayList<>();
     private final Set<String> active = new LinkedHashSet<>();
-    private Bounds grip;
 
     private int viewW, viewH;
     private float insetLeft, insetTop, insetRight, insetBottom;
@@ -137,7 +136,6 @@ public final class Toolbar implements TouchRouter.Claim {
     public static List<Item> session() {
         return List.of(
                 new Item(TapRegions.MODE, "mode"),
-                new Item(TapRegions.REMOTE_MULTITOUCH, "multitouch"),
                 new Item(TapRegions.KEYBOARD, "keyboard"),
                 new Item(TapRegions.PAN_MODE, "joystick"),
                 new Item(TapRegions.INFORMATION, "info"),
@@ -303,11 +301,6 @@ public final class Toolbar implements TouchRouter.Claim {
         return items;
     }
 
-    /** The handle after the buttons, away from the one with no undo. */
-    public Bounds grip() {
-        return grip;
-    }
-
     /** The item under a finger right now, for drawing it pressed. */
     public Item pressedItem() {
         return dragging ? null : activeItem;
@@ -352,7 +345,7 @@ public final class Toolbar implements TouchRouter.Claim {
         return top() + height();
     }
 
-    /** The whole toolbar, buttons and grip. Zero while there is nothing in it. */
+    /** The whole toolbar. Zero while there is nothing in it. */
     public float width() {
         if (defs.isEmpty()) {
             return 0;
@@ -368,8 +361,7 @@ public final class Toolbar implements TouchRouter.Claim {
     }
 
     private float along() {
-        return collapsed ? cfg.toolbarButtonPx
-                : defs.size() * cfg.toolbarButtonPx + cfg.toolbarGripPx;
+        return collapsed ? cfg.toolbarButtonPx : defs.size() * cfg.toolbarButtonPx;
     }
 
     private float cross() {
@@ -397,7 +389,6 @@ public final class Toolbar implements TouchRouter.Claim {
 
     private void layout() {
         items.clear();
-        grip = null;
         if (viewW <= 0 || viewH <= 0 || defs.isEmpty()) {
             return;
         }
@@ -412,13 +403,6 @@ public final class Toolbar implements TouchRouter.Claim {
             } else {
                 items.add(new Bounds(d, x, y, x + across, y + cfg.toolbarButtonPx));
                 y += cfg.toolbarButtonPx;
-            }
-        }
-        if (!collapsed) {
-            if (horizontal) {
-                grip = new Bounds(null, x, y, x + cfg.toolbarGripPx, y + cfg.toolbarButtonPx);
-            } else {
-                grip = new Bounds(null, x, y, x + cfg.toolbarButtonPx, y + cfg.toolbarGripPx);
             }
         }
     }
@@ -445,11 +429,9 @@ public final class Toolbar implements TouchRouter.Claim {
         pressTop = top();
         dragLeft = pressLeft;
         dragTop = pressTop;
-        // The grip is a hint rather than a requirement (a pointer that lands on
-        // a button and travels drags too, see claimMoved), but one that lands
-        // on the grip is dragging from the first pixel, since there is nothing
-        // else it could be doing.
-        dragging = activeItem == null;
+        // A press is a button press until it travels past the slop; see
+        // claimMoved. There is no separate drag handle any more.
+        dragging = false;
         changed();
         return true;
     }

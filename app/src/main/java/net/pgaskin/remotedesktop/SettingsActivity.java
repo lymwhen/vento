@@ -395,9 +395,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             screen.addPreference(defaultsScalePref());
             screen.addPreference(defaultsOrientationPref());
             screen.addPreference(defaultsInputModePref());
-            screen.addPreference(switchPref(AppSettings.KEY_DEFAULT_REMOTE_MULTITOUCH,
-                    R.string.settings_defaults_remote_multitouch,
-                    R.string.settings_defaults_remote_multitouch_summary, false));
             screen.addPreference(switchPref(AppSettings.KEY_CONFIRM_DISCONNECT,
                     R.string.settings_confirm_disconnect,
                     R.string.settings_confirm_disconnect_summary, true));

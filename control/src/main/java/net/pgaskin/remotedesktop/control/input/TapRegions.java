@@ -44,7 +44,6 @@ public final class TapRegions {
     public static final String INFORMATION = "information";
     public static final String KEYBOARD = "keyboard";
     public static final String MODE = "mode";
-    public static final String REMOTE_MULTITOUCH = "remote_multitouch";
     public static final String PAN_MODE = "pan_mode";
     public static final String ZOOM_IN = "zoom_in";
     public static final String ZOOM_OUT = "zoom_out";

@@ -16,6 +16,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
+
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.BufferedReader;
@@ -45,7 +47,7 @@ final class SessionLog {
     private SessionLog() {
     }
 
-    static void show(Context ctx) {
+    static AlertDialog show(Context ctx) {
         final TextView view = new TextView(ctx);
         view.setText(R.string.log_reading);
         view.setTextIsSelectable(true);
@@ -62,7 +64,8 @@ final class SessionLog {
         tall.addView(wide);
 
         final String[] text = {""};
-        new MaterialAlertDialogBuilder(ctx, R.style.ThemeOverlay_RemoteDesktop_Dialog)
+        final AlertDialog dialog = new MaterialAlertDialogBuilder(
+                ctx, R.style.ThemeOverlay_RemoteDesktop_Dialog)
                 .setTitle(R.string.log_title)
                 .setView(tall)
                 .setPositiveButton(android.R.string.ok, null)
@@ -81,6 +84,7 @@ final class SessionLog {
                 tall.post(() -> tall.fullScroll(ScrollView.FOCUS_DOWN));
             });
         }, "session-log").start();
+        return dialog;
     }
 
     private static void copy(Context ctx, String text) {

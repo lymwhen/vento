@@ -24,7 +24,6 @@ public class TouchModesTest {
 
     private FakeTouchDesktop desktop;
     private StrictTouch strict;
-    private RemoteTouch remote;
     private GestureRecognizer gestures;
     private TouchModes modes;
     private TouchRouter router;
@@ -78,9 +77,8 @@ public class TouchModesTest {
                 zoom.add("centre " + x + "," + y);
             }
         };
-        remote = new RemoteTouch(strict, zoomSink, (dx, dy) -> zoom.add("pan " + dx + "," + dy));
         gestures = new GestureRecognizer(Config.improved(2.0f), sink, zoomSink, scheduler);
-        modes = new TouchModes(gestures, remote);
+        modes = new TouchModes(gestures, strict);
         router = new TouchRouter(modes);
     }
 
@@ -181,10 +179,18 @@ public class TouchModesTest {
     }
 
     @Test
-    public void remoteMultitouchIsForwardedToTheRtMode() {
-        modes.setRemoteMultitouch(true);
-        assertTrue(remote.remoteMultitouch());
-        modes.setRemoteMultitouch(false);
-        assertFalse(remote.remoteMultitouch());
+    public void everyFingerIsForwardedToTheStrictChannel() {
+        strict.setChannel(Contacts.READY);
+        desktop.clear();
+        router.handle(new TouchFrame().set(TouchFrame.Action.DOWN, 0, 1000).add(0, 400, 300));
+        router.handle(new TouchFrame().set(TouchFrame.Action.DOWN, 1, 1008).add(1, 600, 300));
+        router.handle(new TouchFrame().set(TouchFrame.Action.MOVE, 0, 1016).add(0, 420, 300));
+        router.handle(new TouchFrame().set(TouchFrame.Action.MOVE, 1, 1024).add(1, 620, 300));
+        router.handle(new TouchFrame().set(TouchFrame.Action.UP, 0, 1032).add(0, 420, 300));
+        router.handle(new TouchFrame().set(TouchFrame.Action.UP, 1, 1040).add(1, 620, 300));
+        assertEquals(List.of("down 0 200,150", "down 1 300,150",
+                "move 0 210,150", "move 1 310,150",
+                "up 0 210,150", "up 1 310,150"), desktop.log);
+        assertTrue(zoom.isEmpty());
     }
 }

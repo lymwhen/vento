@@ -33,9 +33,8 @@
         android:visibility="gone" />
 
     <!--
-        The message a session ends with, and two actions: reconnect, and open
-        the log the message is the last line of. Buttons rather than an
-        unmarked tap region, so each action has a visible touch target.
+        What the connection is doing while it connects. An ended session is
+        reported in a native dialog instead, so this panel holds no actions.
     -->
     <LinearLayout
         android:id="@+id/status_panel"
@@ -89,30 +88,5 @@
             android:textSize="14dp"
             android:visibility="gone"
             tools:ignore="SpUsage" />
-
-        <!-- The panel is as wide as the message, which is wider than the two
-             buttons; without the gravity they sit under its start. -->
-        <LinearLayout
-            android:id="@+id/status_actions"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:orientation="horizontal">
-
-            <!-- Borderless, so they do not look like panels inside the panel. -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/reconnect"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/panel_reconnect" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/log"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/panel_log" />
-        </LinearLayout>
     </LinearLayout>
 </merge>

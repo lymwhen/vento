@@ -62,7 +62,6 @@ final class KeyIcons {
     static final String DISCONNECT = "disconnect";
     static final String INFO = "info";
     static final String KEYBOARD = "keyboard";
-    static final String GRIP = "grip";
     static final String MODE = "mode";
     static final String JOYSTICK = "joystick";
     static final String ORIGIN = "origin";
@@ -72,7 +71,6 @@ final class KeyIcons {
     static final String SPACE = "space";
     static final String IME = "ime";
     static final String CLOSE = "close";
-    static final String MULTITOUCH = "multitouch";
 
     private static final Map<String, Icon> CACHE = new HashMap<>();
 
@@ -110,7 +108,6 @@ final class KeyIcons {
             case DISCONNECT -> new Icon(disconnect(), 0.09f);
             case INFO -> new Icon(info(), 0.09f);
             case KEYBOARD -> new Icon(keyboard(), 0.09f);
-            case GRIP -> new Icon(grip(), 0.09f);
             case MODE -> new Icon(mode(), 0.09f);
             case JOYSTICK -> new Icon(joystick(), 0.09f);
             case ORIGIN -> new Icon(origin(), 0f);
@@ -120,7 +117,6 @@ final class KeyIcons {
             case SPACE -> new Icon(space(), 0.09f);
             case IME -> new Icon(ime(), 0.09f);
             case CLOSE -> new Icon(close(), 0.09f);
-            case MULTITOUCH -> new Icon(multitouch(), 0.09f);
             default -> null;
         };
     }
@@ -319,16 +315,6 @@ final class KeyIcons {
         return p;
     }
 
-    /** Two bars: the handle the column is dragged by. */
-    private static Path grip() {
-        final Path p = new Path();
-        p.moveTo(0.26f, 0.40f);
-        p.lineTo(0.74f, 0.40f);
-        p.moveTo(0.26f, 0.60f);
-        p.lineTo(0.74f, 0.60f);
-        return p;
-    }
-
     /** A pointer arrow with a touch ring: the RT/TP mode switch. */
     private static Path mode() {
         final Path p = new Path();
@@ -352,21 +338,26 @@ final class KeyIcons {
         return p;
     }
 
-    /** An open hand: the fixed pan origin, which grabs and drags the picture. */
+    /** Four solid arrows from the centre: the fixed pan origin. */
     private static Path origin() {
         final Path p = new Path();
-        p.addRoundRect(new RectF(0.30f, 0.42f, 0.80f, 0.94f),
-                0.14f, 0.14f, Path.Direction.CW);
-        p.addRoundRect(new RectF(0.34f, 0.16f, 0.43f, 0.54f),
-                0.05f, 0.05f, Path.Direction.CW);
-        p.addRoundRect(new RectF(0.46f, 0.08f, 0.55f, 0.54f),
-                0.05f, 0.05f, Path.Direction.CW);
-        p.addRoundRect(new RectF(0.58f, 0.12f, 0.67f, 0.54f),
-                0.05f, 0.05f, Path.Direction.CW);
-        p.addRoundRect(new RectF(0.70f, 0.22f, 0.79f, 0.54f),
-                0.05f, 0.05f, Path.Direction.CW);
-        p.addRoundRect(new RectF(0.10f, 0.48f, 0.34f, 0.58f),
-                0.05f, 0.05f, Path.Direction.CW);
+        for (int i = 0; i < 4; i++) {
+            final Path arm = new Path();
+            arm.moveTo(0.50f, 0.06f);
+            arm.lineTo(0.78f, 0.32f);
+            arm.lineTo(0.60f, 0.32f);
+            arm.lineTo(0.60f, 0.60f);
+            arm.lineTo(0.40f, 0.60f);
+            arm.lineTo(0.40f, 0.32f);
+            arm.lineTo(0.22f, 0.32f);
+            arm.close();
+            if (i != 0) {
+                final Matrix m = new Matrix();
+                m.setRotate(i * 90f, 0.5f, 0.5f);
+                arm.transform(m);
+            }
+            p.addPath(arm);
+        }
         return p;
     }
 
@@ -403,18 +394,6 @@ final class KeyIcons {
         return p;
     }
 
-    /** Two fingers: remote multitouch. */
-    private static Path multitouch() {
-        final Path p = new Path();
-        p.addCircle(0.34f, 0.36f, 0.16f, Path.Direction.CW);
-        p.addCircle(0.66f, 0.64f, 0.16f, Path.Direction.CW);
-        p.moveTo(0.34f, 0.52f);
-        p.lineTo(0.34f, 0.88f);
-        p.moveTo(0.66f, 0.12f);
-        p.lineTo(0.66f, 0.48f);
-        return p;
-    }
-
     /** A wide slot: the space bar. */
     private static Path space() {
         final Path p = new Path();
@@ -423,7 +402,7 @@ final class KeyIcons {
         return p;
     }
 
-    /** A small keyboard with an arrow: the system IME toggle. */
+    /** A small keyboard: the system IME toggle. */
     private static Path ime() {
         final Path p = new Path();
         final RectF r = new RectF(0.06f, 0.16f, 0.94f, 0.72f);
@@ -432,8 +411,6 @@ final class KeyIcons {
         p.lineTo(0.76f, 0.34f);
         p.moveTo(0.24f, 0.50f);
         p.lineTo(0.60f, 0.50f);
-        p.moveTo(0.50f, 0.82f);
-        p.lineTo(0.50f, 0.96f);
         return p;
     }
 

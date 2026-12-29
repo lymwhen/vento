@@ -24,14 +24,14 @@ public final class TouchModes implements TouchRouter.Listener {
     }
 
     private final GestureRecognizer touchpad;
-    private final RemoteTouch touch;
+    private final StrictTouch touch;
     private Listener listener;
 
     private TouchMode mode = TouchMode.TOUCH;
     private TouchMode wanted = TouchMode.TOUCH;
     private int active;
 
-    public TouchModes(GestureRecognizer touchpad, RemoteTouch touch) {
+    public TouchModes(GestureRecognizer touchpad, StrictTouch touch) {
         this.touchpad = touchpad;
         this.touch = touch;
         touch.setActive(true);
@@ -68,7 +68,7 @@ public final class TouchModes implements TouchRouter.Listener {
             return;
         }
         touchpad.cancelAll(0);
-        touch.cancelAll(0);
+        touch.cancelAll();
         mode = wanted;
         touch.setActive(mode == TouchMode.TOUCH);
         if (listener != null) {
@@ -99,7 +99,7 @@ public final class TouchModes implements TouchRouter.Listener {
     /** Stop everything the mode can still be doing with no finger on the glass. */
     public void cancelAll(long t) {
         touchpad.cancelAll(t);
-        touch.cancelAll(t);
+        touch.cancelAll();
         active = 0;
         applyMode();
     }
@@ -113,18 +113,8 @@ public final class TouchModes implements TouchRouter.Listener {
         touch.setChannel(state);
     }
 
-    /** The remote multitouch setting, applied to the RT mode. */
-    public void setRemoteMultitouch(boolean on) {
-        touch.setRemoteMultitouch(on);
-    }
-
     /** The strict mode, for the screen's readouts. */
     public StrictTouch touch() {
-        return touch.strict();
-    }
-
-    /** The RT mode, for the host's readouts and tests. */
-    public RemoteTouch remoteTouch() {
         return touch;
     }
 
