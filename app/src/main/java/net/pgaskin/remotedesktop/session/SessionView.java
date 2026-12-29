@@ -218,7 +218,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     private Bitmap cursorShape;
     private int cursorHotX, cursorHotY;
-    private boolean joystickLandscape;
 
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
@@ -293,7 +292,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         });
         modes = new TouchModes(gestures, touch.mode());
         modes.setListener(mode -> host.touchModeChanged(mode));
-        joystickLandscape = isLandscape();
         joystick = new Joystick(cfg,
                 (dx, dy) -> {
                     viewport.panBy(dx, dy);
@@ -302,8 +300,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 scheduler, SystemClock::uptimeMillis);
         joystick.setMode(InputSettings.panMode(ctx));
         joystick.setVisibility(InputSettings.joystickVisibility(ctx));
-        joystick.setPosition(AppSettings.joystickX(ctx, joystickLandscape),
-                AppSettings.joystickY(ctx, joystickLandscape));
         router = new TouchRouter(modes);
         keyboard = new ExtensionKeyboard(cfg, this, scheduler, keyList(ctx));
         keyboard.setFixedKeys(ExtensionKeyboard.virtualFixedKeys());
@@ -334,11 +330,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 syncToolbarState();
                 applyGestureExclusion();
                 invalidate();
-            }
-
-            @Override
-            public void joystickMoved(float x, float y) {
-                AppSettings.setJoystickPosition(getContext(), joystickLandscape, x, y);
             }
         });
         router.addClaim(joystick);
@@ -752,12 +743,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         joystick.setViewSize(w, h);
         keyboard.setViewSize(w, h);
         toolbar.setViewSize(w, h);
-        final boolean landscape = isLandscape();
-        if (landscape != joystickLandscape) {
-            joystickLandscape = landscape;
-            joystick.setPosition(AppSettings.joystickX(getContext(), landscape),
-                    AppSettings.joystickY(getContext(), landscape));
-        }
         place();
         updateJoystickPannable();
         // On any window size change rather than only orientation changes: a
@@ -1400,14 +1385,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         }
         chrome.drawCursor(c, cursorShape, cursorHotX, cursorHotY,
                 cursor.screenX(), cursor.screenY(), bitmapPaint);
-    }
-
-    private boolean isLandscape() {
-        if (getWidth() > 0 && getHeight() > 0) {
-            return getWidth() > getHeight();
-        }
-        return getResources().getConfiguration().orientation
-                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
     }
 
     private boolean canPan() {

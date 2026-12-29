@@ -421,7 +421,7 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     R.string.settings_release_keys_summary, true));
             screen.addPreference(link(R.string.settings_reset_positions,
                     R.string.settings_reset_positions_summary, () -> {
-                        AppSettings.resetControlPositions(requireContext());
+                        AppSettings.resetToolbarPosition(requireContext());
                         said(R.string.settings_reset_positions_done);
                     }));
 

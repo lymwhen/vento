@@ -26,6 +26,7 @@ public final class RemoteDesktopApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        AppSettings.clearLegacyJoystickPositions(this);
         final String theme = AppSettings.theme(this);
         AppCompatDelegate.setDefaultNightMode(switch (theme) {
             case "light" -> AppCompatDelegate.MODE_NIGHT_NO;

@@ -36,10 +36,6 @@ public final class AppSettings {
     public static final String KEY_MODIFIER_RESETS_IME = "modifierResetsIme";
     public static final String KEY_TOOLBAR_POS = "toolbarPos";     // ... and where that one sits, %
     public static final String KEY_TOOLBAR_SIDE = "toolbarSide";   // left, right, top or bottom
-    public static final String KEY_JOYSTICK_X = "joystickX";
-    public static final String KEY_JOYSTICK_Y = "joystickY";
-    public static final String KEY_JOYSTICK_X_LANDSCAPE = "joystickXLandscape";
-    public static final String KEY_JOYSTICK_Y_LANDSCAPE = "joystickYLandscape";
     public static final String KEY_CLIPBOARD_OUT = "clipboardOut";
     public static final String KEY_CLIPBOARD_IN = "clipboardIn";
     public static final String KEY_RELEASE_KEYS = "releaseKeys";
@@ -79,10 +75,6 @@ public final class AppSettings {
         m.put(KEY_MODIFIER_RESETS_IME, true);
         m.put(KEY_TOOLBAR_POS, "30");
         m.put(KEY_TOOLBAR_SIDE, "right");
-        m.put(KEY_JOYSTICK_X, "25");
-        m.put(KEY_JOYSTICK_Y, "50");
-        m.put(KEY_JOYSTICK_X_LANDSCAPE, "25");
-        m.put(KEY_JOYSTICK_Y_LANDSCAPE, "50");
         m.put(KEY_CLIPBOARD_OUT, true);
         m.put(KEY_CLIPBOARD_IN, true);
         m.put(KEY_RELEASE_KEYS, true);
@@ -275,43 +267,29 @@ public final class AppSettings {
                 : net.pgaskin.remotedesktop.control.input.Toolbar.Edge.LEFT);
     }
 
-    /** The joystick's saved normalized position, separately for portrait and landscape. */
-    public static float joystickX(Context ctx, boolean landscape) {
-        return joystickCoord(ctx, landscape ? KEY_JOYSTICK_X_LANDSCAPE : KEY_JOYSTICK_X, 0.25f);
-    }
-
-    public static float joystickY(Context ctx, boolean landscape) {
-        return joystickCoord(ctx, landscape ? KEY_JOYSTICK_Y_LANDSCAPE : KEY_JOYSTICK_Y, 0.50f);
-    }
-
-    private static float joystickCoord(Context ctx, String key, float def) {
-        try {
-            final float v = Float.parseFloat((String) value(ctx, key));
-            return Float.isFinite(v) ? Math.min(1f, Math.max(0f, v)) : def;
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
-
-    /** Clear the saved toolbar and joystick positions, restoring their defaults. */
-    public static void resetControlPositions(Context ctx) {
+    /** Clear the saved toolbar position, restoring its default edge and fraction. */
+    public static void resetToolbarPosition(Context ctx) {
         prefs(ctx).edit()
                 .remove(KEY_TOOLBAR_POS)
                 .remove(KEY_TOOLBAR_SIDE)
-                .remove(KEY_JOYSTICK_X)
-                .remove(KEY_JOYSTICK_Y)
-                .remove(KEY_JOYSTICK_X_LANDSCAPE)
-                .remove(KEY_JOYSTICK_Y_LANDSCAPE)
                 .apply();
     }
 
-    public static void setJoystickPosition(Context ctx, boolean landscape, float x, float y) {
-        prefs(ctx).edit()
-                .putString(landscape ? KEY_JOYSTICK_X_LANDSCAPE : KEY_JOYSTICK_X,
-                        String.valueOf(Math.min(1f, Math.max(0f, x))))
-                .putString(landscape ? KEY_JOYSTICK_Y_LANDSCAPE : KEY_JOYSTICK_Y,
-                        String.valueOf(Math.min(1f, Math.max(0f, y))))
-                .apply();
+    /**
+     * Older builds saved the pan control's position; it now starts at the
+     * centre of the left half in each new session and only moves in memory.
+     */
+    static void clearLegacyJoystickPositions(Context ctx) {
+        final SharedPreferences p = prefs(ctx);
+        if (p.contains("joystickX") || p.contains("joystickY")
+                || p.contains("joystickXLandscape") || p.contains("joystickYLandscape")) {
+            p.edit()
+                    .remove("joystickX")
+                    .remove("joystickY")
+                    .remove("joystickXLandscape")
+                    .remove("joystickYLandscape")
+                    .apply();
+        }
     }
 
     /**

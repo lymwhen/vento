@@ -253,9 +253,9 @@
     <string name="settings_defaults_input_mode_summary">Used when creating a new connection.</string>
     <string name="settings_confirm_disconnect">Confirm before disconnecting</string>
     <string name="settings_confirm_disconnect_summary">Ask before ending a session from the session screen.</string>
-    <string name="settings_reset_positions">Reset floating control positions</string>
-    <string name="settings_reset_positions_summary">Restore the toolbar and pan control to their default positions.</string>
-    <string name="settings_reset_positions_done">Control positions reset</string>
+    <string name="settings_reset_positions">Reset toolbar position</string>
+    <string name="settings_reset_positions_summary">Restore the toolbar to its default edge and position.</string>
+    <string name="settings_reset_positions_done">Toolbar position reset</string>
     <string name="settings_clear_passwords">Clear saved passwords</string>
     <string name="settings_clear_passwords_summary">Remove all saved passwords while keeping connections and user names.</string>
     <string name="settings_clear_passwords_confirm">Clear all saved passwords?</string>
