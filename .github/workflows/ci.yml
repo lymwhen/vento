@@ -85,7 +85,32 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           umask 077
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+          python3 - <<'PY'
+          import base64
+          import os
+          import re
+          import sys
+
+          raw = os.environ.get("ANDROID_KEYSTORE_BASE64", "")
+          value = raw.strip()
+          if "," in value and "base64" in value.split(",", 1)[0].lower():
+              value = value.split(",", 1)[1]
+          value = re.sub(r"\s+", "", value)
+          value = value.replace("\\r", "").replace("\\n", "")
+          if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+              value = value[1:-1]
+          value = value.replace("-", "+").replace("_", "/")
+          value += "=" * (-len(value) % 4)
+          try:
+              data = base64.b64decode(value, validate=True)
+          except Exception:
+              bad = sorted({ord(c) for c in value if not (c.isalnum() or c in "+/=")})
+              print(f"keystore decode failed: length={len(value)}, mod4={len(value) % 4}, non_base64_codepoints={bad[:16]}", file=sys.stderr)
+              sys.exit(1)
+          path = os.path.join(os.environ["RUNNER_TEMP"], "release.jks")
+          with open(path, "wb") as f:
+              f.write(data)
+          PY
           test -s "$RUNNER_TEMP/release.jks"
       - name: Build release
         env:
