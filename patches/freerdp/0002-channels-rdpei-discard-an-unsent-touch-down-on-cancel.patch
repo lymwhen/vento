@@ -1,0 +1,35 @@
+From 1111111111111111111111111111111111111111 Mon Sep 17 00:00:00 2001
+From: "Capy" <noreply@capy.ai>
+Date: Tue, 29 Dec 2026 12:20:00 +0800
+Subject: [PATCH] rdpei: discard an unsent touch down when it is canceled
+
+If a touch is canceled before its initial DOWN frame has been flushed,
+the cancel path currently flushes DOWN and then queues UP|CANCELED. The
+far end sees a complete press for a contact the client never meant to
+leave down, which can still surface as a tap when a second finger takes
+over for a local pinch. Drop the unsent contact instead of transmitting
+it, while leaving contacts whose DOWN was already sent on the normal
+cancel path.
+
+diff --git a/channels/rdpei/client/rdpei_main.c b/channels/rdpei/client/rdpei_main.c
+--- a/channels/rdpei/client/rdpei_main.c
++++ b/channels/rdpei/client/rdpei_main.c
+@@ -1047,6 +1047,16 @@
+ 	if (contactPoint->dirty && contactPoint->data.contactFlags != contact->contactFlags)
+ 	{
+ 		const INT32 externalId = contactPoint->externalId;
++		if ((contactPoint->data.contactFlags & RDPINPUT_CONTACT_FLAG_DOWN) &&
++		    (contact->contactFlags & RDPINPUT_CONTACT_FLAG_CANCELED))
++		{
++			contactPoint->dirty = FALSE;
++			contactPoint->active = FALSE;
++			contactPoint->externalId = 0;
++			contactPoint->contactId = 0;
++			LeaveCriticalSection(&rdpei->lock);
++			return CHANNEL_RC_OK;
++		}
+ 		error = rdpei_add_frame(context);
+ 		if (!contactPoint->active)
+ 		{
+-- 
+2.39.5
