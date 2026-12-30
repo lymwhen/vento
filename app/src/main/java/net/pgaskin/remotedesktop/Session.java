@@ -146,6 +146,10 @@ public final class Session implements Backend.Listener, Prompt.Handler {
         }
 
         @Override
+        public void clipboardAcknowledged() {
+        }
+
+        @Override
         public String clipboardForRemote() {
             return null;
         }
@@ -646,6 +650,12 @@ public final class Session implements Backend.Listener, Prompt.Handler {
     public void clipboardFromRemote(String text) {
         assertMain("clipboardFromRemote");
         view.clipboardFromRemote(text);
+    }
+
+    @Override
+    public void clipboardAcknowledged() {
+        assertMain("clipboardAcknowledged");
+        view.clipboardAcknowledged();
     }
 
     @Override

@@ -36,6 +36,9 @@ pub trait Callbacks: Send + Sync {
     /// [`Handler::status`](crate::Handler::status).
     fn status(&self, text: Option<&str>);
     fn clipboard(&self, text: &str);
+    /// The far end accepted the clipboard this end offered, so a paste
+    /// shortcut sent now reads the offered text rather than an older clip.
+    fn clipboard_ack(&self);
     /// Credentials are wanted; answered through
     /// [`Runner::answer_credentials`](crate::Runner::answer_credentials).
     fn credentials_needed(&self, needs_user: bool);

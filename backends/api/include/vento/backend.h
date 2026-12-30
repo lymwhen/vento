@@ -217,6 +217,10 @@ typedef struct vento_callbacks {
        appended at the table's end; like every other callback it comes before
        `closed`. */
     void (*touch_state)(void *user, int state, int why);
+    /* vento: the far end accepted the clipboard offer sent by
+       `Backend::clipboard`. Appended after `touch_state` for the same reason;
+       only backends whose protocol reports the acceptance call it. */
+    void (*clipboard_ack)(void *user);
 } vento_callbacks;
 
 /* The states a session's touch channel is reported in, for the callback and for

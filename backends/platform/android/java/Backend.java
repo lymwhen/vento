@@ -132,6 +132,13 @@ public interface Backend {
         void clipboardFromRemote(String text);
 
         /**
+         * Main thread. The far end accepted the clipboard this end offered, so
+         * a paste shortcut sent now reads the offered text.
+         */
+        default void clipboardAcknowledged() {
+        }
+
+        /**
          * Any thread. The remote is asking for ours; return null for nothing.
          * Called inline, so it must not block on the main thread.
          */

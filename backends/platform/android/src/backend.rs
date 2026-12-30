@@ -852,6 +852,8 @@ struct Outlet {
     touch_state: JMethodID,
     sound: JMethodID,
     clipboard: JMethodID,
+    /// vento: the far end accepted the clipboard offer.
+    clipboard_ack: JMethodID,
     credentials_needed: JMethodID,
     prompt_withdrawn: JMethodID,
     trust_needed: JMethodID,
@@ -900,6 +902,7 @@ impl Outlet {
             touch_state: id(env, jni_str!("onTouchState"), jni_sig!("(II)V"))?,
             sound: id(env, jni_str!("onSound"), jni_sig!("(IZZZ)V"))?,
             clipboard: id(env, jni_str!("onClipboard"), jni_sig!("(Ljava/lang/String;)V"))?,
+            clipboard_ack: id(env, jni_str!("onClipboardAck"), jni_sig!("()V"))?,
             credentials_needed: id(env, jni_str!("onCredentialsNeeded"), jni_sig!("(ZLjava/lang/String;)V"))?,
             prompt_withdrawn: id(env, jni_str!("onPromptWithdrawn"), jni_sig!("()V"))?,
             trust_needed: id(
@@ -1047,6 +1050,7 @@ impl Outlet {
                     ],
                 ),
                 Event::Clipboard(text) => self.text(env, self.clipboard, &text),
+                Event::ClipboardAck => self.call(env, self.clipboard_ack, &[]),
                 Event::CredentialsNeeded { needs_user } => {
                     let user = env.new_string(if needs_user { self.asks.prompt_user.as_str() } else { "" })?;
                     self.call(

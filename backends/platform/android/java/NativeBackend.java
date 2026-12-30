@@ -854,6 +854,20 @@ public final class NativeBackend implements Backend {
         });
     }
 
+    void onClipboardAck() {
+        if (dead) {
+            return;
+        }
+        main.post(() -> {
+            if (dead) {
+                return;
+            }
+            if (listener != null) {
+                listener.clipboardAcknowledged();
+            }
+        });
+    }
+
     /**
      * Credentials are wanted. Answered through {@link Natives#answerCredentials}
      * with what was typed; the session decides what a blank or a domain means

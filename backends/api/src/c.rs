@@ -154,6 +154,10 @@ extern "C" fn cb_clipboard(user: *mut c_void, utf8: *const c_char) {
     unsafe { mailbox(user) }.on_clipboard(&unsafe { string(utf8) });
 }
 
+extern "C" fn cb_clipboard_ack(user: *mut c_void) {
+    unsafe { mailbox(user) }.on_clipboard_ack();
+}
+
 extern "C" fn cb_credentials_needed(user: *mut c_void, needs_user: bool) {
     unsafe { mailbox(user) }.on_credentials_needed(needs_user);
 }
@@ -237,6 +241,7 @@ fn callbacks(user: *mut c_void) -> ffi::vento_callbacks {
         closed: Some(cb_closed),
         status: Some(cb_status),
         touch_state: Some(cb_touch_state), /* vento */
+        clipboard_ack: Some(cb_clipboard_ack), /* vento */
     }
 }
 

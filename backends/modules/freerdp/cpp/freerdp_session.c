@@ -1156,8 +1156,11 @@ static UINT onCliprdrServerFormatList(CliprdrClientContext *cliprdr,
 
 static UINT onCliprdrServerFormatListResponse(CliprdrClientContext *cliprdr,
                                               const CLIPRDR_FORMAT_LIST_RESPONSE *response) {
-    (void) cliprdr;
-    (void) response;
+    Session *s = (Session *) cliprdr->custom;
+    if (response && (response->common.msgFlags & CB_RESPONSE_OK) && !s->viewOnly
+            && s->cb.clipboard_ack) {
+        s->cb.clipboard_ack(s->cb.user);
+    }
     return CHANNEL_RC_OK;
 }
 

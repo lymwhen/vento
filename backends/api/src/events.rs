@@ -286,6 +286,9 @@ pub enum Event {
     Bell,
     /// The far end's new clipboard contents.
     Clipboard(String),
+    /// The far end accepted the clipboard this end offered, so a paste
+    /// shortcut sent now reads the offered text rather than an older clip.
+    ClipboardAck,
     /// Credentials are needed; answered through `answer_credentials`.
     /// `needs_user` is false for a scheme without user names.
     CredentialsNeeded { needs_user: bool },
@@ -673,6 +676,10 @@ impl Mailbox {
         self.push(Event::Clipboard(text.to_string()));
     }
 
+    pub fn on_clipboard_ack(&self) {
+        self.push(Event::ClipboardAck);
+    }
+
     /// The connecting screen's status; an empty text clears it, as `None`
     /// does. Dropped once the session has closed, like a sound.
     pub fn on_status(&self, text: Option<&str>) {
@@ -784,6 +791,10 @@ impl runtime::Callbacks for Feed {
 
     fn clipboard(&self, text: &str) {
         self.0.on_clipboard(text);
+    }
+
+    fn clipboard_ack(&self) {
+        self.0.on_clipboard_ack();
     }
 
     fn credentials_needed(&self, needs_user: bool) {

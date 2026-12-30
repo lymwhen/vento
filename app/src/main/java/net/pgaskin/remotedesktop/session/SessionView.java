@@ -160,6 +160,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     private static final long SESSION_POLL_MS = 1000;
 
+    /** How long a newline-bearing paste waits for the remote clipboard offer to be accepted. */
+    private static final long CLIPBOARD_PASTE_TIMEOUT_MS = 800;
+
     /**
      * Logs pointer moves and cursor shape changes with timestamps, which give
      * the round trip between them: how late a cursor change arrives, and so how
@@ -197,6 +200,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private final SoftInput softInput;
     private final PasteTyper paste;
     private final WindowFollower follower;
+    /** Text waiting for the remote clipboard acknowledgement before Ctrl+V. */
+    private String pendingClipboardPaste;
+    private final Runnable clipboardPasteTimeout;
 
     private final boolean subtleHaptics;      // whether the vibrator supports tick primitives
 
@@ -332,6 +338,13 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             }
         });
         paste = new PasteTyper(this, scheduler, host::confirmPaste, host::nothingToPaste);
+        clipboardPasteTimeout = () -> {
+            final String text = pendingClipboardPaste;
+            pendingClipboardPaste = null;
+            if (text != null) {
+                paste.paste(text, PasteTyper.lockedModifiers(keyboard));
+            }
+        };
         follower = new WindowFollower(backend);
         keyboard.setListener(this);
         toolbar = new Toolbar(cfg);
@@ -626,6 +639,30 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         clipboard.fromRemote(text);
     }
 
+    @Override
+    public void clipboardAcknowledged() {
+        if (pendingClipboardPaste == null) {
+            return;
+        }
+        cancelClipboardPaste();
+        sendClipboardShortcut(Keysym.fromKeyChar('v'));
+    }
+
+    private static boolean hasNewline(String text) {
+        return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
+    }
+
+    private void waitForClipboardPaste(String text) {
+        pendingClipboardPaste = text;
+        scheduler.removeCallbacks(clipboardPasteTimeout);
+        scheduler.postDelayed(clipboardPasteTimeout, CLIPBOARD_PASTE_TIMEOUT_MS);
+    }
+
+    private void cancelClipboardPaste() {
+        pendingClipboardPaste = null;
+        scheduler.removeCallbacks(clipboardPasteTimeout);
+    }
+
     /**
      * Called inline on the protocol thread, so it answers from the cache the
      * main thread keeps filled (see {@link SessionClipboard}).
@@ -669,6 +706,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        cancelClipboardPaste();
         clipboard.stop();
         scheduler.removeCallbacks(sessionTick);
     }
@@ -747,6 +785,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * which is why switching away from it mid-drag leaves the button down.
      */
     public void suspendInput() {
+        cancelClipboardPaste();
         paste.cancel();
         final long now = SystemClock.uptimeMillis();
         router.cancel(now);
@@ -1230,16 +1269,30 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     /**
      * Put text from the native input panel on the local clipboard, sync it to
-     * the remote clipboard, and type it at the remote's current focus without
-     * waiting for the clipboard round trip. Returns whether the local clipboard
-     * write succeeded; the typing still runs if it did not.
+     * the remote clipboard, and enter it at the remote's current focus. Text
+     * with a line break is pasted through the remote clipboard once the far end
+     * accepts the offer, so chat apps receive the line breaks without a bare
+     * Enter sending the message; other text is still typed directly. Returns
+     * whether the local clipboard write succeeded.
      */
     public boolean nativeInput(String text) {
         if (text == null || text.isEmpty()) {
             return false;
         }
+        final boolean throughClipboard = hasNewline(text)
+                && AppSettings.clipboardOut(getContext())
+                && PasteTyper.lockedModifiers(keyboard).isEmpty();
+        if (throughClipboard) {
+            waitForClipboardPaste(text);
+        }
         final boolean copied = clipboard.setLocal(text);
+        if (throughClipboard && !copied) {
+            cancelClipboardPaste();
+        }
         resetTextInput();
+        if (copied && throughClipboard) {
+            return true;
+        }
         paste.paste(text, PasteTyper.lockedModifiers(keyboard));
         return copied;
     }
@@ -1258,7 +1311,19 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private void pasteClipboard() {
         resetTextInput();
         clipboard.read();
-        paste.paste(clipboard.current(), PasteTyper.lockedModifiers(keyboard));
+        final String text = clipboard.current();
+        final boolean throughClipboard = text != null && hasNewline(text)
+                && AppSettings.clipboardOut(getContext())
+                && PasteTyper.lockedModifiers(keyboard).isEmpty();
+        if (throughClipboard) {
+            waitForClipboardPaste(text);
+            if (!clipboard.setLocal(text)) {
+                cancelClipboardPaste();
+                paste.paste(text, PasteTyper.lockedModifiers(keyboard));
+            }
+            return;
+        }
+        paste.paste(text, PasteTyper.lockedModifiers(keyboard));
     }
 
     private static boolean canTick(Context ctx) {

@@ -40,6 +40,7 @@ import com.google.android.material.snackbar.Snackbar;
 
 import net.pgaskin.remotedesktop.backend.BackendOption;
 import net.pgaskin.remotedesktop.backend.Backends;
+import net.pgaskin.remotedesktop.control.input.Config;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -66,7 +67,10 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
     public static final String EXTRA_SECTION = "section"; // absent means the root
     public static final String EXTRA_BACKEND = "backend"; // for SECTION_BACKEND: which one
 
-    public static final String SECTION_GENERAL = "general";
+    public static final String SECTION_APPEARANCE = "appearance";
+    public static final String SECTION_SESSION = "session";
+    public static final String SECTION_DEFAULTS = "defaults";
+    public static final String SECTION_KEYBOARD = "keyboard";
     public static final String SECTION_INPUT = "input";
     public static final String SECTION_BACKEND = "backend";
     public static final String SECTION_TRANSFER = "transfer";
@@ -102,7 +106,10 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
         super.onCreate(savedInstanceState);
         section = resolveSection();
         setTitle(switch (section == null ? "" : section) {
-            case SECTION_GENERAL -> getString(R.string.settings_general);
+            case SECTION_APPEARANCE -> getString(R.string.settings_appearance);
+            case SECTION_SESSION -> getString(R.string.settings_session);
+            case SECTION_DEFAULTS -> getString(R.string.settings_defaults);
+            case SECTION_KEYBOARD -> getString(R.string.settings_keyboard);
             case SECTION_INPUT -> getString(R.string.settings_input);
             case SECTION_TRANSFER -> getString(R.string.settings_transfer);
             case SECTION_BACKEND -> Backends.name(getIntent().getStringExtra(EXTRA_BACKEND));
@@ -133,7 +140,10 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             final SettingsActivity a = (SettingsActivity) requireActivity();
             switch (a.section == null ? "" : a.section) {
-                case SECTION_GENERAL -> general();
+                case SECTION_APPEARANCE -> appearance();
+                case SECTION_SESSION -> session();
+                case SECTION_DEFAULTS -> defaults();
+                case SECTION_KEYBOARD -> keyboard();
                 case SECTION_INPUT -> input();
                 case SECTION_TRANSFER -> transfer();
                 case SECTION_BACKEND -> backend(a.getIntent().getStringExtra(EXTRA_BACKEND));
@@ -222,8 +232,12 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
         private void root(SettingsActivity a) {
             final PreferenceScreen screen = newScreen();
             screen.addPreference(heading(R.string.settings_group_sessions));
-            screen.addPreference(link(R.string.settings_general, R.string.settings_general_summary,
-                    () -> a.open(SECTION_GENERAL)));
+            screen.addPreference(link(R.string.settings_session, R.string.settings_session_summary,
+                    () -> a.open(SECTION_SESSION)));
+            screen.addPreference(link(R.string.settings_defaults, R.string.settings_defaults_summary,
+                    () -> a.open(SECTION_DEFAULTS)));
+            screen.addPreference(link(R.string.settings_keyboard, R.string.settings_keyboard_summary,
+                    () -> a.open(SECTION_KEYBOARD)));
             screen.addPreference(link(R.string.settings_input, R.string.settings_input_summary,
                     () -> a.open(SECTION_INPUT)));
             screen.addPreference(heading(R.string.settings_group_backends));
@@ -242,6 +256,8 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                 screen.addPreference(p);
             }
             screen.addPreference(heading(R.string.settings_group_app));
+            screen.addPreference(link(R.string.settings_appearance, R.string.settings_appearance_summary,
+                    () -> a.open(SECTION_APPEARANCE)));
             screen.addPreference(link(R.string.settings_transfer,
                     R.string.settings_transfer_summary, () -> a.open(SECTION_TRANSFER)));
             screen.addPreference(link(R.string.settings_licenses,
@@ -387,11 +403,12 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
 
         // ---- the sections ---------------------------------------------------
 
-        private void general() {
+        private void appearance() {
             final OptionScreen.Store store =
                     OptionScreen.switches(AppSettings.prefs(requireContext()));
             getPreferenceManager().setPreferenceDataStore(store);
             final PreferenceScreen screen = newScreen();
+            screen.addPreference(heading(R.string.settings_group_theme));
             screen.addPreference(themePref());
             final SwitchPreferenceCompat dynamicColor = switchPref(AppSettings.KEY_DYNAMIC_COLOR,
                     R.string.settings_dynamic_color,
@@ -401,46 +418,7 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                 return true;
             });
             screen.addPreference(dynamicColor);
-            screen.addPreference(defaultsResolutionModePref());
-            screen.addPreference(defaultsResolutionShortPref());
-            screen.addPreference(defaultsResolutionShortCustomPref());
-            screen.addPreference(defaultsResolutionFixedPref());
-            screen.addPreference(defaultsResolutionFixedLongPref());
-            screen.addPreference(defaultsResolutionFixedShortPref());
-            screen.addPreference(defaultsScalePref());
-            screen.addPreference(defaultsOrientationPref());
-            screen.addPreference(defaultsInputModePref());
-            screen.addPreference(switchPref(AppSettings.KEY_CONFIRM_DISCONNECT,
-                    R.string.settings_confirm_disconnect,
-                    R.string.settings_confirm_disconnect_summary, true));
-            screen.addPreference(sessionTimeout());
-            screen.addPreference(batteryOptimization());
-            screen.addPreference(switchPref(AppSettings.KEY_HUD, R.string.settings_hud,
-                    R.string.settings_hud_summary, false));
-            screen.addPreference(switchPref(AppSettings.KEY_KEEP_AWAKE,
-                    R.string.settings_keep_awake, R.string.settings_keep_awake_summary, true));
-            screen.addPreference(switchPref(AppSettings.KEY_IMMERSIVE,
-                    R.string.settings_immersive, R.string.settings_immersive_summary, true));
-            screen.addPreference(switchPref(AppSettings.KEY_PRIVATE_IME,
-                    R.string.settings_private_ime, R.string.settings_private_ime_summary, true));
-            screen.addPreference(switchPref(AppSettings.KEY_MODIFIER_RESETS_IME,
-                    R.string.settings_modifier_resets_ime,
-                    R.string.settings_modifier_resets_ime_summary, true));
-            screen.addPreference(switchPref(AppSettings.KEY_CLIPBOARD_OUT,
-                    R.string.settings_clipboard_out,
-                    R.string.settings_clipboard_out_summary, true));
-            screen.addPreference(switchPref(AppSettings.KEY_CLIPBOARD_IN,
-                    R.string.settings_clipboard_in,
-                    R.string.settings_clipboard_in_summary, true));
-            screen.addPreference(switchPref(AppSettings.KEY_RELEASE_KEYS,
-                    R.string.settings_release_keys,
-                    R.string.settings_release_keys_summary, true));
-            screen.addPreference(link(R.string.settings_reset_positions,
-                    R.string.settings_reset_positions_summary, () -> {
-                        AppSettings.resetToolbarPosition(requireContext());
-                        said(R.string.settings_reset_positions_done);
-                    }));
-
+            screen.addPreference(heading(R.string.settings_group_home));
             // Turning previews off deletes the existing ones too, not only
             // future ones: the previews already on disk are the reason to turn
             // it off.
@@ -453,15 +431,64 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                 return true;
             });
             screen.addPreference(previews);
+            store.built();
+        }
 
+        private void session() {
+            final OptionScreen.Store store =
+                    OptionScreen.switches(AppSettings.prefs(requireContext()));
+            getPreferenceManager().setPreferenceDataStore(store);
+            final PreferenceScreen screen = newScreen();
+            screen.addPreference(heading(R.string.settings_group_session));
+            screen.addPreference(switchPref(AppSettings.KEY_CONFIRM_DISCONNECT,
+                    R.string.settings_confirm_disconnect,
+                    R.string.settings_confirm_disconnect_summary, true));
+            screen.addPreference(sessionTimeout());
+            screen.addPreference(batteryOptimization());
+            screen.addPreference(heading(R.string.settings_group_display));
+            screen.addPreference(switchPref(AppSettings.KEY_KEEP_AWAKE,
+                    R.string.settings_keep_awake, R.string.settings_keep_awake_summary, true));
+            screen.addPreference(switchPref(AppSettings.KEY_IMMERSIVE,
+                    R.string.settings_immersive, R.string.settings_immersive_summary, true));
+            screen.addPreference(heading(R.string.settings_group_input));
+            screen.addPreference(switchPref(AppSettings.KEY_RELEASE_KEYS,
+                    R.string.settings_release_keys,
+                    R.string.settings_release_keys_summary, true));
+            screen.addPreference(link(R.string.settings_reset_positions,
+                    R.string.settings_reset_positions_summary, () -> {
+                        AppSettings.resetToolbarPosition(requireContext());
+                        said(R.string.settings_reset_positions_done);
+                    }));
+            screen.addPreference(heading(R.string.settings_group_diagnostics));
+            screen.addPreference(switchPref(AppSettings.KEY_HUD, R.string.settings_hud,
+                    R.string.settings_hud_summary, false));
             // A developer row, in its own group since it is not about how a
             // session behaves.
             if (AppSettings.developerMode(requireContext())) {
-                screen.addPreference(heading(0));
+                screen.addPreference(heading(R.string.settings_group_developer));
                 screen.addPreference(switchPref(AppSettings.KEY_EXTERNAL_LAUNCH,
                         R.string.settings_external_launch,
                         R.string.settings_external_launch_summary, false));
             }
+            store.built();
+        }
+
+        private void defaults() {
+            final OptionScreen.Store store =
+                    OptionScreen.switches(AppSettings.prefs(requireContext()));
+            getPreferenceManager().setPreferenceDataStore(store);
+            final PreferenceScreen screen = newScreen();
+            screen.addPreference(heading(R.string.settings_group_resolution));
+            screen.addPreference(defaultsResolutionModePref());
+            screen.addPreference(defaultsResolutionShortPref());
+            screen.addPreference(defaultsResolutionShortCustomPref());
+            screen.addPreference(defaultsResolutionFixedPref());
+            screen.addPreference(defaultsResolutionFixedLongPref());
+            screen.addPreference(defaultsResolutionFixedShortPref());
+            screen.addPreference(defaultsScalePref());
+            screen.addPreference(heading(R.string.settings_group_orientation));
+            screen.addPreference(defaultsOrientationPref());
+            screen.addPreference(defaultsInputModePref());
             store.built();
             updateDefaultResolutionVisibility();
         }
@@ -775,16 +802,81 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             return s;
         }
 
-        /** The input stack: its tunables, and a way back to their defaults. */
+        /** Keyboard input, IME and clipboard, grouped by what they configure. */
+        private void keyboard() {
+            final OptionScreen.Store appStore =
+                    OptionScreen.switches(AppSettings.prefs(requireContext()));
+            final OptionScreen.Store inputStore =
+                    OptionScreen.store(InputSettings.prefs(requireContext()));
+            getPreferenceManager().setPreferenceDataStore(appStore);
+            final PreferenceScreen screen = newScreen();
+            final Config defaults = InputSettings.defaults(
+                    getResources().getDisplayMetrics().density);
+
+            screen.addPreference(heading(R.string.settings_group_virtual_keyboard));
+            final ListPreference keyboardMode = new ListPreference(requireContext());
+            keyboardMode.setKey(InputSettings.KEY_KEYBOARD_INPUT_MODE);
+            keyboardMode.setTitle(R.string.settings_keyboard_input_mode);
+            keyboardMode.setDialogTitle(R.string.settings_keyboard_input_mode);
+            keyboardMode.setIconSpaceReserved(false);
+            keyboardMode.setSingleLineTitle(false);
+            keyboardMode.setEntryValues(new CharSequence[]{"smart", "scancode", "unicode"});
+            keyboardMode.setEntries(new CharSequence[]{
+                    getString(R.string.keyboard_input_smart),
+                    getString(R.string.keyboard_input_scancode),
+                    getString(R.string.keyboard_input_unicode)});
+            keyboardMode.setDefaultValue("smart");
+            keyboardMode.setSummaryProvider(x -> {
+                final String v = InputSettings.keyboardInputMode(requireContext()).value();
+                final String label = switch (v) {
+                    case "scancode" -> getString(R.string.keyboard_input_scancode);
+                    case "unicode" -> getString(R.string.keyboard_input_unicode);
+                    default -> getString(R.string.keyboard_input_smart);
+                };
+                return label + "\n" + getString(R.string.settings_keyboard_input_mode_summary);
+            });
+            keyboardMode.setPreferenceDataStore(inputStore);
+            screen.addPreference(keyboardMode);
+            addTunables(screen, inputStore, defaults, "keyboardHaptics");
+
+            screen.addPreference(heading(R.string.settings_group_ime));
+            screen.addPreference(switchPref(AppSettings.KEY_PRIVATE_IME,
+                    R.string.settings_private_ime,
+                    R.string.settings_private_ime_summary, false));
+            screen.addPreference(switchPref(AppSettings.KEY_MODIFIER_RESETS_IME,
+                    R.string.settings_modifier_resets_ime,
+                    R.string.settings_modifier_resets_ime_summary, true));
+
+            screen.addPreference(heading(R.string.settings_group_clipboard));
+            screen.addPreference(switchPref(AppSettings.KEY_CLIPBOARD_OUT,
+                    R.string.settings_clipboard_out,
+                    R.string.settings_clipboard_out_summary, true));
+            screen.addPreference(switchPref(AppSettings.KEY_CLIPBOARD_IN,
+                    R.string.settings_clipboard_in,
+                    R.string.settings_clipboard_in_summary, true));
+            appStore.built();
+            inputStore.built();
+        }
+
+        /** The input stack: its tunables, grouped by the part they tune, and a reset. */
         private void input() {
             final OptionScreen.Store store =
                     OptionScreen.store(InputSettings.prefs(requireContext()));
             getPreferenceManager().setPreferenceDataStore(store);
             final PreferenceScreen screen = newScreen();
+            final Config defaults = InputSettings.defaults(
+                    getResources().getDisplayMetrics().density);
 
-            OptionScreen.addTunables(screen, InputSettings.tunables(),
-                    InputSettings.defaults(getResources().getDisplayMetrics().density));
+            screen.addPreference(heading(R.string.settings_group_mouse));
+            addTunables(screen, store, defaults,
+                    "mouseCapture", "mouseSpeed", "mouseWheelStep", "naturalScrolling");
 
+            screen.addPreference(heading(R.string.settings_group_touchpad));
+            addTunables(screen, store, defaults,
+                    "tp.pointerSpeed", "tp.pointerAcceleration", "tp.scrollSpeed",
+                    "tp.naturalScroll", "tp.inertialScroll");
+
+            screen.addPreference(heading(R.string.settings_group_pan));
             final ListPreference joystick = new ListPreference(requireContext());
             joystick.setKey(InputSettings.KEY_JOYSTICK_VISIBILITY);
             joystick.setTitle(R.string.settings_joystick_visibility);
@@ -827,29 +919,11 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                 return label + "\n" + getString(R.string.settings_pan_mode_summary);
             });
             screen.addPreference(panMode);
+            addTunables(screen, store, defaults, "joystick.speed");
 
-            final ListPreference keyboardMode = new ListPreference(requireContext());
-            keyboardMode.setKey(InputSettings.KEY_KEYBOARD_INPUT_MODE);
-            keyboardMode.setTitle(R.string.settings_keyboard_input_mode);
-            keyboardMode.setDialogTitle(R.string.settings_keyboard_input_mode);
-            keyboardMode.setIconSpaceReserved(false);
-            keyboardMode.setSingleLineTitle(false);
-            keyboardMode.setEntryValues(new CharSequence[]{"smart", "scancode", "unicode"});
-            keyboardMode.setEntries(new CharSequence[]{
-                    getString(R.string.keyboard_input_smart),
-                    getString(R.string.keyboard_input_scancode),
-                    getString(R.string.keyboard_input_unicode)});
-            keyboardMode.setDefaultValue("smart");
-            keyboardMode.setSummaryProvider(x -> {
-                final String v = InputSettings.keyboardInputMode(requireContext()).value();
-                final String label = switch (v) {
-                    case "scancode" -> getString(R.string.keyboard_input_scancode);
-                    case "unicode" -> getString(R.string.keyboard_input_unicode);
-                    default -> getString(R.string.keyboard_input_smart);
-                };
-                return label + "\n" + getString(R.string.settings_keyboard_input_mode_summary);
-            });
-            screen.addPreference(keyboardMode);
+            screen.addPreference(heading(R.string.settings_group_zoom));
+            addTunables(screen, store, defaults,
+                    "recentreCursorOnZoom", "panMarginInsets", "panMarginPx");
 
             // In a separate group, so the action does not look like one of the
             // values it resets.
@@ -866,6 +940,22 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             });
             screen.addPreference(reset);
             store.built();
+        }
+
+        /** Add the named input tunables, binding them to their own preference store. */
+        private void addTunables(PreferenceScreen screen, OptionScreen.Store store,
+                                 Config defaults, String... keys) {
+            final java.util.List<InputSettings.Tunable> all = InputSettings.tunables();
+            final java.util.List<InputSettings.Tunable> selected = new java.util.ArrayList<>();
+            for (String key : keys) {
+                for (InputSettings.Tunable t : all) {
+                    if (t.key().equals(key)) {
+                        selected.add(t);
+                        break;
+                    }
+                }
+            }
+            OptionScreen.addTunables(screen, selected, defaults, store);
         }
 
         private void backend(String id) {

@@ -100,7 +100,7 @@ final class KeyIcons {
             case ARROW_RIGHT -> new Icon(arrow(90), 0.10f);
             case ARROW_DOWN -> new Icon(arrow(180), 0.10f);
             case ARROW_LEFT -> new Icon(arrow(270), 0.10f);
-            case SHIFT -> new Icon(shift(), 0.09f);
+            case SHIFT -> new Icon(shift(), 0.075f);
             case BACKSPACE -> new Icon(backspace(), 0.09f);
             case RETURN -> new Icon(returnKey(), 0.09f);
             case OPTION -> new Icon(option(), 0.09f);
@@ -276,6 +276,9 @@ final class KeyIcons {
         p.lineTo(0.56f, 0.14f);
         p.quadTo(0.62f, 0.14f, 0.62f, 0.20f);
         p.lineTo(0.62f, 0.24f);
+        final Matrix m = new Matrix();
+        m.setScale(1.24f, 1.24f, 0.50f, 0.50f);
+        p.transform(m);
         return p;
     }
 
@@ -503,11 +506,15 @@ final class KeyIcons {
         return p;
     }
 
-    /** A wide slot: the space bar. */
+    /** The common open-top spacebar glyph: a wide tray with no top edge. */
     private static Path space() {
         final Path p = new Path();
-        final RectF r = new RectF(0.06f, 0.34f, 0.94f, 0.66f);
-        p.addRoundRect(r, 0.10f, 0.10f, Path.Direction.CW);
+        p.moveTo(0.10f, 0.34f);
+        p.lineTo(0.10f, 0.56f);
+        p.quadTo(0.10f, 0.68f, 0.22f, 0.68f);
+        p.lineTo(0.78f, 0.68f);
+        p.quadTo(0.90f, 0.68f, 0.90f, 0.56f);
+        p.lineTo(0.90f, 0.34f);
         return p;
     }
 

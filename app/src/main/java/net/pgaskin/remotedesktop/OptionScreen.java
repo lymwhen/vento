@@ -310,6 +310,12 @@ final class OptionScreen {
      */
     static void addTunables(PreferenceGroup group, List<InputSettings.Tunable> tunables,
                             Config defaults) {
+        addTunables(group, tunables, defaults, null);
+    }
+
+    /** The same, with a store of the rows' own set before they are attached. */
+    static void addTunables(PreferenceGroup group, List<InputSettings.Tunable> tunables,
+                            Config defaults, PreferenceDataStore store) {
         final Context ctx = group.getContext();
         for (InputSettings.Tunable t : tunables) {
             final String def = t.read().apply(defaults);
@@ -337,6 +343,9 @@ final class OptionScreen {
             p.setTitle(label);
             p.setIconSpaceReserved(false);
             p.setSingleLineTitle(false);
+            if (store != null) {
+                p.setPreferenceDataStore(store);
+            }
             group.addPreference(p);
         }
     }

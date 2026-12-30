@@ -268,6 +268,8 @@ mod tests {
         fn bell(&self) {}
         fn status(&self, _text: Option<&str>) {}
         fn clipboard(&self, _text: &str) {}
+
+        fn clipboard_ack(&self) {}
         fn credentials_needed(&self, needs_user: bool) {
             self.say(format!("credentials? {needs_user}"));
         }

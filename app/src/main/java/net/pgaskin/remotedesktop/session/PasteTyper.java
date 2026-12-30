@@ -112,26 +112,34 @@ final class PasteTyper {
             }
             final int cp = pasting.codePointAt(at);
             at += Character.charCount(cp);
-            final int keysym = keysymFor(cp);
-            if (keysym != 0) {
-                keys.keyDown(keysym, KeySink.ID_TEXT);
-                keys.keyUp(KeySink.ID_TEXT);
+            if (cp == '\r' && at < pasting.length() && pasting.charAt(at) == '\n') {
+                at++;
+            }
+            if (cp == '\n' || cp == '\r') {
+                sendNewline();
+            } else {
+                final int keysym = Keysym.forCharacter(cp);
+                if (keysym != 0) {
+                    keys.keyDown(keysym, KeySink.ID_TEXT);
+                    keys.keyUp(KeySink.ID_TEXT);
+                }
             }
             scheduler.postDelayed(this, CHAR_MS);
         }
     };
 
     /**
-     * A newline goes as a Unicode carriage-return character event rather than
-     * the Return key. The Return scancode is indistinguishable from pressing
-     * Enter and triggers send shortcuts in chat apps; the character event is
-     * handled as text by edit controls and does not carry the Enter keydown.
+     * The fallback for a newline when the text could not be pasted through the
+     * remote clipboard: Shift+Enter, which edit controls and chat apps treat as
+     * a line break rather than the bare Enter that sends the message. A bare
+     * Unicode carriage return is dropped by Windows and a bare Return triggers
+     * send shortcuts, so neither is used.
      */
-    private static int keysymFor(int cp) {
-        if (cp == '\n' || cp == '\r') {
-            return Keysym.fromUnicode('\r');
-        }
-        return Keysym.forCharacter(cp);
+    private void sendNewline() {
+        keys.keyDown(Keysym.SHIFT_L, KeySink.ID_TEXT_SHIFT);
+        keys.keyDown(Keysym.RETURN, KeySink.ID_TEXT);
+        keys.keyUp(KeySink.ID_TEXT);
+        keys.keyUp(KeySink.ID_TEXT_SHIFT);
     }
 
     /** Stop typing; what has already been typed stays. */

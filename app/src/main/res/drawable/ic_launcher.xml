@@ -9,10 +9,10 @@
     android:viewportWidth="512"
     android:viewportHeight="512">
     <group
-        android:translateX="98"
-        android:translateY="102"
-        android:scaleX="3.16"
-        android:scaleY="3.16">
+        android:translateX="56"
+        android:translateY="48"
+        android:scaleX="4"
+        android:scaleY="4">
         <!-- warm-white main screen -->
         <path
             android:fillColor="#FFF5EBE9"
@@ -32,6 +32,6 @@
         <!-- rounded base bar -->
         <path
             android:fillColor="#D9601410"
-            android:pathData="M38,72 H62 A4,4 0 0 1 66,76 A4,4 0 0 1 62,80 H38 A4,4 0 0 1 34,76 A4,4 0 0 1 38,72 Z" />
+            android:pathData="M38,74 H62 A4,4 0 0 1 66,78 A4,4 0 0 1 62,82 H38 A4,4 0 0 1 34,78 A4,4 0 0 1 38,74 Z" />
     </group>
 </vector>

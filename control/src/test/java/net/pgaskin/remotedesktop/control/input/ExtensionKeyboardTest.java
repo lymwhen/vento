@@ -31,22 +31,22 @@ public class ExtensionKeyboardTest {
     private static final float ROW_Y = 1000;
 
     // The first group runs Shift · Ctrl · Alt · Windows · Option · CMD from
-    // x = 0 and ends at 531; then a 26.25 px (10 dp) gap with a thin divider
+    // x = 0 and ends at 468; then a 26.25 px (10 dp) gap with a thin divider
     // between every group. The groups in order: Backspace · Del · Esc · Tab ·
     // Ins, Enter, the four arrows, Paste on its own, Home · End · Page Up ·
     // Page Down, F1-F12. Icon keys are 18 dp of icon plus padding; the rest are
-    // their label, or the 32 dp minimum.
+    // their label, or the 28 dp minimum.
     private static final float SHIFT_X = 50;
-    private static final float CTRL_X = 150;
-    private static final float ALT_X = 230;
-    private static final float WIN_X = 300;
-    private static final float OPTION_X = 400;
-    private static final float CMD_X = 480;
-    private static final float GAP_X = 544;
-    private static final float BKSP_X = 612;
-    private static final float ESC_X = 793;
-    private static final float ENTER_X = 1085;
-    private static final float PASTE_X = 1688;
+    private static final float CTRL_X = 120;
+    private static final float ALT_X = 195;
+    private static final float WIN_X = 270;
+    private static final float OPTION_X = 350;
+    private static final float CMD_X = 430;
+    private static final float GAP_X = 480;
+    private static final float BKSP_X = 540;
+    private static final float ESC_X = 704;
+    private static final float ENTER_X = 964;
+    private static final float PASTE_X = 1515;
 
     /** Nowhere near the keyboard. */
     private static final float[] PAD = {1200, 400};
@@ -408,7 +408,7 @@ public class ExtensionKeyboardTest {
     public void aFlickKeepsTheRowMovingAndThenStops() {
         final Harness h = kbd();
         h.down(0, 2000, ROW_Y);
-        for (int i = 1; i <= 6; i++) {
+        for (int i = 1; i <= 4; i++) {
             h.move(0, 2000 - i * 120, ROW_Y);   // 15 px/ms, well over the gate
         }
         h.up(0);
