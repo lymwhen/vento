@@ -382,9 +382,7 @@
     <string name="paste_empty">Nothing on the clipboard.</string>
 
     <!-- native input panel and virtual clipboard keys -->
-    <string name="native_input_title">Native input</string>
     <string name="native_input_hint">Text to send</string>
-    <string name="native_input_helper">Confirm copies to the clipboard and types the text at the remote focus.</string>
     <string name="native_input_confirm">Type</string>
     <string name="native_input_drag">Drag to move</string>
     <string name="native_input_resize">Drag to resize</string>

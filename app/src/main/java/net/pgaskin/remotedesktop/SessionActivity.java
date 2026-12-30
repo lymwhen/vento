@@ -122,7 +122,6 @@ public final class SessionActivity extends Activity
     private final Dialogs.Tracker dialogs = new Dialogs.Tracker();
     private PromptDialogs prompts;
     private NativeInputPanel nativeInput;
-    private final NativeInputPanel.State nativeInputState = new NativeInputPanel.State();
 
     /**
      * The input preferences the view's config was built from, so that returning
@@ -994,7 +993,7 @@ public final class SessionActivity extends Activity
                     view.restoreInputFocus();
                 }
             }
-        }, nativeInputState);
+        }, session == null ? null : session.key());
     }
 
     private void onNativeInputConfirmed(String text) {

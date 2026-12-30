@@ -464,26 +464,22 @@ final class KeyIcons {
     /** Four outlined arrows from the centre: the fixed pan origin. */
     private static Path origin() {
         final Path p = new Path();
-        p.moveTo(0.50f, 0.16f);
-        p.lineTo(0.50f, 0.84f);
-        p.moveTo(0.50f, 0.16f);
-        p.lineTo(0.36f, 0.30f);
-        p.moveTo(0.50f, 0.16f);
-        p.lineTo(0.64f, 0.30f);
-        p.moveTo(0.50f, 0.84f);
-        p.lineTo(0.36f, 0.70f);
-        p.moveTo(0.50f, 0.84f);
-        p.lineTo(0.64f, 0.70f);
-        p.moveTo(0.16f, 0.50f);
-        p.lineTo(0.84f, 0.50f);
-        p.moveTo(0.16f, 0.50f);
-        p.lineTo(0.30f, 0.36f);
-        p.moveTo(0.16f, 0.50f);
-        p.lineTo(0.30f, 0.64f);
-        p.moveTo(0.84f, 0.50f);
-        p.lineTo(0.70f, 0.36f);
-        p.moveTo(0.84f, 0.50f);
-        p.lineTo(0.70f, 0.64f);
+        p.moveTo(0.50f, 0.10f);
+        p.lineTo(0.50f, 0.90f);
+        p.moveTo(0.10f, 0.50f);
+        p.lineTo(0.90f, 0.50f);
+        p.moveTo(0.34f, 0.26f);
+        p.lineTo(0.50f, 0.10f);
+        p.lineTo(0.66f, 0.26f);
+        p.moveTo(0.34f, 0.74f);
+        p.lineTo(0.50f, 0.90f);
+        p.lineTo(0.66f, 0.74f);
+        p.moveTo(0.26f, 0.34f);
+        p.lineTo(0.10f, 0.50f);
+        p.lineTo(0.26f, 0.66f);
+        p.moveTo(0.74f, 0.34f);
+        p.lineTo(0.90f, 0.50f);
+        p.lineTo(0.74f, 0.66f);
         return p;
     }
 

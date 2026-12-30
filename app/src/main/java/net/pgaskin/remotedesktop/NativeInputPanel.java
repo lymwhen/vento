@@ -4,6 +4,8 @@
 package net.pgaskin.remotedesktop;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
@@ -37,9 +39,9 @@ import com.google.android.material.textfield.TextInputEditText;
  *
  * <p>The card can be dragged by its header and resized from its bottom-right
  * corner, so a floating IME, which does not report an inset, cannot keep it
- * covered. Position and size are remembered only for this activity's session;
- * the default avoids the IME: top-centred when no docked IME inset is present,
- * otherwise bottom-centred above it.
+ * covered. Position and size are saved per session key, so reconnecting to the
+ * same target restores the last panel. The default avoids the IME: top-centred
+ * when no docked IME inset is present, otherwise bottom-centred above it.
  */
 final class NativeInputPanel {
 
@@ -51,8 +53,8 @@ final class NativeInputPanel {
         void nativeInputDismissed();
     }
 
-    /** Position and size remembered for the lifetime of the session. */
-    static final class State {
+    /** Position and size remembered for one session target. */
+    private static final class State {
         boolean positioned;
         float xFraction;
         float yFraction;
@@ -60,18 +62,22 @@ final class NativeInputPanel {
         float heightDp;
     }
 
+    private static final String PREFS = "native_input";
     private static final int MAX_WIDTH_DP = 560;
-    private static final int DEFAULT_HEIGHT_DP = 164;
+    private static final int DEFAULT_HEIGHT_DP = 124;
     private static final int MIN_WIDTH_DP = 260;
-    private static final int MIN_HEIGHT_DP = 144;
     private static final int SIDE_MARGIN_DP = 12;
     private static final int VERTICAL_MARGIN_DP = 8;
 
     private final Activity activity;
     private final Host host;
     private final State state;
+    private final String sessionKey;
     private final ViewGroup root;
     private final View overlay;
+    private final View content;
+    private final View header;
+    private final View inputLayout;
     private final MaterialCardView card;
     private final TextInputEditText field;
     private final MaterialButton confirm;
@@ -83,28 +89,31 @@ final class NativeInputPanel {
     private boolean dockedImeSeen;
     private int cardLeft, cardTop, cardWidth, cardHeight;
 
-    static NativeInputPanel show(Activity activity, Host host, State state) {
+    static NativeInputPanel show(Activity activity, Host host, String sessionKey) {
         final NativeInputPanel panel = new NativeInputPanel(activity, host,
-                state == null ? new State() : state);
+                load(activity, sessionKey), sessionKey);
         panel.open();
         return panel;
     }
 
-    private NativeInputPanel(Activity activity, Host host, State state) {
+    private NativeInputPanel(Activity activity, Host host, State state, String sessionKey) {
         this.activity = activity;
         this.host = host;
         this.state = state;
+        this.sessionKey = sessionKey;
         density = activity.getResources().getDisplayMetrics().density;
         touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
         root = activity.findViewById(android.R.id.content);
         overlay = LayoutInflater.from(activity)
                 .inflate(R.layout.panel_native_input, root, false);
+        content = overlay.findViewById(R.id.native_input_content);
+        header = overlay.findViewById(R.id.native_input_header);
+        inputLayout = overlay.findViewById(R.id.native_input_field);
         card = overlay.findViewById(R.id.native_input_card);
         field = overlay.findViewById(R.id.native_input_text);
         confirm = overlay.findViewById(R.id.native_input_confirm);
         final View cancel = overlay.findViewById(R.id.native_input_cancel);
         final View drag = overlay.findViewById(R.id.native_input_drag);
-        final View title = overlay.findViewById(R.id.native_input_title);
         final View resize = overlay.findViewById(R.id.native_input_resize);
 
         cardParams = (FrameLayout.LayoutParams) card.getLayoutParams();
@@ -150,8 +159,40 @@ final class NativeInputPanel {
         });
         overlay.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> applyGeometry());
         installDrag(drag);
-        installDrag(title);
+        installDrag(header);
         installResize(resize);
+    }
+
+    private static State load(Context ctx, String sessionKey) {
+        final State s = new State();
+        if (sessionKey == null || sessionKey.isEmpty()) {
+            return s;
+        }
+        final SharedPreferences p = ctx.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        final String prefix = sessionKey + ".";
+        s.positioned = p.getBoolean(prefix + "positioned", false);
+        s.xFraction = p.getFloat(prefix + "x", 0f);
+        s.yFraction = p.getFloat(prefix + "y", 0f);
+        s.widthDp = p.getFloat(prefix + "w", 0f);
+        s.heightDp = p.getFloat(prefix + "h", 0f);
+        return s;
+    }
+
+    private void persist() {
+        if (sessionKey == null || sessionKey.isEmpty()) {
+            return;
+        }
+        final SharedPreferences p = activity.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        final String prefix = sessionKey + ".";
+        p.edit()
+                .putBoolean(prefix + "positioned", state.positioned)
+                .putFloat(prefix + "x", state.xFraction)
+                .putFloat(prefix + "y", state.yFraction)
+                .putFloat(prefix + "w", state.widthDp)
+                .putFloat(prefix + "h", state.heightDp)
+                .apply();
     }
 
     private void open() {
@@ -188,6 +229,18 @@ final class NativeInputPanel {
         return Math.max(0, overlay.getHeight() - overlay.getPaddingTop() - overlay.getPaddingBottom());
     }
 
+    /**
+     * The smallest card that still shows the header and one full line of the
+     * outlined field, including its border and vertical padding.
+     */
+    private int minCardHeight() {
+        final int headerH = header.getHeight() > 0 ? header.getHeight() : dp(32);
+        final int fieldPad = field.getTotalPaddingTop() + field.getTotalPaddingBottom();
+        final int fieldH = Math.max(field.getLineHeight() + fieldPad, dp(56)) + dp(6);
+        final int marginTop = ((ViewGroup.MarginLayoutParams) inputLayout.getLayoutParams()).topMargin;
+        return content.getPaddingTop() + headerH + marginTop + fieldH + content.getPaddingBottom();
+    }
+
     private void applyGeometry() {
         if (overlay.getWidth() <= 0 || overlay.getHeight() <= 0) {
             return;
@@ -198,7 +251,7 @@ final class NativeInputPanel {
             return;
         }
         final int minW = Math.min(dp(MIN_WIDTH_DP), contentW);
-        final int minH = Math.min(dp(MIN_HEIGHT_DP), contentH);
+        final int minH = Math.min(contentH, minCardHeight());
         final int w;
         if (state.widthDp > 0f) {
             w = clamp(Math.round(state.widthDp * density), minW, contentW);
@@ -266,6 +319,7 @@ final class NativeInputPanel {
                     case MotionEvent.ACTION_CANCEL:
                         if (dragging) {
                             rememberPosition();
+                            persist();
                         }
                         dragging = false;
                         return true;
@@ -319,6 +373,7 @@ final class NativeInputPanel {
                     case MotionEvent.ACTION_CANCEL:
                         if (resizing) {
                             rememberSizeAndPosition();
+                            persist();
                         }
                         resizing = false;
                         return true;
@@ -334,7 +389,7 @@ final class NativeInputPanel {
         final int contentW = contentWidth();
         final int contentH = contentHeight();
         final int minW = Math.min(dp(MIN_WIDTH_DP), contentW);
-        final int minH = Math.min(dp(MIN_HEIGHT_DP), contentH);
+        final int minH = Math.min(contentH, minCardHeight());
         final int maxW = Math.max(minW, contentW - startLeft);
         final int maxH = Math.max(minH, contentH - startTop);
         final int w = clamp(startW + Math.round(dx), minW, maxW);
@@ -397,7 +452,11 @@ final class NativeInputPanel {
     }
 
     private void hide() {
+        if (!showing) {
+            return;
+        }
         showing = false;
+        persist();
         if (overlay.getParent() instanceof ViewGroup parent) {
             parent.removeView(overlay);
         }
