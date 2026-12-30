@@ -471,7 +471,7 @@ final class ConnectionEditorPanel {
         // value.
         final Map<String, String> defaults = Options.inherited(activity, backendId);
         final List<BackendOption> connectionOptions = new ArrayList<>(
-                Backends.options(backendId).stream()
+                OptionText.localize(activity, Backends.options(backendId)).stream()
                         .filter(o -> o.scope() != BackendOption.Scope.GLOBAL)
                         .filter(o -> !"DesktopSize".equals(o.key()))
                         .map(o -> o.scope() == BackendOption.Scope.LAYERED

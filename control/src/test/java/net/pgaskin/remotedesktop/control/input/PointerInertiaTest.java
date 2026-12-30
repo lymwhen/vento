@@ -14,7 +14,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Flick momentum: the 50 ms arming delay, the decay, and the stop threshold. */
+/** Flick momentum: the arming delay, the decay, and the stop threshold. */
 public class PointerInertiaTest {
 
     private static final class Sink implements MouseSink {
@@ -43,17 +43,17 @@ public class PointerInertiaTest {
     public void glideStartsAfterTheDelayAndDecays() {
         flickRight();
 
-        clock.advance(49);
+        clock.advance(cfg.inertiaStartDelayMs - 1);
         assertEquals("nothing until the arming delay is up", 0, out.moves.size());
 
         clock.advance(1 + cfg.inertiaTickMs);
         assertEquals(1, out.moves.size());
-        // speed = |dx[0] + dx[1]| * 25 / (t2 - t0) = 20 * 25 / 20
-        assertEquals(25.0f, out.moves.get(0)[0], 1e-3);
+        // speed = |dx[0] + dx[1]| * scale / (t2 - t0) = 20 * scale / 20
+        assertEquals(cfg.inertiaSpeedScale, out.moves.get(0)[0], 1e-3);
         assertEquals(0.0f, out.moves.get(0)[1], 1e-3);
 
         clock.advance(cfg.inertiaTickMs);
-        assertEquals(25.0 * cfg.inertiaDecay, out.moves.get(1)[0], 1e-3);
+        assertEquals(cfg.inertiaSpeedScale * cfg.inertiaDecay, out.moves.get(1)[0], 1e-3);
     }
 
     @Test
@@ -112,7 +112,7 @@ public class PointerInertiaTest {
         inertia.flick();
         clock.advance(60);
         assertEquals(0.0f, out.moves.get(0)[0], 1e-3);
-        assertEquals(-25.0f, out.moves.get(0)[1], 1e-3);
+        assertEquals(-cfg.inertiaSpeedScale, out.moves.get(0)[1], 1e-3);
     }
 
     /** A flick with fewer than three samples cannot start a glide. */

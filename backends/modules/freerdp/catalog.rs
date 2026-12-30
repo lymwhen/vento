@@ -188,26 +188,6 @@ pub static OPTIONS: &[Spec] = &[
         "ResolutionFixed",
         &["custom"],
     ),
-    // vento: one row, two effects. The desktop's shape is decided here (the crate
-    // turns the size it passes on, and the C reads the orientation back off the
-    // result), and the phone's screen is held to the same shape by
-    // `SessionOrientation`, which reads this same key off the connection's options.
-    // It is a backend row rather than an app one so that there is a single setting
-    // to answer for a desktop that came out sideways.
-    choices(
-        "Orientation",
-        "Screen orientation",
-        Some(
-            "Lock the screen to this orientation and ask the server for a desktop in the same shape.",
-        ),
-        "landscape",
-        Scope::Connection,
-        false,
-        &[
-            choice("landscape", "Landscape"),
-            choice("portrait", "Portrait"),
-        ],
-    ),
     when(
         choices(
             "Scale",
@@ -229,6 +209,26 @@ pub static OPTIONS: &[Spec] = &[
         ),
         "ResolutionMode",
         &["proportional", "fixed"],
+    ),
+    // vento: one row, two effects. The desktop's shape is decided here (the crate
+    // turns the size it passes on, and the C reads the orientation back off the
+    // result), and the phone's screen is held to the same shape by
+    // `SessionOrientation`, which reads this same key off the connection's options.
+    // It is a backend row rather than an app one so that there is a single setting
+    // to answer for a desktop that came out sideways.
+    choices(
+        "Orientation",
+        "Screen orientation",
+        Some(
+            "Lock the screen to this orientation and ask the server for a desktop in the same shape.",
+        ),
+        "landscape",
+        Scope::Connection,
+        false,
+        &[
+            choice("landscape", "Landscape"),
+            choice("portrait", "Portrait"),
+        ],
     ),
     choices(
         "Monitors",
@@ -319,10 +319,10 @@ mod tests {
                 "ResolutionFixed",
                 "ResolutionFixedLong",
                 "ResolutionFixedShort",
+                "Scale",
                 // The orientation key is also what the app reads to lock its own
                 // screen (SessionOrientation).
                 "Orientation",
-                "Scale",
                 "Monitors",
                 "Graphics",
                 "Experience",

@@ -34,7 +34,7 @@ public final class Joystick implements TouchRouter.Claim {
                     return m;
                 }
             }
-            return JOYSTICK;
+            return ORIGIN;
         }
 
         public String value() {

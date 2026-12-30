@@ -206,7 +206,8 @@ final class ConnectionPanel {
         });
 
         backendName = Backends.name(backendId);
-        live = Backends.options(backendId).stream().filter(BackendOption::live).collect(Collectors.toList());
+        live = OptionText.localize(activity, Backends.options(backendId)).stream()
+                .filter(BackendOption::live).collect(Collectors.toList());
         // What the session was opened with, rather than what the record says:
         // the two differ once the record has been edited since, and a session
         // opened by address has no record.
@@ -644,7 +645,7 @@ final class ConnectionPanel {
         for (ConnectionFact f : rows) {
             final ViewGroup into = f.diagnostic() ? diagnostics : facts;
             final View row = inf.inflate(R.layout.item_fact, into, false);
-            ((TextView) row.findViewById(R.id.label)).setText(f.label());
+            ((TextView) row.findViewById(R.id.label)).setText(factLabel(f));
             final TextView value = row.findViewById(R.id.value);
             value.setText(display(f));
             into.addView(row);
@@ -659,6 +660,22 @@ final class ConnectionPanel {
         RowGroups.apply(diagnostics);
         facts.setVisibility(plain == 0 ? View.GONE : View.VISIBLE);
         diagnostics.setVisibility(diags == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private String factLabel(ConnectionFact f) {
+        final int res = switch (f.field()) {
+            case CONNECTION -> R.string.fact_connection;
+            case SECURITY -> R.string.fact_security;
+            case PROTOCOL -> R.string.fact_protocol;
+            case ENCODING -> R.string.fact_encoding;
+            case LINE_SPEED -> R.string.fact_line_speed;
+            case DATA -> R.string.fact_data;
+            case SERVER_PIXELS -> R.string.fact_server_pixels;
+            case VIEWER_PIXELS -> R.string.fact_viewer_pixels;
+            case OTHER -> "Sound".equals(f.label()) ? R.string.fact_sound : 0;
+            case DESKTOP_NAME -> 0;
+        };
+        return res != 0 ? activity.getString(res) : f.label();
     }
 
     /**

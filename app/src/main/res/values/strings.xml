@@ -379,4 +379,103 @@
 
     <!-- a session started by another app or adb with an address, while that is not allowed -->
     <string name="session_external_launch_off">Ignoring connection request from external app.</string>
+
+    <!-- input tunables (InputSettings) -->
+    <string name="input_natural_scrolling">Natural scrolling</string>
+    <string name="input_natural_scrolling_summary">Invert the scroll direction of the mouse wheel.</string>
+    <string name="input_recentre_cursor_on_zoom">Recenter cursor when zooming</string>
+    <string name="input_recentre_cursor_on_zoom_summary">Move the cursor to the center of the view when the zoom changes.</string>
+    <string name="input_pan_margin_insets">Pan margin (display)</string>
+    <string name="input_pan_margin_insets_summary">Additional panning space so the edges stay away from the rounded corners, camera cutout, and system bars.</string>
+    <string name="input_pan_margin_px">Pan margin (px)</string>
+    <string name="input_pan_margin_px_summary">Additional panning space to add to desktop edges, whether or not anything is over them.</string>
+    <string name="input_keyboard_haptics">Extension keyboard haptics</string>
+    <string name="input_keyboard_haptics_summary">Vibrate when pressing extension keyboard keys.</string>
+    <string name="input_mouse_capture">Capture physical mouse</string>
+    <string name="input_mouse_capture_summary">Capture the pointer while connected to send relative motion instead of using the local cursor.</string>
+    <string name="input_mouse_speed">Physical mouse speed</string>
+    <string name="input_mouse_speed_summary">Multiplier for captured mouse motion.</string>
+    <string name="input_mouse_wheel_step">Physical mouse wheel step</string>
+    <string name="input_mouse_wheel_step_summary">Wheel detents per scroll event sent. Increase for high-resolution wheels.</string>
+    <string name="input_tp_pointer_speed">Touchpad pointer speed</string>
+    <string name="input_tp_pointer_speed_summary">Multiplier for touchpad pointer movement (0.25 to 3.00).</string>
+    <string name="input_tp_scroll_speed">Touchpad scroll speed</string>
+    <string name="input_tp_scroll_speed_summary">Multiplier for two-finger touchpad scrolling (0.25 to 3.00).</string>
+    <string name="input_tp_natural_scroll">Touchpad natural scrolling</string>
+    <string name="input_tp_natural_scroll_summary">Invert the two-finger scroll direction on the touchpad.</string>
+    <string name="input_tp_pointer_acceleration">Touchpad pointer acceleration</string>
+    <string name="input_tp_pointer_acceleration_summary">Scale touchpad pointer movement with speed.</string>
+    <string name="input_tp_inertial_scroll">Touchpad inertial scrolling</string>
+    <string name="input_tp_inertial_scroll_summary">Keep scrolling briefly after a two-finger flick.</string>
+    <string name="input_joystick_speed">Joystick speed</string>
+    <string name="input_joystick_speed_summary">Multiplier for the on-screen joystick pan speed (0.25 to 3.00).</string>
+
+    <!-- backend option labels, summaries and choices (OptionText) -->
+    <string name="opt_nla">NLA</string>
+    <string name="opt_nla_summary">Network Level Authentication authenticates using CredSSP before the session starts rather than using the server-side login screen.</string>
+    <string name="opt_nla_prefer">If supported by the server</string>
+    <string name="opt_nla_require">Required</string>
+    <string name="opt_nla_off">Never</string>
+    <string name="opt_legacy_tls">Legacy TLS</string>
+    <string name="opt_legacy_tls_summary">Allow TLS 1.0 and 1.1 and their weaker keys, for a server that has nothing newer, such as Windows 7 or Server 2008 R2 without updates.</string>
+    <string name="opt_desktop_size">Desktop size</string>
+    <string name="opt_desktop_size_summary">Preferred screen resolution.</string>
+    <string name="opt_resolution_mode">Resolution mode</string>
+    <string name="opt_resolution_mode_summary">Automatic computes the resolution and Windows scale from this screen; proportional picks the short side; fixed uses the selected resolution.</string>
+    <string name="opt_resolution_short">Short side</string>
+    <string name="opt_resolution_short_summary">Short side of the remote desktop. The long side follows this screen\'s aspect ratio.</string>
+    <string name="opt_resolution_short_custom">Custom short side</string>
+    <string name="opt_resolution_short_custom_summary">Short side in pixels, 200 to 4096.</string>
+    <string name="opt_resolution_fixed">Fixed resolution</string>
+    <string name="opt_resolution_fixed_summary">Long side × short side. The phone\'s orientation decides which one is the width.</string>
+    <string name="opt_resolution_fixed_long">Custom long side</string>
+    <string name="opt_resolution_fixed_long_summary">Long side in pixels, 200 to 4096.</string>
+    <string name="opt_resolution_fixed_short">Custom short side</string>
+    <string name="opt_resolution_fixed_short_summary">Short side in pixels, 200 to 4096.</string>
+    <string name="opt_scale">Display scale</string>
+    <string name="opt_scale_summary">Supported on Windows 8.1 and later.</string>
+    <string name="opt_orientation">Screen orientation</string>
+    <string name="opt_orientation_summary">Lock the screen to this orientation and ask the server for a desktop in the same shape.</string>
+    <string name="opt_monitors">Monitors</string>
+    <string name="opt_monitors_summary">Simulate multiple monitors.</string>
+    <string name="opt_graphics">Graphics</string>
+    <string name="opt_graphics_summary">EGFX is the newest and most advanced codec, RemoteFX is older, and Bitmap sends raw images.</string>
+    <string name="opt_experience">Visual effects</string>
+    <string name="opt_experience_summary">Controls the amount of animation and visual effects, if supported by the server.</string>
+    <string name="opt_sound">Sound</string>
+    <string name="opt_sound_summary">Controls where sound is played, if supported by the server.</string>
+    <string name="opt_compression">Compression</string>
+    <string name="opt_compression_summary">Enable connection-level compression. Uses less bandwidth, but more CPU.</string>
+    <string name="opt_view_only">View only</string>
+    <string name="opt_view_only_summary">Do not send input or clipboard events.</string>
+    <string name="opt_automatic">Automatic</string>
+    <string name="opt_proportional">Proportional</string>
+    <string name="opt_fixed">Fixed</string>
+    <string name="opt_custom">Custom</string>
+    <string name="opt_landscape">Landscape</string>
+    <string name="opt_portrait">Portrait</string>
+    <string name="opt_monitors_one">One</string>
+    <string name="opt_monitors_two">Two</string>
+    <string name="opt_monitors_three">Three</string>
+    <string name="opt_graphics_gfx">EGFX</string>
+    <string name="opt_graphics_gfx_novideo">EGFX, no video</string>
+    <string name="opt_graphics_rfx">RemoteFX</string>
+    <string name="opt_graphics_bitmap">Bitmap</string>
+    <string name="opt_experience_full">Full</string>
+    <string name="opt_experience_balanced">Balanced</string>
+    <string name="opt_experience_plain">Limited</string>
+    <string name="opt_sound_off">Off</string>
+    <string name="opt_sound_local">This phone</string>
+    <string name="opt_sound_remote">The remote machine</string>
+
+    <!-- connection panel fact labels -->
+    <string name="fact_connection">Connection</string>
+    <string name="fact_security">Security</string>
+    <string name="fact_protocol">Protocol</string>
+    <string name="fact_encoding">Encoding</string>
+    <string name="fact_line_speed">Line speed</string>
+    <string name="fact_data">Transferred</string>
+    <string name="fact_server_pixels">Server pixels</string>
+    <string name="fact_viewer_pixels">Viewer pixels</string>
+    <string name="fact_sound">Sound</string>
 </resources>

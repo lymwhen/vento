@@ -89,17 +89,11 @@ public final class GestureRecognizer implements TouchRouter.Listener {
     private TapRegions regions;
     private RegionSink regionSink;
 
-    /** Local viewport pan for TP's pointer-near-edge follow. */
-    public interface PanSink {
-        void panBy(float screenDx, float screenDy);
-    }
-
     // --- bump scroll -------------------------------------------------------
     private boolean bumpArmed;
     private boolean externalHold;
     private float bumpDx, bumpDy;
     private boolean bumpRunning;
-    private PanSink panSink;
     private final Runnable bumpTask = new Runnable() {
         @Override
         public void run() {
@@ -112,11 +106,7 @@ public final class GestureRecognizer implements TouchRouter.Listener {
                 stopBumpScroll();
                 return;
             }
-            if (panSink != null) {
-                panSink.panBy(bumpDx, bumpDy);
-            } else {
-                sink.mouseMove(bumpDx, bumpDy);
-            }
+            sink.mouseMove(bumpDx, bumpDy);
             handler.postDelayed(this, cfg.bumpPeriodMs);
         }
     };
@@ -135,10 +125,6 @@ public final class GestureRecognizer implements TouchRouter.Listener {
         this.handler = scheduler;
         this.accel = new PointerAccel(cfg, sink);
         this.inertia = new PointerInertia(cfg, sink, scheduler);
-    }
-
-    public void setPanSink(PanSink p) {
-        panSink = p;
     }
 
     /** Stop the edge-follow timer, e.g. when the joystick takes over the viewport. */
@@ -531,11 +517,7 @@ public final class GestureRecognizer implements TouchRouter.Listener {
             stopBumpScroll();
             return;
         }
-        if (panSink != null) {
-            panSink.panBy(bumpDx, bumpDy);
-        } else {
-            sink.mouseMove(bumpDx, bumpDy);
-        }
+        sink.mouseMove(bumpDx, bumpDy);
         if (!bumpRunning) {
             bumpRunning = true;
             handler.postDelayed(bumpTask, cfg.bumpPeriodMs);

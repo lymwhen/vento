@@ -313,26 +313,28 @@ final class OptionScreen {
         final Context ctx = group.getContext();
         for (InputSettings.Tunable t : tunables) {
             final String def = t.read().apply(defaults);
+            final String label = ctx.getString(t.labelRes());
+            final String summary = ctx.getString(t.summaryRes());
             final Preference p;
             if (t.kind() == InputSettings.Kind.BOOL) {
                 final SwitchPreferenceCompat s = new SwitchPreferenceCompat(ctx);
                 s.setDefaultValue(Boolean.parseBoolean(def));
-                s.setSummary(t.summary());
+                s.setSummary(summary);
                 p = s;
             } else {
                 final EditTextPreference e = new EditTextPreference(ctx);
                 e.setDefaultValue(def);
-                e.setDialogTitle(t.label());
-                e.setDialogMessage(t.summary());
+                e.setDialogTitle(label);
+                e.setDialogMessage(summary);
                 e.setOnBindEditTextListener(box ->
                         box.setInputType(InputType.TYPE_CLASS_NUMBER
                                 | InputType.TYPE_NUMBER_FLAG_DECIMAL));
                 e.setSummaryProvider(pref -> withNote(
-                        ((EditTextPreference) pref).getText(), t.summary()));
+                        ((EditTextPreference) pref).getText(), summary));
                 p = e;
             }
             p.setKey(t.key());
-            p.setTitle(t.label());
+            p.setTitle(label);
             p.setIconSpaceReserved(false);
             p.setSingleLineTitle(false);
             group.addPreference(p);

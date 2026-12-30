@@ -362,6 +362,42 @@ public final class Viewport {
         centreOn(focusX - screenDx / scale, focusY - screenDy / scale);
     }
 
+    /**
+     * Keep a desktop point inside the content rect, less a band on each edge,
+     * moving the picture only when it would leave that safe area. Inside the
+     * band the point moves on its own; at the band the picture slides just
+     * enough to keep it there, and the clamp stops that at the desktop's edge.
+     *
+     * <p>This is the touchpad's edge-follow: the pointer is not pinned to the
+     * centre of the window, so it moves across the visible picture first and
+     * only pans the view when it nears an edge.
+     */
+    public void keepVisible(float dx, float dy, float marginX, float marginY) {
+        final int cw = contentWidth(), ch = contentHeight();
+        if (cw <= 0 || ch <= 0) {
+            return;
+        }
+        final float sx = toScreenX(dx), sy = toScreenY(dy);
+        final float mx = clamp(marginX, 0, cw / 2.0f);
+        final float my = clamp(marginY, 0, ch / 2.0f);
+        float shiftX = 0, shiftY = 0;
+        final float left = insetL + mx, right = insetL + cw - mx;
+        if (sx < left) {
+            shiftX = left - sx;
+        } else if (sx > right) {
+            shiftX = right - sx;
+        }
+        final float top = insetT + my, bottom = insetT + ch - my;
+        if (sy < top) {
+            shiftY = top - sy;
+        } else if (sy > bottom) {
+            shiftY = bottom - sy;
+        }
+        if (shiftX != 0 || shiftY != 0) {
+            panBy(shiftX, shiftY);
+        }
+    }
+
     // ---- the zoom-button ladder (ScaleManager.z / A / B) ------------------
 
     /**

@@ -62,12 +62,23 @@ public class CursorControllerTest {
     }
 
     @Test
-    public void theCursorStaysAtTheViewportCentreWhileTheDesktopSlides() {
+    public void theCursorMovesAcrossThePictureBeforeTheDesktopSlides() {
         final float ox = viewport.originX();
         cursor.mouseMove(100, 0);
         assertEquals(FB_W / 2f + 100, cursor.x(), 1e-3);
-        assertEquals("still dead centre", VIEW_W / 2f, cursor.screenX(), 1e-3);
-        assertEquals("because the desktop moved instead", ox - 100, viewport.originX(), 1e-3);
+        assertEquals("the pointer moved on its own", VIEW_W / 2f + 100, cursor.screenX(), 1e-3);
+        assertEquals("and the desktop stayed put", ox, viewport.originX(), 1e-3);
+    }
+
+    @Test
+    public void theDesktopFollowsOnceTheCursorNearsTheEdge() {
+        final float ox = viewport.originX();
+        cursor.mouseMove(400, 0);
+        final float margin = VIEW_W * cfg.edgePanFraction;
+        assertEquals("the pointer stops at the edge band", VIEW_W - margin,
+                cursor.screenX(), 1e-3);
+        assertEquals("and the picture slides by the rest",
+                ox - (400 - (VIEW_W - margin - VIEW_W / 2f)), viewport.originX(), 1e-3);
     }
 
     @Test
@@ -236,7 +247,7 @@ public class CursorControllerTest {
      * of the desktop; see {@link CursorController#setInsets}.
      */
     @Test
-    public void insetsMoveTheCursorAndLeaveTheDesktopStill() {
+    public void insetsLeaveThePointerAndDesktopStillWhenItStaysVisible() {
         final float ox = viewport.originX(), oy = viewport.originY();
         final float x = cursor.x(), y = cursor.y();
         out.events.clear();
@@ -245,16 +256,11 @@ public class CursorControllerTest {
 
         assertEquals("the desktop has not moved", ox, viewport.originX(), 1e-3);
         assertEquals(oy, viewport.originY(), 1e-3);
-        assertEquals("the cursor is at the new centre",
-                viewport.centreScreenX(), cursor.screenX(), 1e-3);
-        assertEquals(viewport.centreScreenY(), cursor.screenY(), 1e-3);
-        // Half the inset, in desktop pixels, which is scale 1 here.
-        assertEquals(x - 80, cursor.x(), 1e-3);
-        assertEquals(y - 120, cursor.y(), 1e-3);
+        assertEquals("nor the pointer", x, cursor.x(), 1e-3);
+        assertEquals(y, cursor.y(), 1e-3);
 
         clock.advance(32);
-        assertEquals("and the far end was told where the pointer went",
-                1, out.events.size());
+        assertEquals("and nothing new was sent", 0, out.events.size());
     }
 
     /** Removing the insets puts the cursor back, and the desktop stays put. */

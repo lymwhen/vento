@@ -1,0 +1,440 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-FileCopyrightText: 2026 Patrick Gaskin
+    SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">ToRDP</string>
+    <string name="nav_back">返回</string>
+
+    <!-- home -->
+    <string name="home_empty_title">暂无连接</string>
+    <string name="home_empty">点击 + 按钮添加连接。</string>
+    <string name="home_add">添加连接</string>
+    <string name="home_settings">设置</string>
+    <string name="home_search">搜索</string>
+    <string name="home_no_matches_title">没有匹配的连接</string>
+    <string name="home_no_matches">请尝试其他名称、地址、端口或用户名。</string>
+    <string name="home_view_list">列表视图</string>
+    <string name="home_view_grid">网格视图</string>
+    <string name="home_delete">删除</string>
+    <string name="home_pin">固定</string>
+    <string name="home_unpin">取消固定</string>
+    <string name="home_pinned">已固定</string>
+    <string name="home_reorder">调整固定顺序</string>
+    <string name="home_reorder_drag">拖动以重新排序</string>
+    <string name="home_reorder_up">上移</string>
+    <string name="home_reorder_down">下移</string>
+    <string name="home_connected">已连接</string>
+    <string name="home_delete_title">删除 %1$s？</string>
+    <string name="home_delete_message">该连接、已保存的凭据和预览图将被永久删除。</string>
+
+    <!-- launcher shortcuts -->
+    <string name="shortcut_label">%1$s (%2$s)</string>
+    <string name="shortcut_deleted">此连接已不存在。</string>
+
+    <!-- plugins -->
+    <string name="plugin_needs_setup">%1$s 后端需要额外设置。</string>
+    <string name="plugin_incompatible">此插件不适用于当前版本的应用。</string>
+    <string name="plugin_failed">此插件未能加载。</string>
+    <string name="plugin_restart_title">插件已更改</string>
+    <string name="plugin_restart">重启应用以使用此手机上安装的插件。</string>
+    <string name="plugin_restart_action">重启</string>
+    <string name="plugin_restart_confirm">断开连接并重启？</string>
+    <string name="plugin_restart_sessions">重启应用将断开所有会话。</string>
+    <string name="plugin_set_up">设置</string>
+    <string name="plugin_uninstall">卸载</string>
+    <string name="plugin_update">更新</string>
+
+    <!-- editor -->
+    <string name="editor_new">新建连接</string>
+    <string name="editor_edit">编辑连接</string>
+    <string name="editor_name">名称</string>
+    <string name="editor_address">地址（主机[:端口]）</string>
+    <string name="editor_credentials_clear">清除已保存的凭据</string>
+    <string name="editor_credentials_saved">已保存的密码由硬件支持的密钥库通过 AES-256-GCM 加密。</string>
+    <string name="editor_credentials_none">连接时将提示输入凭据。</string>
+    <string name="editor_credentials_title">清除已保存的凭据？</string>
+    <string name="editor_credentials_message">已保存的用户名和/或密码将被删除。</string>
+    <string name="editor_credentials_confirm">清除</string>
+    <string name="editor_backend">协议</string>
+    <string name="editor_options">选项</string>
+    <string name="editor_option_default">应用默认：%1$s</string>
+    <string name="editor_option_on">开</string>
+    <string name="editor_option_off">关</string>
+    <string name="editor_home_screen">添加到主屏幕</string>
+    <string name="editor_copy">复制连接</string>
+    <string name="editor_copy_name">%1$s 副本</string>
+    <string name="editor_home_screen_failed">默认启动器不支持快捷方式。</string>
+    <string name="editor_save">保存</string>
+    <string name="editor_discard">放弃</string>
+    <string name="editor_keep_editing">继续编辑</string>
+    <string name="editor_keep_title">保存更改？</string>
+    <string name="editor_keep_message">此连接有未保存的更改。</string>
+    <string name="editor_discard_title">放弃此连接？</string>
+    <string name="editor_address_required">地址为必填项。</string>
+    <string name="editor_resolution_range">请输入 200 到 4096 之间的数字。</string>
+    <string name="editor_resolution_order">长边必须不小于短边。</string>
+    <string name="editor_resolution_too_large">分辨率超过 4096 像素或 8,294,400 像素上限。</string>
+
+    <!-- settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_group_sessions">会话</string>
+    <string name="settings_group_backends">后端</string>
+    <string name="settings_group_app">应用</string>
+    <string name="settings_plugin">插件</string>
+    <string name="settings_backend_setup">未设置</string>
+    <string name="settings_general">通用</string>
+    <string name="settings_general_summary">键盘、剪贴板和控件。</string>
+    <string name="settings_input">触摸与指针</string>
+    <string name="settings_input_summary">加速、惯性和滚动。</string>
+    <string name="settings_licenses">许可</string>
+    <string name="settings_licenses_summary">许可与第三方库。</string>
+    <string name="settings_source">源代码</string>
+    <string name="settings_source_summary">github.com/lymwhen/tordp</string>
+    <string name="settings_version">版本</string>
+    <string name="settings_developer_on">您现在已成为开发者！</string>
+    <string name="settings_developer_already">无需操作，您已经是开发者。</string>
+    <plurals name="settings_developer_steps">
+        <item quantity="other">距离成为开发者还差 %1$d 步。</item>
+    </plurals>
+    <string name="settings_session_timeout">会话超时</string>
+    <string name="settings_session_timeout_summary">自动断开会话中无操作的连接。</string>
+    <string name="settings_session_timeout_never">永不</string>
+    <plurals name="duration_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <string name="settings_hud">调试叠加层</string>
+    <string name="settings_hud_summary">显示指针、视口、手势和渲染调试信息。</string>
+    <string name="settings_keep_awake">保持屏幕常亮</string>
+    <string name="settings_keep_awake_summary">连接期间禁用屏幕超时。</string>
+    <string name="settings_immersive">全屏</string>
+    <string name="settings_immersive_summary">连接期间隐藏系统栏。</string>
+    <string name="settings_private_ime">将桌面视为密码输入框</string>
+    <string name="settings_private_ime_summary">禁用输入法联想、自动纠错和学习功能。</string>
+    <string name="settings_modifier_resets_ime">按修饰键时重置输入法状态</string>
+    <string name="settings_modifier_resets_ime_summary">在扩展键盘上按 Ctrl、Alt 或 Shift 时返回输入法主界面。</string>
+    <string name="settings_clipboard_out">发送剪贴板</string>
+    <string name="settings_clipboard_out_summary">将本地复制的文本发送到远程计算机。</string>
+    <string name="settings_clipboard_in">接收剪贴板</string>
+    <string name="settings_clipboard_in_summary">用远程复制的文本更新本地剪贴板。</string>
+    <string name="settings_release_keys">失焦时释放按键</string>
+    <string name="settings_release_keys_summary">切换应用时释放本地按下的所有按键。</string>
+    <string name="settings_previews">保存桌面预览</string>
+    <string name="settings_previews_summary">在本地保存远程桌面的加密预览截图。禁用后将删除所有现有截图。</string>
+    <string name="settings_external_launch">允许外部应用启动连接</string>
+    <string name="settings_external_launch_summary">允许其他应用或 ADB 启动 SessionActivity。</string>
+    <string name="settings_connection_defaults">连接默认值</string>
+    <string name="settings_reset">重置</string>
+    <string name="settings_reset_summary">将以上所有值恢复为默认值。</string>
+    <string name="settings_reset_all">恢复默认设置</string>
+    <string name="settings_reset_all_summary">重置所有会话、后端和应用设置。不会影响已保存的连接。</string>
+    <string name="settings_reset_all_confirm">重置所有设置？</string>
+    <string name="settings_reset_all_do">重置</string>
+    <string name="settings_reset_all_done">设置已清除</string>
+    <string name="settings_delete">删除</string>
+    <string name="settings_clear">清除</string>
+    <string name="settings_forget">忘记</string>
+    <string name="settings_delete_connections">删除所有连接</string>
+    <string name="settings_delete_connections_summary">永久删除所有已保存的连接及其凭据和预览图。</string>
+    <string name="settings_delete_connections_confirm">删除所有连接？</string>
+    <plurals name="settings_delete_connections_done">
+        <item quantity="other">已删除 %1$d 个连接</item>
+    </plurals>
+    <string name="settings_forget_hosts">清除已知主机</string>
+    <string name="settings_forget_hosts_summary">忘记所有已接受的服务器证书。</string>
+    <string name="settings_forget_hosts_confirm">清除已知主机？</string>
+    <string name="settings_forget_hosts_done">已知主机已清除</string>
+    <string name="settings_clear_libraries">清除缓存的插件库</string>
+    <string name="settings_clear_libraries_summary">删除插件提供的本机库的缓存副本。</string>
+    <string name="settings_clear_libraries_confirm">清除缓存的插件库？</string>
+    <string name="settings_clear_libraries_done">缓存的插件库已清除</string>
+
+    <!-- import and export -->
+    <string name="settings_transfer">导入和导出</string>
+    <string name="settings_transfer_summary">备份/恢复设置和连接。</string>
+    <string name="transfer_export_connections">导出连接</string>
+    <string name="transfer_export_connections_summary">保存所有连接，可选择包含已保存的密码。</string>
+    <string name="transfer_export_connections_message">导出内容未加密。不包含受信任主机和桌面预览。</string>
+    <string name="transfer_export_passwords">包含已保存的密码</string>
+    <string name="transfer_export_settings">导出设置</string>
+    <string name="transfer_export_settings_summary">保存所有应用和后端设置。</string>
+    <string name="transfer_export">导出</string>
+    <string name="transfer_unlock_title">解锁设备以导出凭据</string>
+    <string name="transfer_unlock_message">未加密的导出内容将包含已保存的密码。</string>
+    <string name="transfer_import">导入</string>
+    <string name="transfer_import_summary">导入之前导出的文件。默认添加连接。</string>
+    <string name="transfer_import_apply">导入</string>
+    <string name="transfer_import_connections_title">导入连接</string>
+    <plurals name="transfer_import_connections_message">
+        <item quantity="other">此文件包含 %1$d 个连接。不支持的后端连接将被跳过。</item>
+    </plurals>
+    <string name="transfer_import_settings_title">导入设置</string>
+    <plurals name="transfer_import_settings_message">
+        <item quantity="other">此文件包含 %1$d 项设置。其他设置保持不变。</item>
+    </plurals>
+    <string name="transfer_import_replace">删除现有连接</string>
+    <string name="transfer_import_reset">先重置所有设置</string>
+    <plurals name="transfer_exported_connections">
+        <item quantity="other">已导出 %1$d 个连接</item>
+    </plurals>
+    <plurals name="transfer_exported_settings">
+        <item quantity="other">已导出 %1$d 项设置</item>
+    </plurals>
+    <plurals name="transfer_imported_connections">
+        <item quantity="other">已导入 %1$d / %2$d 个连接</item>
+    </plurals>
+    <plurals name="transfer_imported_settings">
+        <item quantity="other">已应用 %1$d / %2$d 项设置</item>
+    </plurals>
+    <string name="transfer_failed_title">错误</string>
+    <string name="transfer_bad_file">所选文件无效，或由更新版本的应用写入。</string>
+    <string name="transfer_write_failed">无法写入文件。</string>
+
+    <!-- session -->
+    <string name="session_no_backend">此构建不完整，未包含任何后端。</string>
+    <string name="session_no_such_backend">此构建不包含 %1$s 后端。请编辑连接并选择其他后端。</string>
+    <string name="session_no_address">缺少地址。请传入 --es address host[:port]。</string>
+    <string name="session_backend_setup">%1$s 需要先完成设置才能连接。</string>
+    <string name="session_connecting">正在连接…</string>
+    <string name="session_disconnected">已断开连接</string>
+    <string name="session_timed_out">在 %1$s 超时后关闭</string>
+    <string name="session_disconnect">断开连接</string>
+    <string name="session_disconnect_confirm">断开连接？</string>
+    <string name="session_new_window">新窗口</string>
+
+    <!-- the connection panel -->
+    <string name="panel_close">关闭</string>
+    <string name="panel_reconnect">重新连接</string>
+    <string name="panel_not_set">未设置</string>
+    <string name="panel_connected">已连接 · %1$s</string>
+    <string name="option_touch_mode">触摸模式</string>
+    <string name="option_touch_mode_summary">屏幕上的手指如何作用于远程桌面。</string>
+    <string name="touch_mode_touch">远端触摸（RDPEI）</string>
+    <string name="touch_mode_touchpad">触摸板（TP）</string>
+    <string name="settings_appearance_theme">主题</string>
+    <string name="settings_appearance_theme_summary">跟随系统，或强制浅色/深色。</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="settings_dynamic_color">动态颜色</string>
+    <string name="settings_dynamic_color_summary">在 Android 12 及更高版本上使用壁纸颜色。</string>
+    <string name="settings_defaults_resolution">默认分辨率模式</string>
+    <string name="settings_defaults_resolution_summary">创建新连接时使用。</string>
+    <string name="settings_defaults_resolution_short">默认短边</string>
+    <string name="settings_defaults_resolution_short_custom">自定义短边</string>
+    <string name="settings_defaults_resolution_fixed">默认固定分辨率</string>
+    <string name="settings_defaults_resolution_fixed_long">自定义长边</string>
+    <string name="settings_defaults_resolution_fixed_short">自定义短边</string>
+    <string name="settings_defaults_scale">默认 Windows 显示缩放</string>
+    <string name="settings_defaults_scale_summary">创建新连接时使用。</string>
+    <string name="settings_defaults_orientation">默认屏幕方向</string>
+    <string name="settings_defaults_orientation_summary">创建新连接时使用。</string>
+    <string name="settings_defaults_input_mode">默认输入模式</string>
+    <string name="settings_defaults_input_mode_summary">创建新连接时使用。</string>
+    <string name="settings_confirm_disconnect">断开前确认</string>
+    <string name="settings_confirm_disconnect_summary">从会话屏幕结束会话前询问。</string>
+    <string name="settings_reset_positions">重置工具栏位置</string>
+    <string name="settings_reset_positions_summary">将工具栏恢复到默认边缘和位置。</string>
+    <string name="settings_reset_positions_done">工具栏位置已重置</string>
+    <string name="settings_clear_passwords">清除已保存的密码</string>
+    <string name="settings_clear_passwords_summary">删除所有已保存的密码，保留连接和用户名。</string>
+    <string name="settings_clear_passwords_confirm">清除所有已保存的密码？</string>
+    <string name="settings_clear_passwords_done">已保存的密码已清除</string>
+    <string name="resolution_mode_auto">自动</string>
+    <string name="resolution_mode_proportional">等比</string>
+    <string name="resolution_mode_fixed">固定</string>
+    <string name="resolution_custom">自定义</string>
+    <string name="resolution_800x600">800 × 600</string>
+    <string name="resolution_1024x768">1024 × 768</string>
+    <string name="resolution_1280x720">1280 × 720</string>
+    <string name="resolution_1600x900">1600 × 900</string>
+    <string name="resolution_1920x1080">1920 × 1080</string>
+    <string name="resolution_2560x1440">2560 × 1440</string>
+    <string name="resolution_3840x2160">3840 × 2160</string>
+    <string name="orientation_landscape">横屏</string>
+    <string name="orientation_portrait">竖屏</string>
+    <string name="input_mode_touch">RT 远端触摸</string>
+    <string name="input_mode_touchpad">TP 触摸板</string>
+    <string name="settings_joystick_visibility">屏幕移动控件</string>
+    <string name="settings_joystick_visibility_summary">何时显示悬浮摇杆或原点。自动仅在桌面可平移时显示。</string>
+    <string name="joystick_visibility_auto">自动</string>
+    <string name="joystick_visibility_always">始终显示</string>
+    <string name="joystick_visibility_off">关闭</string>
+    <string name="settings_pan_mode">移动控件类型</string>
+    <string name="settings_pan_mode_summary">使用恒速摇杆或按手指一比一拖动的固定原点来移动桌面。</string>
+    <string name="pan_mode_joystick">摇杆</string>
+    <string name="pan_mode_origin">原点</string>
+    <string name="settings_keyboard_input_mode">键盘输入策略</string>
+    <string name="settings_keyboard_input_mode_summary">系统键盘输入的文本如何发送到远程计算机。</string>
+    <string name="keyboard_input_smart">智能混合</string>
+    <string name="keyboard_input_scancode">优先扫描码</string>
+    <string name="keyboard_input_unicode">优先 Unicode</string>
+
+    <!-- touch channel report -->
+    <string name="touch_channel_ready">远端触摸已就绪。</string>
+    <string name="touch_channel_paused">远端触摸已暂停：%1$s。</string>
+    <string name="touch_channel_starting">远端触摸仍在启动：%1$s。</string>
+    <string name="touch_channel_unavailable">远端触摸不可用：%1$s。</string>
+    <string name="touch_channel_not_offered">此服务器不接受触摸输入</string>
+    <string name="touch_channel_closed">触摸通道已关闭</string>
+    <string name="touch_channel_send_failed">触摸通道无法发送事件</string>
+    <string name="touch_channel_view_only">此会话仅查看桌面</string>
+    <string name="touch_channel_suspended">服务器已停止接受触摸</string>
+    <string name="touch_channel_full">触摸通道已容纳 %1$d 根手指。</string>
+    <string name="option_follow_window">跟随本地窗口尺寸变化</string>
+    <string name="option_follow_window_summary">在支持并启用本地分辨率时，每当窗口方向或尺寸变化就更新分辨率。</string>
+    <string name="panel_connected_size">已连接 · %1$s · %2$d × %3$d</string>
+    <string name="panel_connected_monitors" tools:ignore="PluralsCandidate">已连接 · %1$s · %2$d × %3$d · %4$d 个显示器</string>
+    <string name="panel_display">显示器</string>
+    <string name="panel_display_value">%1$d · %2$d × %3$d</string>
+    <string name="panel_desktop_size">桌面尺寸</string>
+    <string name="panel_sound_enable">启用音频</string>
+    <string name="panel_sound_mute">静音</string>
+    <string name="panel_desktop_size_value">%1$d × %2$d</string>
+    <string name="panel_desktop_size_device">%1$d × %2$d（此手机）</string>
+    <string name="panel_screenshot">截取桌面</string>
+    <string name="screenshot_failed">无法截取桌面。</string>
+    <string name="panel_log">查看日志</string>
+    <string name="log_title">日志</string>
+    <string name="log_copy">复制</string>
+    <string name="log_copied">已复制到剪贴板</string>
+    <string name="log_reading">正在读取 logcat…</string>
+    <string name="log_unreadable">读取 logcat 失败。</string>
+    <string name="log_empty">日志为空。</string>
+
+    <!-- credential and certificate prompts -->
+    <string name="prompt_username">用户名</string>
+    <string name="prompt_password">密码</string>
+    <string name="prompt_credentials_title">身份验证</string>
+    <string name="prompt_connect">连接</string>
+    <string name="prompt_continue">继续</string>
+    <string name="prompt_remember_password">保存密码</string>
+    <string name="prompt_remember_server">记住服务器</string>
+    <string name="prompt_catchphrase">口令：%1$s</string>
+    <string name="prompt_signature">签名：%1$s</string>
+    <string name="prompt_trust_title">仍然连接？</string>
+    <string name="prompt_trust_changed">自上次连接后，此服务器的身份已发生变化。</string>
+    <string name="prompt_trust_another">此服务器的身份与您之前连接过的 %1$s 相同。</string>
+    <string name="prompt_trust_another_address">其他地址</string>
+    <string name="prompt_trust_new">您之前从未连接过此服务器。</string>
+    <string name="prompt_trust_missing">此服务器没有可验证的身份。</string>
+    <string name="prompt_unencrypted">此连接未加密。</string>
+
+    <!-- notification -->
+    <string name="channel_session">已连接的会话</string>
+    <string name="channel_session_description">活动会话的通知。</string>
+
+    <!-- paste -->
+    <string name="paste_title">粘贴</string>
+    <plurals name="paste_confirm">
+        <item quantity="other">此操作将逐键把 %1$d 个字符作为原始按键输入键入远程计算机。开始后无法停止。</item>
+    </plurals>
+    <string name="paste_modifiers">%1$s 已锁定，因此键入的所有字符都会包含它。</string>
+    <string name="paste_confirm_yes">键入</string>
+    <string name="paste_empty">剪贴板为空。</string>
+
+    <string name="session_external_launch_off">忽略来自外部应用的连接请求。</string>
+
+    <!-- input tunables -->
+    <string name="input_natural_scrolling">自然滚动</string>
+    <string name="input_natural_scrolling_summary">反转鼠标滚轮的滚动方向。</string>
+    <string name="input_recentre_cursor_on_zoom">缩放时重新居中指针</string>
+    <string name="input_recentre_cursor_on_zoom_summary">缩放变化时将指针移到视图中央。</string>
+    <string name="input_pan_margin_insets">平移边距（显示避让）</string>
+    <string name="input_pan_margin_insets_summary">额外平移空间，使边缘避开圆角、摄像头开孔和系统栏。</string>
+    <string name="input_pan_margin_px">平移边距（像素）</string>
+    <string name="input_pan_margin_px_summary">为桌面边缘额外增加的平移空间，无论边缘是否被遮挡。</string>
+    <string name="input_keyboard_haptics">扩展键盘振动</string>
+    <string name="input_keyboard_haptics_summary">按扩展键盘按键时振动。</string>
+    <string name="input_mouse_capture">捕获实体鼠标</string>
+    <string name="input_mouse_capture_summary">连接时捕获指针以发送相对移动，而不是使用本地指针。</string>
+    <string name="input_mouse_speed">实体鼠标速度</string>
+    <string name="input_mouse_speed_summary">捕获鼠标移动的倍率。</string>
+    <string name="input_mouse_wheel_step">实体鼠标滚轮步进</string>
+    <string name="input_mouse_wheel_step_summary">每次发送滚动事件对应的滚轮刻度。高分辨率滚轮可调大。</string>
+    <string name="input_tp_pointer_speed">触摸板指针速度</string>
+    <string name="input_tp_pointer_speed_summary">触摸板指针移动倍率（0.25 至 3.00）。</string>
+    <string name="input_tp_scroll_speed">触摸板滚动速度</string>
+    <string name="input_tp_scroll_speed_summary">双指触摸板滚动倍率（0.25 至 3.00）。</string>
+    <string name="input_tp_natural_scroll">触摸板自然滚动</string>
+    <string name="input_tp_natural_scroll_summary">反转触摸板双指滚动方向。</string>
+    <string name="input_tp_pointer_acceleration">触摸板指针加速</string>
+    <string name="input_tp_pointer_acceleration_summary">根据速度缩放触摸板指针移动。</string>
+    <string name="input_tp_inertial_scroll">触摸板惯性滚动</string>
+    <string name="input_tp_inertial_scroll_summary">双指快速滑动后继续滚动一小段时间。</string>
+    <string name="input_joystick_speed">摇杆速度</string>
+    <string name="input_joystick_speed_summary">屏幕摇杆平移速度倍率（0.25 至 3.00）。</string>
+
+    <!-- backend options -->
+    <string name="opt_nla">NLA</string>
+    <string name="opt_nla_summary">网络级别身份验证会在会话开始前使用 CredSSP 进行身份验证，而不是显示服务器登录界面。</string>
+    <string name="opt_nla_prefer">服务器支持时使用</string>
+    <string name="opt_nla_require">必需</string>
+    <string name="opt_nla_off">从不</string>
+    <string name="opt_legacy_tls">旧版 TLS</string>
+    <string name="opt_legacy_tls_summary">允许 TLS 1.0 和 1.1 及其较弱密钥，用于仅支持旧协议的服务器，例如未更新的 Windows 7 或 Server 2008 R2。</string>
+    <string name="opt_desktop_size">桌面尺寸</string>
+    <string name="opt_desktop_size_summary">首选屏幕分辨率。</string>
+    <string name="opt_resolution_mode">分辨率模式</string>
+    <string name="opt_resolution_mode_summary">自动根据此屏幕计算分辨率和 Windows 缩放；等比选择短边；固定使用所选分辨率。</string>
+    <string name="opt_resolution_short">短边</string>
+    <string name="opt_resolution_short_summary">远程桌面的短边。长边按此屏幕的宽高比计算。</string>
+    <string name="opt_resolution_short_custom">自定义短边</string>
+    <string name="opt_resolution_short_custom_summary">短边像素值，200 至 4096。</string>
+    <string name="opt_resolution_fixed">固定分辨率</string>
+    <string name="opt_resolution_fixed_summary">长边 × 短边。手机的方向决定哪一边作为宽度。</string>
+    <string name="opt_resolution_fixed_long">自定义长边</string>
+    <string name="opt_resolution_fixed_long_summary">长边像素值，200 至 4096。</string>
+    <string name="opt_resolution_fixed_short">自定义短边</string>
+    <string name="opt_resolution_fixed_short_summary">短边像素值，200 至 4096。</string>
+    <string name="opt_scale">显示缩放</string>
+    <string name="opt_scale_summary">在 Windows 8.1 及更高版本上受支持。</string>
+    <string name="opt_orientation">屏幕方向</string>
+    <string name="opt_orientation_summary">将屏幕锁定到此方向，并向服务器请求相同形状的桌面。</string>
+    <string name="opt_monitors">显示器</string>
+    <string name="opt_monitors_summary">模拟多个显示器。</string>
+    <string name="opt_graphics">图形</string>
+    <string name="opt_graphics_summary">EGFX 是最新且最先进的编解码器，RemoteFX 较旧，Bitmap 发送原始图像。</string>
+    <string name="opt_experience">视觉效果</string>
+    <string name="opt_experience_summary">控制动画和视觉效果的程度（如果服务器支持）。</string>
+    <string name="opt_sound">声音</string>
+    <string name="opt_sound_summary">控制声音播放的位置（如果服务器支持）。</string>
+    <string name="opt_compression">压缩</string>
+    <string name="opt_compression_summary">启用连接级压缩。减少带宽占用，但增加 CPU 占用。</string>
+    <string name="opt_view_only">仅查看</string>
+    <string name="opt_view_only_summary">不发送输入或剪贴板事件。</string>
+    <string name="opt_automatic">自动</string>
+    <string name="opt_proportional">等比</string>
+    <string name="opt_fixed">固定</string>
+    <string name="opt_custom">自定义</string>
+    <string name="opt_landscape">横屏</string>
+    <string name="opt_portrait">竖屏</string>
+    <string name="opt_monitors_one">一个</string>
+    <string name="opt_monitors_two">两个</string>
+    <string name="opt_monitors_three">三个</string>
+    <string name="opt_graphics_gfx">EGFX</string>
+    <string name="opt_graphics_gfx_novideo">EGFX，无视频</string>
+    <string name="opt_graphics_rfx">RemoteFX</string>
+    <string name="opt_graphics_bitmap">位图</string>
+    <string name="opt_experience_full">完整</string>
+    <string name="opt_experience_balanced">均衡</string>
+    <string name="opt_experience_plain">精简</string>
+    <string name="opt_sound_off">关闭</string>
+    <string name="opt_sound_local">此手机</string>
+    <string name="opt_sound_remote">远程计算机</string>
+
+    <!-- connection panel fact labels -->
+    <string name="fact_connection">连接</string>
+    <string name="fact_security">安全性</string>
+    <string name="fact_protocol">协议</string>
+    <string name="fact_encoding">编码</string>
+    <string name="fact_line_speed">线路速度</string>
+    <string name="fact_data">已传输</string>
+    <string name="fact_server_pixels">服务器像素</string>
+    <string name="fact_viewer_pixels">查看器像素</string>
+    <string name="fact_sound">声音</string>
+</resources>

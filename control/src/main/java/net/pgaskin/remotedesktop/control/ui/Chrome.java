@@ -451,8 +451,13 @@ public final class Chrome {
     // ---- the cursor --------------------------------------------------------
 
     /**
-     * {@code CursorView.b}: cap the bitmap at 32 logical px and apply the
-     * hotspot, which arrives here as a positive offset into the bitmap. The
+     * Draw the remote cursor at its hotspot. A 32 px Windows pointer is not
+     * multiplied by the whole display density, which would blow it up to 32 dp
+     * and make every edge blurry: the longest side is capped at
+     * {@link Config#cursorMaxDp} instead, while smaller shapes keep their own
+     * size up to that cap.
+     *
+     * <p>The hotspot arrives here as a positive offset into the bitmap. The
      * original translates by {@code pos + hot*scale} with a <em>negated</em>
      * hotspot, because its native parser rewrites the cursor's rect to
      * {@code Rect(-hot, size - hot)}; subtracting the positive one gives the
@@ -463,10 +468,14 @@ public final class Chrome {
         if (shape == null || shape.isRecycled()) {
             return;
         }
-        float k = Math.max(cfg.density, 1.0f);
         final int longest = Math.max(shape.getWidth(), shape.getHeight());
-        if (longest > 32) {
-            k *= 32.0f / longest;
+        if (longest <= 0) {
+            return;
+        }
+        final float cap = cfg.dp(Math.max(cfg.cursorMaxDp, 1.0f));
+        float k = Math.max(cfg.density, 1.0f);
+        if (longest * k > cap) {
+            k = cap / longest;
         }
         matrix.reset();
         matrix.preScale(k, k);

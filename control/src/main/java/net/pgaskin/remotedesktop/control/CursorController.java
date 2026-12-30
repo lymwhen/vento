@@ -15,9 +15,11 @@ import java.util.List;
  * Turns the gesture layer's screen-space deltas into absolute remote-desktop
  * pointer events. Ported from RealVNC Viewer's cursor driver.
  *
- * <p>The whole centre-follow behaviour is the four lines in {@link #mouseMove}:
- * move the cursor in <em>desktop</em> space, clamp it to the framebuffer, then
- * ask the viewport to re-centre on it. See {@link Viewport#centreOn}.
+ * <p>The cursor moves in <em>desktop</em> space and is clamped to the
+ * framebuffer. The viewport stays put while the pointer crosses the visible
+ * picture and follows it only once it nears an edge, through
+ * {@link Viewport#keepVisible}. {@link Viewport#centreOn} is still the
+ * centre-follow used to place or re-centre the pointer on zoom.
  *
  * <p>Unlike the original, motion is coalesced to one pointer event per frame
  * (button changes always flush immediately, so a wheel click's down/up pair is
@@ -193,18 +195,12 @@ public final class CursorController implements MouseSink {
      * The window the desktop gets has changed shape (an overlay came up, the
      * IME appeared, a system bar went away), and the picture must not jump.
      *
-     * <p>It would otherwise, and by half the inset. The viewport's origin is not
-     * independent state: after every move it is
-     * {@code clamp(contentCentre - cursor × scale)}, so once the content centre
-     * moves, either the cursor moves or the desktop does. Re-centring on the
-     * cursor picks the desktop, and the whole picture slides every time the
-     * overlay is shown or hidden; moving the cursor instead leaves the desktop
-     * where it was.
-     *
-     * <p>Per axis, because the choice only exists where the invariant holds. Up
-     * against a desktop edge the origin is pinned by the clamp and the cursor is
-     * <em>not</em> at the centre; there the desktop has to move, and dragging the
-     * cursor to the middle would throw the pointer off what it was aimed at.
+     * <p>It would otherwise, and by half the inset. The pointer stays on the
+     * same desktop pixel and the picture stays where it was; only if the
+     * pointer would end up behind the inset does the viewport move just enough
+     * to keep it visible ({@link Viewport#keepVisible}). Re-centring on the
+     * cursor instead would slide the whole picture every time the overlay is
+     * shown or hidden.
      *
      * <p>All of which is about a cursor this end owns. Where the far end does,
      * {@link #x} and {@link #y} stand still and mean nothing, so there is
@@ -223,28 +219,16 @@ public final class CursorController implements MouseSink {
             changed();
             return;
         }
-        final boolean centredX = Math.abs(screenX() - viewport.centreScreenX()) <= 0.5f;
-        final boolean centredY = Math.abs(screenY() - viewport.centreScreenY()) <= 0.5f;
         viewport.setInsets(left, top, right, bottom);
         // A window that grew can leave the picture smaller than the space for
         // it; nothing else here changes the scale.
         if (viewport.getScale() < viewport.minScale()) {
             viewport.centreOn(x, y, viewport.minScale());
         }
-        final float nx = centredX ? viewport.toDesktopX(viewport.centreScreenX()) : x;
-        final float ny = centredY ? viewport.toDesktopY(viewport.centreScreenY()) : y;
-        if (nx != x || ny != y) {
-            x = Viewport.clamp(nx, 0, viewport.desktopWidth() - 1);
-            y = Viewport.clamp(ny, 0, viewport.desktopHeight() - 1);
-            // The far end is told, because its idea of where the pointer is
-            // decides what is highlighted under it. Not in relative mode: this is
-            // our cursor moving to where the window now is, not the pointer
-            // moving on the desktop.
-            if (!relative) {
-                post();
-            }
-        }
-        viewport.centreOn(x, y);
+        // The pointer is the thing that stays put when an overlay appears; the
+        // picture moves only if the pointer would otherwise be hidden behind
+        // the inset.
+        viewport.keepVisible(x, y, 0, 0);
         changed();
     }
 
@@ -279,7 +263,11 @@ public final class CursorController implements MouseSink {
         x = Viewport.clamp(x + dx / s, 0, viewport.desktopWidth() - 1);
         y = Viewport.clamp(y + dy / s, 0, viewport.desktopHeight() - 1);
         post();
-        viewport.centreOn(x, y);
+        // The pointer moves across the visible picture first; the viewport
+        // follows only once it nears the edge, and never past the desktop.
+        viewport.keepVisible(x, y,
+                viewport.contentWidth() * cfg.edgePanFraction,
+                viewport.contentHeight() * cfg.edgePanFraction);
         changed();
     }
 

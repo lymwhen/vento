@@ -220,6 +220,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private int cursorHotX, cursorHotY;
 
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint cursorPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
 
     private float baseScale = 1.0f;
     private boolean placed;
@@ -264,10 +265,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         cursor = new CursorController(cfg, viewport, this, scheduler);
         cursor.setListener(this);
         gestures = new GestureRecognizer(cfg, cursor, this, scheduler);
-        gestures.setPanSink((dx, dy) -> {
-            viewport.panBy(dx, dy);
-            invalidate();
-        });
         // vento: the strict touch mode, aimed through the same viewport the picture
         // is drawn with and sending to the session's touch channel and nowhere else.
         touch = new TouchChannel(getContext(), viewport, backend, new TouchChannel.Host() {
@@ -1317,7 +1314,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         }
         toolbar.setActive(TapRegions.KEYBOARD, keyboard.visible());
         toolbar.setActive(TapRegions.MODE, modes.mode() == TouchMode.TOUCHPAD);
-        toolbar.setActive(TapRegions.PAN_MODE, joystick.mode() == Joystick.Mode.ORIGIN);
     }
 
     /**
@@ -1384,7 +1380,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             return;
         }
         chrome.drawCursor(c, cursorShape, cursorHotX, cursorHotY,
-                cursor.screenX(), cursor.screenY(), bitmapPaint);
+                cursor.screenX(), cursor.screenY(), cursorPaint);
     }
 
     private boolean canPan() {

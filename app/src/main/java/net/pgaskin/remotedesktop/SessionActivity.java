@@ -117,6 +117,16 @@ public final class SessionActivity extends Activity
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setDecorFitsSystemWindows(false);
+        // Back always belongs to the app: on a live session it asks to
+        // disconnect, and on a message or still-connecting screen it returns to
+        // the connection list rather than finishing the document task to the
+        // launcher.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::disconnectRequested);
+        } else {
+            backDisconnects = true;
+        }
 
         connection = Connections.byId(this, getIntent().getStringExtra(EXTRA_CONNECTION));
         if (connection == null && refused(getIntent())) {
@@ -149,6 +159,9 @@ public final class SessionActivity extends Activity
         }
         final Intent asked = getIntent();
         Backends.isSetup(this, backendId, ready -> {
+            if (isFinishing() || isDestroyed()) {
+                return; // back already left for the connection list
+            }
             if (getIntent() != asked) {
                 recreate(); // a notification reopened this for another connection
             } else if (ready) {
@@ -224,16 +237,6 @@ public final class SessionActivity extends Activity
         bindStatusPanel();
         prompts = new PromptDialogs(this, dialogs, this, connection != null);
         session.attach(view, prompts);
-        // Leaving this screen ends the connection, so back asks the same
-        // question as the disconnect region. Registered only once there is a
-        // session; the message screens keep the default back. Before API 33
-        // there is no dispatcher, and onBackPressed checks the flag instead.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::disconnectRequested);
-        } else {
-            backDisconnects = true;
-        }
         askAboutNotifications();
         if (started) {
             session.backend().focus(true);

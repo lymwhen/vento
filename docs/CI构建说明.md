@@ -94,3 +94,4 @@ python3 .github/scripts/release_signing.py gradle ./gradlew :app:assembleRelease
 ## 实测记录
 
 - 2026-12-29：`ci` run `52573056113`（commit `48e0103`）的 Rust、Control、App 任务全部通过；App 任务通过 keystore 预检并生成已签名 `app-release.apk`，`apksigner` 验证 APK Signature Scheme v2 通过，产物已上传。
+- 2026-12-30：清理 4 个 Secrets 的 BOM/首尾空白后，重跑 `ci.yml`（run `52575593083`，Rust/Control/App）与 `release.yml`（run `52658065629`，Version/Android）均全部通过；keystore 预检不再出现失败变体，release 产物为已签名 `app-release.apk`。

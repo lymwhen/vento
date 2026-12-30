@@ -248,6 +248,26 @@ flowchart TD
 3. 验证多指完整透传、本地摇杆/原点平移、RT/TP 切换清理与取消时序。
 4. 从 Android 收到 DOWN 到提交 RDPEI 的耗时不得因本地手势识别增加人为等待；分别记录首指提交、后续手指提交和远端响应，区分输入延迟与画面延迟。
 
+## 实施情况
+
+更新日期：2026-12-30。以下为当前仓库实际状态；未列出的设计细节以实现为准，后续变更必须同步更新本节。
+
+### 已实现
+
+- `StrictTouch` 与 `Contacts` 实现 RT 通道：画面区域所有触点按 DOWN/MOTION/UP/CANCEL 直接送往 RDPEI，不增加阈值、定时器、本地双指缩放/平移、第二指接管或鼠标回退；触点数量上限与 `OVERFULL` 上报在控制层处理。
+- `TouchChannel`、`SessionView` 与 FreeRDP shim 接入 RDPEI 客户端上下文和 `touch`/`touch_state` 回调，支持 `UNAVAILABLE`、`INITIALIZING`、`READY`、`PAUSED` 状态及暂停/恢复/断开清理。
+- 坐标经 `Viewport` 逆矩阵转换后由 FreeRDP shim 钳位；RT 与 TP 共用视口矩阵，但 RT 只通过独立摇杆/原点平移，不改变本地倍率。
+- `TouchRouter` / `TouchModes` 在工具栏、按键条、摇杆/原点先抢占触点；RT/TP 切换等待当前触摸组结束，取消/异常清理与重连清理已接入现有会话流程。
+- 已移除旧鼠标/触摸兜底路径；RDPEI 不可用时保留桌面和工具栏，仅提示不可用，由用户主动切换 TP。
+
+### 未实现或与设计存在差异
+
+- 未发现设计与代码的重大结构差异；设计中的首指提交与远端响应延迟的实机测量数据尚未记录。
+
+### 验证情况
+
+- 控制层单元测试与 CI Rust/Control/App 构建通过；RDPEI 通道真实 Windows 行为（`WM_POINTERDOWN`/`GetPointerType()`、暂停/恢复、多指应用）尚未在真实设备上完成验收。
+
 ## 参考资料
 
 - [微软 MS-RDPEI 协议初始化及运行流程](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpei/eff22485-b00b-4483-95c4-9253cfa36dd8)

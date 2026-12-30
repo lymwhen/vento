@@ -42,7 +42,7 @@ public final class InputSettings {
      *              for the default shown when nothing is stored
      * @param write parse a stored string back into the config
      */
-    public record Tunable(String key, String label, String summary, Kind kind,
+    public record Tunable(String key, int labelRes, int summaryRes, Kind kind,
                           Function<Config, String> read, BiConsumer<Config, String> write) {
     }
 
@@ -52,16 +52,16 @@ public final class InputSettings {
         NUMBER
     }
 
-    private static Tunable bool(String key, String label, String summary,
+    private static Tunable bool(String key, int labelRes, int summaryRes,
                                 Function<Config, Boolean> get, BiConsumer<Config, Boolean> set) {
-        return new Tunable(key, label, summary, Kind.BOOL,
+        return new Tunable(key, labelRes, summaryRes, Kind.BOOL,
                 c -> Boolean.toString(get.apply(c)),
                 (c, v) -> set.accept(c, Boolean.parseBoolean(v)));
     }
 
-    private static Tunable number(String key, String label, String summary,
+    private static Tunable number(String key, int labelRes, int summaryRes,
                                   Function<Config, Float> get, BiConsumer<Config, Float> set) {
-        return new Tunable(key, label, summary, Kind.NUMBER,
+        return new Tunable(key, labelRes, summaryRes, Kind.NUMBER,
                 c -> trim(get.apply(c)),
                 (c, v) -> {
                     try {
@@ -83,47 +83,47 @@ public final class InputSettings {
     }
 
     private static final List<Tunable> TUNABLES = List.of(
-            bool("naturalScrolling", "Natural scrolling",
-                    "Invert the scroll direction of the mouse wheel.",
+            bool("naturalScrolling", R.string.input_natural_scrolling,
+                    R.string.input_natural_scrolling_summary,
                     c -> c.naturalScrolling, (c, v) -> c.naturalScrolling = v),
-            bool("recentreCursorOnZoom", "Recenter cursor when zooming",
-                    "Move the cursor to the center of the view when the zoom changes.",
+            bool("recentreCursorOnZoom", R.string.input_recentre_cursor_on_zoom,
+                    R.string.input_recentre_cursor_on_zoom_summary,
                     c -> c.recentreCursorOnZoom, (c, v) -> c.recentreCursorOnZoom = v),
-            bool("panMarginInsets", "Pan margin (display)",
-                    "Additional panning space so the edges stay away from the rounded corners, camera cutout, and system bars.",
+            bool("panMarginInsets", R.string.input_pan_margin_insets,
+                    R.string.input_pan_margin_insets_summary,
                     c -> c.panMarginInsets, (c, v) -> c.panMarginInsets = v),
-            number("panMarginPx", "Pan margin (px)",
-                    "Additional panning space to add to desktop edges, whether or not anything is over them.",
+            number("panMarginPx", R.string.input_pan_margin_px,
+                    R.string.input_pan_margin_px_summary,
                     c -> c.panMarginPx, (c, v) -> c.panMarginPx = v),
-            bool("keyboardHaptics", "Extension keyboard haptics",
-                    "Vibrate when pressing extension keyboard keys.",
+            bool("keyboardHaptics", R.string.input_keyboard_haptics,
+                    R.string.input_keyboard_haptics_summary,
                     c -> c.keyboardHaptics, (c, v) -> c.keyboardHaptics = v),
-            bool("mouseCapture", "Capture physical mouse",
-                    "Capture the pointer while connected to send relative motion instead of using the local cursor.",
+            bool("mouseCapture", R.string.input_mouse_capture,
+                    R.string.input_mouse_capture_summary,
                     c -> c.mouseCapture, (c, v) -> c.mouseCapture = v),
-            number("mouseSpeed", "Physical mouse speed",
-                    "Multiplier for captured mouse motion.",
+            number("mouseSpeed", R.string.input_mouse_speed,
+                    R.string.input_mouse_speed_summary,
                     c -> c.mouseSpeed, (c, v) -> c.mouseSpeed = v),
-            number("mouseWheelStep", "Physical mouse wheel step",
-                    "Wheel detents per scroll event sent. Increase for high-resolution wheels.",
+            number("mouseWheelStep", R.string.input_mouse_wheel_step,
+                    R.string.input_mouse_wheel_step_summary,
                     c -> c.mouseWheelStep, (c, v) -> c.mouseWheelStep = v),
-            number("tp.pointerSpeed", "Touchpad pointer speed",
-                    "Multiplier for touchpad pointer movement (0.25 to 3.00).",
+            number("tp.pointerSpeed", R.string.input_tp_pointer_speed,
+                    R.string.input_tp_pointer_speed_summary,
                     c -> c.padSpeed, (c, v) -> c.padSpeed = clamp(v, 0.25f, 3.0f)),
-            number("tp.scrollSpeed", "Touchpad scroll speed",
-                    "Multiplier for two-finger touchpad scrolling (0.25 to 3.00).",
+            number("tp.scrollSpeed", R.string.input_tp_scroll_speed,
+                    R.string.input_tp_scroll_speed_summary,
                     c -> c.scrollSpeed, (c, v) -> c.scrollSpeed = clamp(v, 0.25f, 3.0f)),
-            bool("tp.naturalScroll", "Touchpad natural scrolling",
-                    "Invert the two-finger scroll direction on the touchpad.",
+            bool("tp.naturalScroll", R.string.input_tp_natural_scroll,
+                    R.string.input_tp_natural_scroll_summary,
                     c -> c.twoFingerNatural, (c, v) -> c.twoFingerNatural = v),
-            bool("tp.pointerAcceleration", "Touchpad pointer acceleration",
-                    "Scale touchpad pointer movement with speed.",
+            bool("tp.pointerAcceleration", R.string.input_tp_pointer_acceleration,
+                    R.string.input_tp_pointer_acceleration_summary,
                     c -> c.accelEnabled, (c, v) -> c.accelEnabled = v),
-            bool("tp.inertialScroll", "Touchpad inertial scrolling",
-                    "Keep scrolling briefly after a two-finger flick.",
+            bool("tp.inertialScroll", R.string.input_tp_inertial_scroll,
+                    R.string.input_tp_inertial_scroll_summary,
                     c -> c.inertiaEnabled, (c, v) -> c.inertiaEnabled = v),
-            number("joystick.speed", "Joystick speed",
-                    "Multiplier for the on-screen joystick pan speed (0.25 to 3.00).",
+            number("joystick.speed", R.string.input_joystick_speed,
+                    R.string.input_joystick_speed_summary,
                     c -> c.joystickSpeed, (c, v) -> c.joystickSpeed = clamp(v, 0.25f, 3.0f)));
 
     private InputSettings() {
@@ -166,7 +166,7 @@ public final class InputSettings {
     public static net.pgaskin.remotedesktop.control.input.Joystick.Mode
             panMode(Context ctx) {
         return net.pgaskin.remotedesktop.control.input.Joystick.Mode.parse(
-                prefs(ctx).getString(KEY_PAN_MODE, "joystick"));
+                prefs(ctx).getString(KEY_PAN_MODE, "origin"));
     }
 
     public static void setPanMode(Context ctx, String value) {

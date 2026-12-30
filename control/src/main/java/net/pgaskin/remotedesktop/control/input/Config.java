@@ -227,18 +227,32 @@ public final class Config {
     // ---- momentum ----------------------------------------------------------
 
     public boolean inertiaEnabled = true;
-    public long inertiaStartDelayMs = 50;
+    public long inertiaStartDelayMs = 16;
     public long inertiaTickMs = 10;
-    public double inertiaSpeedScale = 25.0;
-    public double inertiaSpeedMax = 200.0;
-    public double inertiaDecay = 0.85;
-    public double inertiaStopSpeed = 3.0;
+    public double inertiaSpeedScale = 32.0;
+    public double inertiaSpeedMax = 320.0;
+    public double inertiaDecay = 0.92;
+    public double inertiaStopSpeed = 2.0;
     public boolean inertiaCancelOnDown = true; // original lets a glide run through a new touch
     public boolean inertiaResetOnDown = true;  // original reuses the previous gesture's samples
 
     // ---- cursor / viewport ------------------------------------------------
 
     public boolean recentreCursorOnZoom = true;  // on every pinch step, as the original does
+    /**
+     * How much of each content edge the pointer may approach before the
+     * viewport starts following it, as a fraction of that axis. Inside the
+     * band the pointer moves on its own; at the band the picture pans just
+     * enough to keep it there, until the desktop edge stops the pointer.
+     */
+    public float edgePanFraction = 0.20f;
+    /**
+     * The longest side of a drawn remote cursor, in dp. The bitmap is scaled to
+     * fit this rather than multiplied by the display density, so a 32 px
+     * Windows pointer stays crisp instead of being blown up past the phone's
+     * density.
+     */
+    public float cursorMaxDp = 20.0f;
     public boolean coalescePointerEvents = true; // one event per frame; the original does not throttle
     /**
      * Drop a pointer event whose position <em>and</em> button mask are identical
@@ -486,6 +500,8 @@ public final class Config {
         hoverAssistLockoutMs = o.hoverAssistLockoutMs;
         hoverAssistMaxLagMs = o.hoverAssistMaxLagMs;
         recentreCursorOnZoom = o.recentreCursorOnZoom;
+        edgePanFraction = o.edgePanFraction;
+        cursorMaxDp = o.cursorMaxDp;
         coalescePointerEvents = o.coalescePointerEvents;
         dedupePointerEvents = o.dedupePointerEvents;
         panMarginInsets = o.panMarginInsets;
@@ -529,7 +545,7 @@ public final class Config {
         c.tapPathThresholdPx = c.dp(24);
         c.tapMaxDurationMs = 0;
         c.bumpStopOutsideBorder = true;
-        c.accelDrainHistory = true; // still the original curve; toggle separately
+        c.accelDrainHistory = false; // smooth every event instead of the original's 1.1, 1.1, F sawtooth
         c.accelAdaptive = true;
         c.axisLockEnabled = true;
         c.hoverAssistEnabled = true;

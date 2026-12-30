@@ -39,6 +39,7 @@ public class PointerAccelTest {
     @Test
     public void constantVelocityGivesTheSawtooth() {
         final Config c = cfg();
+        c.accelDrainHistory = true;
         final Sink out = new Sink();
         final PointerAccel a = new PointerAccel(c, out);
 

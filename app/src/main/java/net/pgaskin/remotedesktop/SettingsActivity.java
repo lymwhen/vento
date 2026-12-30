@@ -794,7 +794,7 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             panMode.setEntries(new CharSequence[]{
                     getString(R.string.pan_mode_joystick),
                     getString(R.string.pan_mode_origin)});
-            panMode.setDefaultValue("joystick");
+            panMode.setDefaultValue("origin");
             panMode.setSummaryProvider(x -> {
                 final String v = InputSettings.panMode(requireContext()).value();
                 final String label = "origin".equals(v)
@@ -849,7 +849,9 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     OptionScreen.store(Options.backendPrefs(requireContext(), id));
             getPreferenceManager().setPreferenceDataStore(store);
             final PreferenceScreen screen = newScreen();
-            OptionScreen.addOptions(screen, Backends.options(id), BackendOption.Scope.GLOBAL);
+            final java.util.List<BackendOption> options =
+                    OptionText.localize(requireContext(), Backends.options(id));
+            OptionScreen.addOptions(screen, options, BackendOption.Scope.GLOBAL);
             // Under their own heading, because these rows differ from the ones
             // above: they are not the backend's settings but the defaults for
             // connections that do not override them. With nothing above them
@@ -863,7 +865,7 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                 screen.addPreference(defaults);
                 into = defaults;
             }
-            OptionScreen.addOptions(into, Backends.options(id), BackendOption.Scope.LAYERED);
+            OptionScreen.addOptions(into, options, BackendOption.Scope.LAYERED);
 
             // A backend from an add-on says so, and the row opens the system's
             // page for that package, where it can be uninstalled, its storage
