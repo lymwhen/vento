@@ -72,7 +72,7 @@ FreeRDP shim 在连接后 3 秒内通道仍未打开时上报 `UNAVAILABLE/NOT_O
 - [RT 模式实现方案](./RT模式实现方案.md)
 - [TP 模式实现方案](./TP模式实现方案.md)
 
-交互设计（RT、TP、悬浮工具栏、虚拟按键条、画面摇杆与相关设置项）已按这些文档接入现有 Android 应用。界面提供简体中文与英文两套资源并默认跟随系统语言；首页搜索按钮使用与其他工具栏图标一致的 Material Symbols 图标；连接中加载面板只保留一个 Material 3 圆形转圈动画；编辑页底部删除与置顶使用统一的图标按钮样式、颜色与 Material You 间距；会话窗口返回会回到 App 首页而不是直接退出到桌面启动器。外层页面与持久化仍沿用现有 XML/Material 与 SharedPreferences/JSON 架构；设计文档中的 Compose Material 3 页面重写、Room/DataStore 存储与完整会话管理迁移尚未实施。新增模式时沿用 `TouchMode` 枚举与 `TouchModes` 分发器。各交互设计文档末尾的「实施情况」章节记录当前已实现项、未实现项与验证状态；实施或行为变更后必须同步更新对应章节。
+交互设计（RT、TP、悬浮工具栏、虚拟按键条、画面摇杆与相关设置项）已按这些文档接入现有 Android 应用。界面提供简体中文与英文两套资源并默认跟随系统语言；首页搜索按钮使用与其他工具栏图标一致的 Material Symbols 图标；连接中只保留一个 Material 3 形状旋转加载动画，无背景面板、遮罩与文字；编辑页底部删除与置顶使用统一的图标按钮样式、颜色与 Material You 间距；会话窗口返回会回到 App 首页而不是直接退出到桌面启动器。外层页面与持久化仍沿用现有 XML/Material 与 SharedPreferences/JSON 架构；设计文档中的 Compose Material 3 页面重写、Room/DataStore 存储与完整会话管理迁移尚未实施。新增模式时沿用 `TouchMode` 枚举与 `TouchModes` 分发器。各交互设计文档末尾的「实施情况」章节记录当前已实现项、未实现项与验证状态；实施或行为变更后必须同步更新对应章节。
 
 ## 构建与 CI
 

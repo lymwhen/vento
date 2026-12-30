@@ -389,51 +389,36 @@ public final class SessionActivity extends Activity
         return true;
     }
 
-    // ---- status panel -----------------------------------------------------
+    // ---- connecting indicator ---------------------------------------------
 
-    private View statusPanel;
-    private TextView statusText;
-    private TextView statusLine;
-    /** The backend's status line, shown under the status while connecting. */
+    /** The backend's status line, shown in the credentials prompt while connecting. */
     private String statusLineText;
-    /** Whether the panel keeps a line for the status line: while connecting. */
-    private boolean statusLineKept;
-    private View scrim;
     private View loading;
     private AlertDialog disconnectDialog;
     private String disconnectedText;
 
-    /** Find the connecting panel's views. */
+    /** Find the connecting indicator. */
     private void bindStatusPanel() {
-        scrim = findViewById(R.id.scrim);
-        statusPanel = findViewById(R.id.status_panel);
-        statusText = findViewById(R.id.status_text);
-        statusLine = findViewById(R.id.status_line);
         loading = findViewById(R.id.loading);
     }
 
     /**
-     * Show the session status, computed by {@link Session.Status}: the panel
-     * covers connecting, and an ended session gets a native dialog.
+     * Show the connecting indicator, computed by {@link Session.Status}: only
+     * the Material 3 loading animation while connecting, and a native dialog
+     * when the session ends.
      */
     @Override
     public void status(Backend.State state, String detail) {
-        if (statusPanel == null) {
+        if (loading == null) {
             return;
         }
         final Session.Status s = Session.Status.of(this, state, detail);
-        statusText.setText(s.text());
         // Only while connecting: an ended session's message is the reason it
         // ended, and the wait it was in no longer matters.
         if ((s.ended() || !s.working()) && statusLineText != null) {
             statusLineText = null;
             prompts.status(null);
         }
-        statusLineKept = s.working();
-        showStatusLine();
-        final boolean panel = s.working() && !s.text().isEmpty();
-        statusPanel.setVisibility(panel ? View.VISIBLE : View.GONE);
-        scrim.setVisibility(panel ? View.VISIBLE : View.GONE);
         loading.setVisibility(s.working() ? View.VISIBLE : View.GONE);
         if (s.ended()) {
             if (!declined && (session == null || !session.leaving())) {
@@ -496,23 +481,10 @@ public final class SessionActivity extends Activity
     @Override
     public void statusLine(String text) {
         statusLineText = text == null || text.isEmpty() ? null : text;
-        showStatusLine();
-        // The prompt covers the panel, so it shows the line as well.
+        // The prompt covers the connecting indicator, so it shows the line too.
         if (prompts != null) {
             prompts.status(statusLineText);
         }
-    }
-
-    private void showStatusLine() {
-        if (statusLine == null) {
-            return;
-        }
-        statusLine.setText(statusLineText);
-        // Invisible rather than gone while connecting, so the panel, which is
-        // centred, does not move the address up and down as the line comes
-        // and goes. A status that wraps still makes it taller.
-        statusLine.setVisibility(statusLineText != null ? View.VISIBLE
-                : statusLineKept ? View.INVISIBLE : View.GONE);
     }
 
     /** The session key, so a second screen for the same target re-attaches. */

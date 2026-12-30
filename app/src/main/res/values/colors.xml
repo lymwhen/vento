@@ -3,16 +3,9 @@
     SPDX-FileCopyrightText: 2026 Patrick Gaskin
     SPDX-License-Identifier: GPL-3.0-or-later
 
-    The only colours in this app that are not from the theme. They are fixed,
-    as the diagnostic readout's are, because they are drawn over a remote
-    desktop of unknown brightness rather than over one of the app's surfaces;
-    a panel that followed the light theme could be unreadable there.
+    ToRDP's fallback palette, seeded from #006A68, when dynamic color is off.
 -->
 <resources>
-    <color name="session_panel">#cc101418</color>
-    <color name="session_ink">#ffe8f0ff</color>
-
-    <!-- ToRDP's fallback palette, seeded from #006A68, when dynamic color is off. -->
     <color name="tordp_primary">#006A68</color>
     <color name="tordp_on_primary">#FFFFFF</color>
     <color name="tordp_primary_container">#9CF2EE</color>
