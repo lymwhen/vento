@@ -34,6 +34,9 @@ final class SoftInput {
          * toggle buttons and the viewport insets.
          */
         void chromeChanged();
+
+        /** The system IME went away, so any local text context is stale. */
+        void imeHidden();
     }
 
     private final View view;
@@ -195,6 +198,7 @@ final class SoftInput {
         if (ime == imeHeight && up == imeUp) {
             return false;
         }
+        final boolean wasUp = imeUp;
         // Only while this window has focus and no IME request is outstanding.
         // An IME also closes on an app switch, and a sheet over this screen
         // takes the focus and the IME with it; treating either as a dismissal
@@ -213,6 +217,9 @@ final class SoftInput {
         imeHeight = ime;
         imeUp = up;
         keyboard.setBottomOffset(ime);
+        if (wasUp && !up) {
+            listener.imeHidden();
+        }
         if (closed && keyboard.visible()) {
             setKeyboardVisible(false);
         }

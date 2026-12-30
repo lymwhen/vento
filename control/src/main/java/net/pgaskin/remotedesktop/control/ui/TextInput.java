@@ -16,13 +16,13 @@ import net.pgaskin.remotedesktop.control.input.KeySink;
 import net.pgaskin.remotedesktop.control.input.KeyboardInputMode;
 import net.pgaskin.remotedesktop.control.input.Keysym;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
-import net.pgaskin.remotedesktop.control.input.TextDelta;
+import net.pgaskin.remotedesktop.control.input.TextSession;
 
 import java.util.HashSet;
 import java.util.Set;
 
 /**
- * The system soft keyboard, turned into keysyms.
+ * The system soft keyboard, turned into remote keys.
  *
  * <p>The extension keyboard is a <em>row of the keys a soft keyboard lacks</em>,
  * which only means anything if the soft keyboard is there supplying the rest,
@@ -31,24 +31,17 @@ import java.util.Set;
  * use.
  *
  * <p>There is no real editable field here: the document lives on the far end
- * and only key presses cross the connection. The IME still behaves like it is
- * editing a field, though, and sends composing revisions, commits, replacements
- * and deletions measured against a document it believes this end keeps. This
- * class keeps a small shadow of what was sent so those coordinates make sense,
- * reports it back through the {@code InputConnection} queries, and sends every
- * change as a difference ({@link TextDelta}) so a revision corrects the far end
- * instead of appending to it.
- *
- * <p>Physical keys, function keys and shortcuts still go through the key event
- * path, and update the shadow with what the key did so a later text edit still
- * diffs against the right suffix.
+ * and only key presses cross the connection. {@link TextSession} keeps the
+ * bounded shadow of what this connection typed and turns each IME callback into
+ * the remote keys that perform the same edit at the remote caret, including
+ * moving the remote caret with arrows when the IME changes the selection.
+ * External input (touching the remote picture, a physical or extension key, a
+ * paste, focus loss or the IME closing) drops the shadow because the far end
+ * may have moved its caret or changed its text without telling us.
  */
 public class TextInput extends BaseInputConnection {
 
     private static final String TAG = "TextInput";
-
-    /** Enough context for the longest look-behind an IME uses (about 600). */
-    private static final int MAX_SHADOW = 2048;
 
     private static void trace(String what) {
         if (android.util.Log.isLoggable(TAG, android.util.Log.VERBOSE)) {
@@ -78,20 +71,14 @@ public class TextInput extends BaseInputConnection {
     private final KeySink sink;
     private final Watcher watcher;
     private final KeyboardInputMode mode;
-    private final TextDelta delta = new TextDelta();
-    private final StringBuilder doc = new StringBuilder();
+    private final TextSession session;
     private final Set<Integer> heldKeys = new HashSet<>();
+    private boolean restartPending;
 
-    /** Selection in the shadow document, normalized with start <= end. */
-    private int selStart;
-    private int selEnd;
-    private int composingStart = -1;
-    private int composingEnd = -1;
-
-    private final TextDelta.Out out = new TextDelta.Out() {
+    private final TextSession.Out out = new TextSession.Out() {
         @Override
-        public void backspace() {
-            send(Keysym.BACKSPACE);
+        public void key(int keysym, boolean shift) {
+            sendKey(keysym, shift);
         }
 
         @Override
@@ -110,22 +97,23 @@ public class TextInput extends BaseInputConnection {
         this.sink = sink;
         this.watcher = watcher;
         this.mode = mode == null ? KeyboardInputMode.SMART : mode;
+        this.session = new TextSession(out);
     }
 
     @Override
     public boolean commitText(CharSequence text, int newCursorPosition) {
         trace("commitText(\"" + text + "\", " + newCursorPosition + ")");
         final CharSequence next = text == null ? "" : text;
-        if (shortcut(next)) {
+        if (isShortcut(next)) {
+            final int cp = Character.codePointAt(next, 0);
+            session.deleteComposing();
+            session.reset();
+            send(Keysym.forCharacter(cp, shiftHeld(), true));
+            updateSelection();
             return true;
         }
-        final int start = replaceStart();
-        final int end = replaceEnd();
-        doc.replace(start, end, next.toString());
-        final int cursor = cursorAfter(start, next.length(), newCursorPosition);
-        composingStart = composingEnd = -1;
-        selStart = selEnd = cursor;
-        sync();
+        session.commitText(next, newCursorPosition);
+        updateSelection();
         return true;
     }
 
@@ -159,10 +147,8 @@ public class TextInput extends BaseInputConnection {
     @Override
     public boolean performEditorAction(int editorAction) {
         trace("performEditorAction(" + editorAction + ")");
-        composingStart = composingEnd = -1;
         send(Keysym.RETURN);
-        insertAtSelection("\n");
-        delta.adopt(doc);
+        session.mirrorNewline();
         updateSelection();
         return true;
     }
@@ -170,22 +156,15 @@ public class TextInput extends BaseInputConnection {
     @Override
     public boolean setComposingText(CharSequence text, int newCursorPosition) {
         trace("setComposingText(\"" + text + "\", " + newCursorPosition + ")");
-        final CharSequence next = text == null ? "" : text;
-        final int start = replaceStart();
-        final int end = replaceEnd();
-        doc.replace(start, end, next.toString());
-        final int cursor = cursorAfter(start, next.length(), newCursorPosition);
-        composingStart = start;
-        composingEnd = start + next.length();
-        selStart = selEnd = cursor;
-        sync();
+        session.setComposingText(text == null ? "" : text, newCursorPosition);
+        updateSelection();
         return true;
     }
 
     @Override
     public boolean finishComposingText() {
         trace("finishComposingText()");
-        composingStart = composingEnd = -1;
+        session.finishComposingText();
         updateSelection();
         return true;
     }
@@ -193,14 +172,7 @@ public class TextInput extends BaseInputConnection {
     @Override
     public boolean setComposingRegion(int start, int end) {
         trace("setComposingRegion(" + start + ", " + end + ")");
-        final int a = clamp(Math.min(start, end));
-        final int b = clamp(Math.max(start, end));
-        if (a == b) {
-            composingStart = composingEnd = -1;
-        } else {
-            composingStart = a;
-            composingEnd = b;
-        }
+        session.setComposingRegion(start, end);
         updateSelection();
         return true;
     }
@@ -208,13 +180,17 @@ public class TextInput extends BaseInputConnection {
     @Override
     public boolean deleteSurroundingText(int beforeLength, int afterLength) {
         trace("deleteSurroundingText(" + beforeLength + ", " + afterLength + ")");
-        return deleteSurrounding(beforeLength, afterLength, false);
+        session.deleteSurroundingText(beforeLength, afterLength, false);
+        updateSelection();
+        return true;
     }
 
     @Override
     public boolean deleteSurroundingTextInCodePoints(int beforeLength, int afterLength) {
         trace("deleteSurroundingTextInCodePoints(" + beforeLength + ", " + afterLength + ")");
-        return deleteSurrounding(beforeLength, afterLength, true);
+        session.deleteSurroundingText(beforeLength, afterLength, true);
+        updateSelection();
+        return true;
     }
 
     /**
@@ -225,66 +201,48 @@ public class TextInput extends BaseInputConnection {
     boolean replaceTextAt(int start, int end, CharSequence text, int newCursorPosition) {
         trace("replaceText(" + start + ", " + end + ", \"" + text + "\", "
                 + newCursorPosition + ")");
-        final int a = clamp(Math.min(start, end));
-        final int b = clamp(Math.max(start, end));
-        final CharSequence next = text == null ? "" : text;
-        doc.replace(a, b, next.toString());
-        final int cursor = cursorAfter(a, next.length(), newCursorPosition);
-        composingStart = composingEnd = -1;
-        selStart = selEnd = cursor;
-        sync();
+        session.replaceText(start, end, text == null ? "" : text, newCursorPosition);
+        updateSelection();
         return true;
     }
 
     @Override
     public boolean setSelection(int start, int end) {
         trace("setSelection(" + start + ", " + end + ")");
-        selStart = clamp(Math.min(start, end));
-        selEnd = clamp(Math.max(start, end));
+        session.setSelection(start, end);
         updateSelection();
         return true;
     }
 
     @Override
     public CharSequence getTextBeforeCursor(int length, int flags) {
-        if (length <= 0) {
-            return "";
-        }
-        final int end = clamp(selEnd);
-        final int start = Math.max(0, end - length);
-        return doc.substring(start, end);
+        return session.getTextBeforeCursor(length);
     }
 
     @Override
     public CharSequence getTextAfterCursor(int length, int flags) {
-        if (length <= 0) {
-            return "";
-        }
-        final int start = clamp(selEnd);
-        final int end = Math.min(doc.length(), start + length);
-        return doc.substring(start, end);
+        return session.getTextAfterCursor(length);
     }
 
     @Override
     public CharSequence getSelectedText(int flags) {
-        if (selStart == selEnd) {
-            return null;
-        }
-        return doc.substring(clamp(selStart), clamp(selEnd));
+        return session.getSelectedText();
     }
 
     @Override
     public SurroundingText getSurroundingText(int beforeLength, int afterLength, int flags) {
-        final int cursor = clamp(selEnd);
+        final int cursor = session.selectionEnd();
         final int start = Math.max(0, cursor - Math.max(0, beforeLength));
-        final int end = Math.min(doc.length(), cursor + Math.max(0, afterLength));
-        final CharSequence text = doc.substring(start, end);
-        return new SurroundingText(text, clamp(selStart) - start, clamp(selEnd) - start, start);
+        final int end = Math.min(session.length(), cursor + Math.max(0, afterLength));
+        final CharSequence text = session.text().subSequence(start, end);
+        return new SurroundingText(text,
+                Math.max(0, Math.min(session.selectionStart(), end)) - start,
+                Math.max(0, Math.min(session.selectionEnd(), end)) - start, start);
     }
 
     @Override
     public int getCursorCapsMode(int reqModes) {
-        return TextUtils.getCapsMode(doc, clamp(selEnd), reqModes);
+        return TextUtils.getCapsMode(session.text(), session.selectionEnd(), reqModes);
     }
 
     @SuppressWarnings("deprecation")
@@ -293,12 +251,11 @@ public class TextInput extends BaseInputConnection {
         final int action = event.getAction();
         trace("sendKeyEvent(" + event + ")");
         if (action == KeyEvent.ACTION_MULTIPLE) {
-            composingStart = composingEnd = -1;
             final CharSequence chars = event.getCharacters();
-            insertAtSelection(chars);
-            type(chars);
-            delta.adopt(doc);
-            updateSelection();
+            if (chars != null) {
+                session.commitText(chars, 1);
+                updateSelection();
+            }
             return true;
         }
         if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) {
@@ -318,9 +275,17 @@ public class TextInput extends BaseInputConnection {
             if (keysym == 0) {
                 return true;
             }
-            applyKey(keysym);
+            final boolean combo = event.isCtrlPressed() || event.isAltPressed()
+                    || event.isMetaPressed() || otherModifierHeld();
+            final boolean shifted = event.isShiftPressed() || shiftHeld();
+            if (combo || (shifted && isNavigation(keysym))) {
+                session.reset();
+            } else {
+                session.mirrorKey(keysym);
+            }
             sink.keyDown(keysym, id);
             heldKeys.add(id);
+            updateSelection();
         } else {
             final boolean held = heldKeys.remove(id);
             if (held) {
@@ -344,197 +309,52 @@ public class TextInput extends BaseInputConnection {
         heldKeys.clear();
     }
 
-    private boolean deleteSurrounding(int beforeLength, int afterLength, boolean codePoints) {
-        final int before = Math.max(0, beforeLength);
-        final int after = Math.max(0, afterLength);
-        final int cursor = clamp(selEnd);
-        int removeBefore = 0;
-        int actualBefore = 0;
-        for (int i = 0; i < before && cursor - removeBefore > 0; i++) {
-            removeBefore += codePoints
-                    ? Character.charCount(doc.codePointBefore(cursor - removeBefore))
-                    : 1;
-            actualBefore++;
+    /**
+     * Drops the shadow because something outside the IME changed the remote
+     * caret or text. The IME is restarted after the current callback so it
+     * forgets any composing word or cached surrounding text.
+     */
+    public void resetExternal() {
+        final boolean had = session.hasContext();
+        session.reset();
+        releaseAll();
+        if (had) {
+            updateSelection();
+            restartInput();
         }
-        final int beforeStart = cursor - removeBefore;
-        if (removeBefore > 0) {
-            doc.delete(beforeStart, cursor);
-        }
-        final int at = beforeStart;
-        int removeAfter = 0;
-        int actualAfter = 0;
-        for (int i = 0; i < after && at + removeAfter < doc.length(); i++) {
-            removeAfter += codePoints
-                    ? Character.charCount(doc.codePointAt(at + removeAfter))
-                    : 1;
-            actualAfter++;
-        }
-        if (removeAfter > 0) {
-            doc.delete(at, at + removeAfter);
-        }
-        composingStart = composingEnd = -1;
-        selStart = selEnd = at;
-        sync();
-        for (int i = actualBefore; i < before; i++) {
-            send(Keysym.BACKSPACE);
-        }
-        for (int i = actualAfter; i < after; i++) {
-            send(Keysym.DELETE);
-        }
-        return true;
     }
 
-    private void applyKey(int keysym) {
-        if (isModifier(keysym)) {
+    private void restartInput() {
+        if (restartPending || target == null) {
             return;
         }
-        composingStart = composingEnd = -1;
-        switch (keysym) {
-            case Keysym.BACKSPACE -> deleteBackward();
-            case Keysym.DELETE -> deleteForward();
-            case Keysym.LEFT -> moveCursor(-1);
-            case Keysym.RIGHT -> moveCursor(1);
-            case Keysym.HOME -> selStart = selEnd = 0;
-            case Keysym.END -> selStart = selEnd = doc.length();
-            case Keysym.RETURN -> insertAtSelection("\n");
-            case Keysym.TAB -> insertAtSelection("\t");
-            default -> {
-                final int cp = Keysym.toUnicode(keysym);
-                if (cp >= 0x20 && cp != 0x7f) {
-                    insertAtSelection(new String(Character.toChars(cp)));
+        restartPending = true;
+        target.post(() -> {
+            restartPending = false;
+            if (target.hasWindowFocus()) {
+                final InputMethodManager imm =
+                        target.getContext().getSystemService(InputMethodManager.class);
+                if (imm != null) {
+                    imm.restartInput(target);
                 }
             }
-        }
-        delta.adopt(doc);
-        updateSelection();
+        });
     }
 
-    private void deleteBackward() {
-        if (selStart != selEnd) {
-            doc.delete(selStart, selEnd);
-            selEnd = selStart;
-            return;
-        }
-        if (selEnd <= 0) {
-            return;
-        }
-        final int cp = doc.codePointBefore(selEnd);
-        doc.delete(selEnd - Character.charCount(cp), selEnd);
-        selEnd = selStart = selEnd - Character.charCount(cp);
-    }
-
-    private void deleteForward() {
-        if (selStart != selEnd) {
-            doc.delete(selStart, selEnd);
-            selEnd = selStart;
-            return;
-        }
-        if (selEnd >= doc.length()) {
-            return;
-        }
-        final int cp = doc.codePointAt(selEnd);
-        doc.delete(selEnd, selEnd + Character.charCount(cp));
-    }
-
-    private void moveCursor(int direction) {
-        if (direction < 0) {
-            if (selStart != selEnd) {
-                selEnd = selStart;
-                return;
-            }
-            if (selEnd > 0) {
-                final int cp = doc.codePointBefore(selEnd);
-                selStart = selEnd = selEnd - Character.charCount(cp);
-            }
-        } else {
-            if (selStart != selEnd) {
-                selStart = selEnd;
-                return;
-            }
-            if (selEnd < doc.length()) {
-                final int cp = doc.codePointAt(selEnd);
-                selStart = selEnd = selEnd + Character.charCount(cp);
-            }
-        }
-    }
-
-    private void insertAtSelection(CharSequence text) {
-        if (text == null || text.length() == 0) {
-            return;
-        }
-        final int start = clamp(selStart);
-        final int end = clamp(selEnd);
-        doc.replace(start, end, text.toString());
-        selStart = selEnd = start + text.length();
-    }
-
-    private boolean shortcut(CharSequence text) {
+    private boolean isShortcut(CharSequence text) {
         if (text == null || !otherModifierHeld()
                 || Character.codePointCount(text, 0, text.length()) != 1) {
             return false;
         }
         final int cp = Character.codePointAt(text, 0);
-        if (!Character.isLetterOrDigit(cp)) {
-            return false;
-        }
-        if (composingStart >= 0) {
-            doc.delete(clamp(composingStart), clamp(composingEnd));
-            composingStart = composingEnd = -1;
-            selStart = selEnd = clamp(selStart);
-            sync();
-        }
-        send(Keysym.forCharacter(cp, shiftHeld(), true));
-        return true;
+        return Character.isLetterOrDigit(cp);
     }
 
-    private int replaceStart() {
-        return clamp(composingStart >= 0 ? composingStart : selStart);
-    }
-
-    private int replaceEnd() {
-        return clamp(composingStart >= 0 ? composingEnd : selEnd);
-    }
-
-    private int cursorAfter(int start, int length, int newCursorPosition) {
-        final int pos = newCursorPosition > 0
-                ? start + length + (newCursorPosition - 1)
-                : start + newCursorPosition;
-        return clamp(pos);
-    }
-
-    private int clamp(int index) {
-        return Math.max(0, Math.min(doc.length(), index));
-    }
-
-    /**
-     * Sends the difference between the shadow and the new text, then trims the
-     * shadow to what an IME can look behind and tells it the new selection.
-     */
-    private void sync() {
-        delta.compose(doc, out);
-        trim();
-        updateSelection();
-    }
-
-    private void trim() {
-        if (doc.length() <= MAX_SHADOW) {
-            return;
-        }
-        int drop = doc.length() - MAX_SHADOW;
-        if (drop < doc.length() && Character.isLowSurrogate(doc.charAt(drop))) {
-            drop++;
-        }
-        doc.delete(0, drop);
-        selStart = Math.max(0, selStart - drop);
-        selEnd = Math.max(0, selEnd - drop);
-        if (composingStart >= 0) {
-            composingStart = Math.max(0, composingStart - drop);
-            composingEnd = Math.max(0, composingEnd - drop);
-            if (composingEnd <= composingStart) {
-                composingStart = composingEnd = -1;
-            }
-        }
-        delta.adopt(doc);
+    private static boolean isNavigation(int keysym) {
+        return keysym == Keysym.LEFT || keysym == Keysym.RIGHT
+                || keysym == Keysym.UP || keysym == Keysym.DOWN
+                || keysym == Keysym.HOME || keysym == Keysym.END
+                || keysym == Keysym.PAGE_UP || keysym == Keysym.PAGE_DOWN;
     }
 
     private void updateSelection() {
@@ -544,25 +364,27 @@ public class TextInput extends BaseInputConnection {
         final InputMethodManager imm =
                 target.getContext().getSystemService(InputMethodManager.class);
         if (imm != null) {
-            imm.updateSelection(target, selStart, selEnd, composingStart, composingEnd);
+            imm.updateSelection(target,
+                    session.selectionStart(), session.selectionEnd(),
+                    session.composingStart(), session.composingEnd());
         }
     }
 
-    private static boolean isModifier(int keysym) {
-        return keysym == Keysym.SHIFT_L || keysym == Keysym.SHIFT_R
-                || keysym == Keysym.CONTROL_L || keysym == Keysym.CONTROL_R
-                || keysym == Keysym.ALT_L || keysym == Keysym.SUPER_L
-                || keysym == Keysym.SUPER_R || keysym == Keysym.ISO_LEVEL3_SHIFT;
-    }
-
-    private void type(CharSequence text) {
-        if (text == null) {
+    private void sendKey(int keysym, boolean shift) {
+        if (keysym == 0) {
             return;
         }
-        for (int i = 0; i < text.length(); ) {
-            final int cp = Character.codePointAt(text, i);
-            i += Character.charCount(cp);
-            sendCharacter(cp);
+        boolean alreadyShifted = false;
+        if (shift) {
+            final Set<Integer> held = watcher.heldModifiers();
+            alreadyShifted = held.contains(Keysym.SHIFT_L) || held.contains(Keysym.SHIFT_R);
+        }
+        if (shift && !alreadyShifted) {
+            sink.keyDown(Keysym.SHIFT_L, KeySink.ID_TEXT_SHIFT);
+            send(keysym);
+            sink.keyUp(KeySink.ID_TEXT_SHIFT);
+        } else {
+            send(keysym);
         }
     }
 

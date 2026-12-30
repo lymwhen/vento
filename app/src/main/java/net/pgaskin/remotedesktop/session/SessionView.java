@@ -288,6 +288,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             public void touchNotice(String text) {
                 host.touchProblem(text);
             }
+
+            @Override
+            public void externalTouch() {
+                resetTextInput();
+            }
         });
         modes = new TouchModes(gestures, touch.mode());
         modes.setListener(mode -> host.touchModeChanged(mode));
@@ -307,9 +312,17 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // listener is set: measuring the row counts as a change to it, and Chrome
         // measures it when attached, so a change notification arrives during this
         // constructor.
-        softInput = new SoftInput(this, keyboard, () -> {
-            syncToolbarState();
-            applyInsets();
+        softInput = new SoftInput(this, keyboard, new SoftInput.Listener() {
+            @Override
+            public void chromeChanged() {
+                syncToolbarState();
+                applyInsets();
+            }
+
+            @Override
+            public void imeHidden() {
+                resetTextInput();
+            }
         });
         paste = new PasteTyper(this, scheduler, host::confirmPaste, host::nothingToPaste);
         follower = new WindowFollower(backend);
@@ -621,11 +634,17 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             Log.v(LAG_TAG, "pointer " + Math.round(x) + " " + Math.round(y)
                     + " " + SystemClock.uptimeMillis());
         }
+        if (buttons != 0) {
+            resetTextInput();
+        }
         backend.pointer(Math.round(x), Math.round(y), buttons);
     }
 
     @Override
     public void pointerEventRelative(int dx, int dy, int buttons) {
+        if (buttons != 0) {
+            resetTextInput();
+        }
         backend.pointerRelative(dx, dy, buttons);
     }
 
@@ -730,7 +749,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         mouse.cancel();
         keys.releaseAll();
         if (textInput != null) {
-            textInput.releaseAll();
+            textInput.resetExternal();
         }
     }
 
@@ -881,6 +900,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     @Override
     public boolean dispatchKeyEvent(KeyEvent ev) {
         if (keys.onKeyEvent(ev, this::externalKeyTyped)) {
+            resetTextInput();
             return true;
         }
         return super.dispatchKeyEvent(ev);
@@ -968,7 +988,16 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     @Override
     public void keyDown(int keysym, int keyId) {
+        if (keyId >= KeySink.ID_EXTENSION_KEYBOARD && keyId < KeySink.ID_SYSTEM_KEYBOARD) {
+            resetTextInput();
+        }
         backend.keyDown(keysym, keyId);
+    }
+
+    private void resetTextInput() {
+        if (textInput != null) {
+            textInput.resetExternal();
+        }
     }
 
     @Override
@@ -1151,6 +1180,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * ({@link TextInput#performContextMenuAction}).
      */
     private void pasteClipboard() {
+        resetTextInput();
         clipboard.read();
         paste.paste(clipboard.current(), PasteTyper.lockedModifiers(keyboard));
     }

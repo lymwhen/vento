@@ -51,6 +51,13 @@ public interface KeySink {
      */
     int ID_TEXT = 0x0003_0000;
 
+    /**
+     * Shift held by the system IME connection while it moves or selects with
+     * arrow keys; separate from the extension keyboard's own Shift so the two
+     * sources do not release each other.
+     */
+    int ID_TEXT_SHIFT = 0x0003_0001;
+
     void keyDown(int keysym, int keyId);
 
     void keyUp(int keyId);

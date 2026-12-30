@@ -61,6 +61,9 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
 
         /** Something about touch the user should be told, in one line. */
         void touchNotice(String text);
+
+        /** A touch went to the remote picture, so the remote focus may have moved. */
+        void externalTouch();
     }
 
     /** How long a line about the channel stays on screen, ms. */
@@ -124,6 +127,9 @@ final class TouchChannel implements StrictTouch.Desktop, StrictTouch.Bands, Cont
      */
     @Override
     public int sendTouch(int flags, int contact, int x, int y) {
+        if (flags == Contacts.DOWN) {
+            host.externalTouch();
+        }
         final int answer = backend.touch(flags, contact, x, y);
         if (flags != Contacts.MOTION) {
             Log.i(TAG, "send flags=" + flags + " contact=" + contact + " at " + x + "," + y

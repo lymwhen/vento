@@ -63,6 +63,13 @@ public final class TextDelta {
         replace(text, out);
     }
 
+    /** Emits the difference from one region to another without keeping state. */
+    public static void diff(CharSequence oldText, CharSequence nextText, Out out) {
+        final TextDelta d = new TextDelta();
+        d.adopt(oldText);
+        d.compose(nextText, out);
+    }
+
     /**
      * The region was accepted: {@code commitText}, or a completion picked from
      * the IME's list. The difference goes out the same way; what changes is that
