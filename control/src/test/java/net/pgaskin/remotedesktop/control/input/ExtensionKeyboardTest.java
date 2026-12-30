@@ -219,11 +219,12 @@ public class ExtensionKeyboardTest {
 
         final List<ExtensionKeyboard.Key> shown = new ArrayList<>(base);
         shown.addAll(ExtensionKeyboard.virtualClipboardKeys(true));
-        assertEquals(ExtensionKeyboard.ACTION_CLIPBOARD_INPUT,
+        assertEquals(ExtensionKeyboard.ACTION_NATIVE_INPUT,
                 shown.get(base.size()).action());
+        assertEquals("Native input", shown.get(base.size()).label());
         assertEquals(ExtensionKeyboard.ACTION_COPY, shown.get(base.size() + 1).action());
         assertEquals(ExtensionKeyboard.ACTION_PASTE_REMOTE, shown.get(base.size() + 2).action());
-        assertEquals("clipboard_input", shown.get(base.size()).icon());
+        assertEquals("native_input", shown.get(base.size()).icon());
         assertEquals("copy", shown.get(base.size() + 1).icon());
         assertEquals("paste", shown.get(base.size() + 2).icon());
 

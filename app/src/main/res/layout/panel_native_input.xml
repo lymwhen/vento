@@ -3,14 +3,14 @@
     SPDX-FileCopyrightText: 2026 Patrick Gaskin
     SPDX-License-Identifier: GPL-3.0-or-later
 
-    The input-to-clipboard panel, over the session in the same window so the
+    The native input panel, over the session in the same window so the
     desktop behind it stays focused and held remote keys are not released.
     It sits above the system IME: the overlay's bottom padding is set from the
     IME inset, and the card stays compact on short landscape screens.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/clipboard_input_overlay"
+    android:id="@+id/native_input_overlay"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#66000000"
@@ -18,7 +18,7 @@
     android:focusable="true">
 
     <com.google.android.material.card.MaterialCardView
-        android:id="@+id/clipboard_input_card"
+        android:id="@+id/native_input_card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
@@ -43,48 +43,48 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/clipboard_input_title"
+                    android:id="@+id/native_input_title"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="@string/clipboard_input_title"
+                    android:text="@string/native_input_title"
                     android:textAppearance="?attr/textAppearanceTitleMedium"
                     android:textColor="?attr/colorOnSurface" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/clipboard_input_cancel"
+                    android:id="@+id/native_input_cancel"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@android:string/cancel" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/clipboard_input_copy"
+                    android:id="@+id/native_input_confirm"
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
                     android:enabled="false"
-                    android:text="@string/clipboard_input_copy" />
+                    android:text="@string/native_input_confirm" />
 
             </LinearLayout>
 
             <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/clipboard_input_field"
+                android:id="@+id/native_input_field"
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_marginTop="2dp"
                 android:layout_marginEnd="8dp"
-                android:hint="@string/clipboard_input_hint"
-                app:helperText="@string/clipboard_input_helper"
+                android:hint="@string/native_input_hint"
+                app:helperText="@string/native_input_helper"
                 app:helperTextEnabled="true">
 
                 <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/clipboard_input_text"
+                    android:id="@+id/native_input_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="start|top"

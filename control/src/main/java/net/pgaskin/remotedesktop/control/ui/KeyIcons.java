@@ -56,7 +56,7 @@ final class KeyIcons {
     static final String WINDOWS = "windows";
     static final String PASTE = "paste";
     static final String COPY = "copy";
-    static final String CLIPBOARD_INPUT = "clipboard_input";
+    static final String NATIVE_INPUT = "native_input";
     static final String HOME = "home";
     static final String END = "end";
 
@@ -108,7 +108,7 @@ final class KeyIcons {
             case WINDOWS -> new Icon(windows(), 0);
             case PASTE -> new Icon(paste(), 0.09f);
             case COPY -> new Icon(copy(), 0.09f);
-            case CLIPBOARD_INPUT -> new Icon(clipboardInput(), 0.09f);
+            case NATIVE_INPUT -> new Icon(nativeInput(), 0.09f);
             case HOME -> new Icon(toBar(false), 0.10f);
             case END -> new Icon(toBar(true), 0.10f);
             case DISCONNECT -> new Icon(disconnect(), 0.09f);
@@ -286,24 +286,17 @@ final class KeyIcons {
         return p;
     }
 
-    /** A clipboard with a plus: the text goes onto the clipboard. */
-    private static Path clipboardInput() {
+    /** A text field with a caret and two lines: the native input panel. */
+    private static Path nativeInput() {
         final Path p = new Path();
-        p.moveTo(0.34f, 0.14f);
-        p.lineTo(0.12f, 0.14f);
-        p.lineTo(0.12f, 0.96f);
-        p.lineTo(0.88f, 0.96f);
-        p.lineTo(0.88f, 0.14f);
-        p.lineTo(0.66f, 0.14f);
-        p.moveTo(0.34f, 0.24f);
-        p.lineTo(0.34f, 0.04f);
-        p.lineTo(0.66f, 0.04f);
-        p.lineTo(0.66f, 0.24f);
-        p.close();
-        p.moveTo(0.50f, 0.42f);
-        p.lineTo(0.50f, 0.74f);
-        p.moveTo(0.34f, 0.58f);
-        p.lineTo(0.66f, 0.58f);
+        p.addRoundRect(new RectF(0.08f, 0.16f, 0.92f, 0.84f),
+                0.10f, 0.10f, Path.Direction.CW);
+        p.moveTo(0.30f, 0.32f);
+        p.lineTo(0.30f, 0.68f);
+        p.moveTo(0.44f, 0.40f);
+        p.lineTo(0.74f, 0.40f);
+        p.moveTo(0.44f, 0.56f);
+        p.lineTo(0.66f, 0.56f);
         return p;
     }
 

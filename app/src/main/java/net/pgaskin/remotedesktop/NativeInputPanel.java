@@ -24,22 +24,23 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.textfield.TextInputEditText;
 
 /**
- * The input-to-clipboard panel, laid over the session in its own window.
+ * The native input panel, laid over the session in its own window.
  *
  * <p>Not a dialog window: keeping the session window focused means held remote
  * keys and modifiers stay as the user left them, and the system IME simply
  * moves from the session's InputConnection to this panel's EditText and back.
- * The panel sits above the IME, and the card width is capped like the
- * connection panel.
+ * Confirming hands the text to the host, which copies it to the clipboard and
+ * types it at the remote's current focus. The panel sits above the IME, and the
+ * card width is capped like the connection panel.
  */
-final class ClipboardInputPanel {
+final class NativeInputPanel {
 
     interface Host {
         /** The user confirmed; {@code text} is non-empty. */
-        void clipboardInputConfirmed(String text);
+        void nativeInputConfirmed(String text);
 
         /** The panel closed, whether confirmed, cancelled or dismissed. */
-        void clipboardInputDismissed();
+        void nativeInputDismissed();
     }
 
     private static final int MAX_WIDTH_DP = 560;
@@ -50,32 +51,32 @@ final class ClipboardInputPanel {
     private final View overlay;
     private final MaterialCardView card;
     private final TextInputEditText field;
-    private final MaterialButton copy;
+    private final MaterialButton confirm;
     private boolean showing;
 
-    static ClipboardInputPanel show(Activity activity, Host host) {
-        final ClipboardInputPanel panel = new ClipboardInputPanel(activity, host);
+    static NativeInputPanel show(Activity activity, Host host) {
+        final NativeInputPanel panel = new NativeInputPanel(activity, host);
         panel.open();
         return panel;
     }
 
-    private ClipboardInputPanel(Activity activity, Host host) {
+    private NativeInputPanel(Activity activity, Host host) {
         this.activity = activity;
         this.host = host;
         root = activity.findViewById(android.R.id.content);
         overlay = LayoutInflater.from(activity)
-                .inflate(R.layout.panel_clipboard_input, root, false);
-        card = overlay.findViewById(R.id.clipboard_input_card);
-        field = overlay.findViewById(R.id.clipboard_input_text);
-        copy = overlay.findViewById(R.id.clipboard_input_copy);
-        final View cancel = overlay.findViewById(R.id.clipboard_input_cancel);
+                .inflate(R.layout.panel_native_input, root, false);
+        card = overlay.findViewById(R.id.native_input_card);
+        field = overlay.findViewById(R.id.native_input_text);
+        confirm = overlay.findViewById(R.id.native_input_confirm);
+        final View cancel = overlay.findViewById(R.id.native_input_cancel);
 
         card.setClickable(true);
         card.setOnClickListener(v -> {
         });
         overlay.setOnClickListener(v -> dismiss());
         cancel.setOnClickListener(v -> dismiss());
-        copy.setOnClickListener(v -> confirm());
+        confirm.setOnClickListener(v -> confirm());
         field.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -87,7 +88,7 @@ final class ClipboardInputPanel {
 
             @Override
             public void afterTextChanged(Editable s) {
-                copy.setEnabled(s != null && s.length() > 0);
+                confirm.setEnabled(s != null && s.length() > 0);
             }
         });
         ViewCompat.setOnApplyWindowInsetsListener(overlay, (v, insets) -> {
@@ -148,8 +149,8 @@ final class ClipboardInputPanel {
             return;
         }
         hide();
-        host.clipboardInputDismissed();
-        host.clipboardInputConfirmed(value);
+        host.nativeInputDismissed();
+        host.nativeInputConfirmed(value);
     }
 
     /** Close from the user: cancel, scrim tap or back. */
@@ -158,7 +159,7 @@ final class ClipboardInputPanel {
             return;
         }
         hide();
-        host.clipboardInputDismissed();
+        host.nativeInputDismissed();
     }
 
     /** Close without calling the host, for the activity's teardown. */

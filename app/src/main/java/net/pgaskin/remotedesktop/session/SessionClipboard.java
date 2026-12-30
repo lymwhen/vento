@@ -39,9 +39,6 @@ final class SessionClipboard implements ClipboardManager.OnPrimaryClipChangedLis
 
     private static final int MAX_CHARS = 1 << 20; // longer clips are ignored
 
-    /** Result of writing text entered for the clipboard. */
-    enum LocalResult { FAILED, COPIED, SENT }
-
     /** Called whenever the local clipboard changes, for a backend that can push. */
     interface Sink {
         void clipboardToRemote(String text);
@@ -107,7 +104,8 @@ final class SessionClipboard implements ClipboardManager.OnPrimaryClipChangedLis
 
     /**
      * Main thread. Put user-entered text on the local clipboard and, when local
-     * clipboard sharing is on, offer it to the remote too.
+     * clipboard sharing is on, offer it to the remote too. Returns whether the
+     * local clipboard write succeeded.
      *
      * <p>The write sets {@link #written} before touching the clipboard, for the
      * same reason {@link #fromRemote} does: the change callback can run before
@@ -115,9 +113,9 @@ final class SessionClipboard implements ClipboardManager.OnPrimaryClipChangedLis
      * clipboard to the remote. Because this path is the user's own copy, it
      * pushes the text explicitly instead of relying on that callback.
      */
-    LocalResult setLocal(String text) {
+    boolean setLocal(String text) {
         if (cm == null || text == null || text.isEmpty()) {
-            return LocalResult.FAILED;
+            return false;
         }
         lastSeen = text;
         forRemote = text;
@@ -127,14 +125,13 @@ final class SessionClipboard implements ClipboardManager.OnPrimaryClipChangedLis
         } catch (RuntimeException e) {
             written = false;
             Log.w(TAG, "cannot set the clipboard", e);
-            return LocalResult.FAILED;
+            return false;
         }
         if (AppSettings.clipboardOut(ctx)
                 && text.getBytes(StandardCharsets.UTF_8).length <= MAX_CHARS) {
             sink.clipboardToRemote(text);
-            return LocalResult.SENT;
         }
-        return LocalResult.COPIED;
+        return true;
     }
 
     /** Main thread. Set the local clipboard to text copied on the remote. */

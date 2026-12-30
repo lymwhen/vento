@@ -71,8 +71,8 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     /** The virtual key bar's IME toggle and close actions. */
     public static final String ACTION_IME = "ime";
     public static final String ACTION_CLOSE = "close";
-    /** The virtual key bar's clipboard actions. */
-    public static final String ACTION_CLIPBOARD_INPUT = "clipboard_input";
+    /** The virtual key bar's native input and clipboard actions. */
+    public static final String ACTION_NATIVE_INPUT = "native_input";
     public static final String ACTION_COPY = "copy";
     public static final String ACTION_PASTE_REMOTE = "paste_remote";
 
@@ -384,16 +384,16 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     }
 
     /**
-     * The clipboard actions at the end of the virtual bar's scrolling row.
-     * Input-to-clipboard is only offered when local clipboard sharing is on;
-     * Copy and Paste are always available because they work on the remote's
-     * own clipboard even when local sharing is off.
+     * The native input and clipboard actions at the end of the virtual bar's
+     * scrolling row. Native input is only offered when local clipboard sharing
+     * is on; Copy and Paste are always available because they work on the
+     * remote's own clipboard even when local sharing is off.
      */
     public static List<Key> virtualClipboardKeys(boolean includeInput) {
         final List<Key> k = new ArrayList<>();
         if (includeInput) {
-            k.add(Key.action("Input to clipboard", "clipboard_input",
-                    ACTION_CLIPBOARD_INPUT, 5));
+            k.add(Key.action("Native input", "native_input",
+                    ACTION_NATIVE_INPUT, 5));
         }
         k.add(Key.action("Copy", "copy", ACTION_COPY, 5));
         k.add(Key.action("Paste", "paste", ACTION_PASTE_REMOTE, 5));

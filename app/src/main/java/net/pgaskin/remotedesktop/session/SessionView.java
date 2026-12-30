@@ -110,8 +110,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         /** The paste key was pressed with an empty clipboard. */
         void nothingToPaste();
 
-        /** The input-to-clipboard key was pressed; the screen shows its text panel. */
-        default void clipboardInputRequested() {
+        /** The native input key was pressed; the screen shows its text panel. */
+        default void nativeInputRequested() {
         }
 
         /**
@@ -152,9 +152,6 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
          */
         void soundChanged();
     }
-
-    /** What the input-to-clipboard panel did with the text it collected. */
-    public enum ClipboardInputResult { FAILED, COPIED, SYNCED }
 
     /**
      * How often the session is polled for the two things it cannot announce:
@@ -1184,14 +1181,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         });
     }
 
-    /**
-     * The row's only action key, which types the clipboard rather than sending
-     * Ctrl+V ({@link PasteTyper}).
-     */
     @Override
     public void keyAction(String name) {
-        if (ExtensionKeyboard.ACTION_CLIPBOARD_INPUT.equals(name)) {
-            host.clipboardInputRequested();
+        if (ExtensionKeyboard.ACTION_NATIVE_INPUT.equals(name)) {
+            host.nativeInputRequested();
         } else if (ExtensionKeyboard.ACTION_COPY.equals(name)) {
             sendClipboardShortcut(Keysym.fromKeyChar('c'));
         } else if (ExtensionKeyboard.ACTION_PASTE_REMOTE.equals(name)) {
@@ -1235,16 +1228,23 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         }
     }
 
-    /** Write text from the input panel to the local clipboard, and sync it if enabled. */
-    public ClipboardInputResult setClipboardFromInput(String text) {
-        return switch (clipboard.setLocal(text)) {
-            case FAILED -> ClipboardInputResult.FAILED;
-            case COPIED -> ClipboardInputResult.COPIED;
-            case SENT -> ClipboardInputResult.SYNCED;
-        };
+    /**
+     * Put text from the native input panel on the local clipboard, sync it to
+     * the remote clipboard, and type it at the remote's current focus without
+     * waiting for the clipboard round trip. Returns whether the local clipboard
+     * write succeeded; the typing still runs if it did not.
+     */
+    public boolean nativeInput(String text) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        final boolean copied = clipboard.setLocal(text);
+        resetTextInput();
+        paste.paste(text, PasteTyper.lockedModifiers(keyboard));
+        return copied;
     }
 
-    /** Return focus and the session IME after the input-to-clipboard panel closes. */
+    /** Return focus and the session IME after the native input panel closes. */
     public void restoreInputFocus() {
         requestFocus();
         softInput.sync();

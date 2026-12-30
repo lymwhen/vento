@@ -121,7 +121,7 @@ public final class SessionActivity extends Activity
     /** Every open dialog on this screen, and the connection's prompt dialogs. */
     private final Dialogs.Tracker dialogs = new Dialogs.Tracker();
     private PromptDialogs prompts;
-    private ClipboardInputPanel clipboardInput;
+    private NativeInputPanel nativeInput;
 
     /**
      * The input preferences the view's config was built from, so that returning
@@ -682,9 +682,9 @@ public final class SessionActivity extends Activity
     protected void onDestroy() {
         super.onDestroy();
         // A dialog still open when its activity is destroyed leaks its window.
-        if (clipboardInput != null) {
-            clipboardInput.dispose();
-            clipboardInput = null;
+        if (nativeInput != null) {
+            nativeInput.dispose();
+            nativeInput = null;
         }
         if (panel != null) {
             panel.dismiss();
@@ -738,8 +738,8 @@ public final class SessionActivity extends Activity
      * reliable enough to build a double-back confirmation on.
      */
     private void backRequested() {
-        if (clipboardInput != null && clipboardInput.isShowing()) {
-            clipboardInput.dismiss();
+        if (nativeInput != null && nativeInput.isShowing()) {
+            nativeInput.dismiss();
             return;
         }
         if (leaving != null && leaving.isShowing()) {
@@ -963,8 +963,8 @@ public final class SessionActivity extends Activity
 
     @Override
     public void disconnected() {
-        if (clipboardInput != null && clipboardInput.isShowing()) {
-            clipboardInput.dismiss();
+        if (nativeInput != null && nativeInput.isShowing()) {
+            nativeInput.dismiss();
         }
         // Declined at a prompt, or disconnected by the user from the region,
         // the back gesture, or the notification's button.
@@ -973,22 +973,22 @@ public final class SessionActivity extends Activity
         }
     }
 
-    // ---- input to clipboard -------------------------------------------------
+    // ---- native input -------------------------------------------------------
 
     @Override
-    public void clipboardInputRequested() {
-        if (clipboardInput != null && clipboardInput.isShowing()) {
+    public void nativeInputRequested() {
+        if (nativeInput != null && nativeInput.isShowing()) {
             return;
         }
-        clipboardInput = ClipboardInputPanel.show(this, new ClipboardInputPanel.Host() {
+        nativeInput = NativeInputPanel.show(this, new NativeInputPanel.Host() {
             @Override
-            public void clipboardInputConfirmed(String text) {
-                onClipboardInputConfirmed(text);
+            public void nativeInputConfirmed(String text) {
+                onNativeInputConfirmed(text);
             }
 
             @Override
-            public void clipboardInputDismissed() {
-                clipboardInput = null;
+            public void nativeInputDismissed() {
+                nativeInput = null;
                 if (view != null && !isFinishing() && !isDestroyed()) {
                     view.restoreInputFocus();
                 }
@@ -996,15 +996,13 @@ public final class SessionActivity extends Activity
         });
     }
 
-    private void onClipboardInputConfirmed(String text) {
-        final SessionView.ClipboardInputResult result = view == null
-                ? SessionView.ClipboardInputResult.FAILED : view.setClipboardFromInput(text);
-        final int message = switch (result) {
-            case FAILED -> R.string.clipboard_input_failed;
-            case COPIED -> R.string.clipboard_input_local_only;
-            case SYNCED -> R.string.clipboard_input_synced;
-        };
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    private void onNativeInputConfirmed(String text) {
+        if (view == null) {
+            return;
+        }
+        if (!view.nativeInput(text)) {
+            Toast.makeText(this, R.string.native_input_clipboard_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     // ---- the paste key -----------------------------------------------------
