@@ -109,8 +109,11 @@
         <item quantity="other">You are now %1$d steps away from being a developer.</item>
     </plurals>
     <string name="settings_session_timeout">Session timeout</string>
-    <string name="settings_session_timeout_summary">Automatically disconnect inactive sessions.</string>
+    <string name="settings_session_timeout_summary">Automatically disconnect sessions left off screen for this long.</string>
     <string name="settings_session_timeout_never">Never</string>
+    <string name="settings_battery_optimization">Battery optimization</string>
+    <string name="settings_battery_optimization_summary">Allow ToRDP to keep connections alive in the background.</string>
+    <string name="settings_battery_optimization_done">Unrestricted; background connections stay alive.</string>
     <plurals name="duration_minutes">
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>

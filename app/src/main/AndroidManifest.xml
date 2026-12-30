@@ -26,6 +26,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!--
+        Lets the app ask the system to exempt it from battery optimization on
+        first launch, and from the settings row. An optimized app can be frozen
+        in the background and lose its connection despite the foreground
+        service.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!--
         The lock screen shown before an export that includes the saved
         passwords in the clear. It asks for a device credential; a fingerprint
         is one way to give it.

@@ -129,6 +129,13 @@ public final class HomeActivity extends AppCompatActivity {
         if (savedInstanceState != null && savedInstanceState.getBoolean("reorder")) {
             reorderPinned();
         }
+        if (savedInstanceState == null && BatteryOptimization.claimFirstLaunchPrompt(this)) {
+            getWindow().getDecorView().post(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    BatteryOptimization.request(this);
+                }
+            });
+        }
     }
 
     @Override

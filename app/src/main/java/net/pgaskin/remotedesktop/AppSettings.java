@@ -89,7 +89,7 @@ public final class AppSettings {
         m.put(KEY_CLIPBOARD_OUT, true);
         m.put(KEY_CLIPBOARD_IN, true);
         m.put(KEY_RELEASE_KEYS, true);
-        m.put(KEY_SESSION_TIMEOUT, "0");
+        m.put(KEY_SESSION_TIMEOUT, "5");
         m.put(KEY_DEVELOPER_MODE, false);
         m.put(KEY_EXTERNAL_LAUNCH, false);
         return Collections.unmodifiableMap(m);

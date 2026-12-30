@@ -259,10 +259,18 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
          */
         private final Map<String, Preference> backendRows = new LinkedHashMap<>();
 
+        /** The battery exemption row, while the general screen is shown. */
+        private Preference batteryRow;
+
         @Override
         public void onResume() {
             super.onResume();
             versionTaps = 0; // taps across two visits do not count as one run
+            if (batteryRow != null) {
+                batteryRow.setSummary(BatteryOptimization.isIgnoring(requireContext())
+                        ? R.string.settings_battery_optimization_done
+                        : R.string.settings_battery_optimization_summary);
+            }
             final String notSetUp = getString(R.string.settings_backend_setup);
             for (Map.Entry<String, Preference> row : backendRows.entrySet()) {
                 final Preference p = row.getValue();
@@ -406,6 +414,7 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     R.string.settings_confirm_disconnect,
                     R.string.settings_confirm_disconnect_summary, true));
             screen.addPreference(sessionTimeout());
+            screen.addPreference(batteryOptimization());
             screen.addPreference(switchPref(AppSettings.KEY_HUD, R.string.settings_hud,
                     R.string.settings_hud_summary, false));
             screen.addPreference(switchPref(AppSettings.KEY_KEEP_AWAKE,
@@ -721,7 +730,7 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntries(AppSettings.SESSION_TIMEOUTS.stream()
                     .map(m -> AppSettings.timeoutLabel(requireContext(), m))
                     .toArray(CharSequence[]::new));
-            p.setDefaultValue("0");
+            p.setDefaultValue("5");
             // The label rather than the row's own entry, which is null for a
             // value not in the list: an imported file may contain any number
             // of minutes.
@@ -736,6 +745,21 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                 requireView().post(Sessions::timeoutChanged);
                 return true;
             });
+            return p;
+        }
+
+        /** Asks for the battery exemption, or confirms it is already granted. */
+        private Preference batteryOptimization() {
+            final Preference p = link(R.string.settings_battery_optimization,
+                    R.string.settings_battery_optimization_summary, () -> {
+                        if (BatteryOptimization.isIgnoring(requireContext())) {
+                            said(R.string.settings_battery_optimization_done);
+                        } else {
+                            BatteryOptimization.request(requireActivity());
+                        }
+                    });
+            p.setKey("batteryOptimization");
+            batteryRow = p;
             return p;
         }
 

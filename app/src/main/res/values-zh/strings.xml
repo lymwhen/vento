@@ -99,8 +99,11 @@
         <item quantity="other">距离成为开发者还差 %1$d 步。</item>
     </plurals>
     <string name="settings_session_timeout">会话超时</string>
-    <string name="settings_session_timeout_summary">自动断开会话中无操作的连接。</string>
+    <string name="settings_session_timeout_summary">会话离开画面超过此时间后自动断开。</string>
     <string name="settings_session_timeout_never">永不</string>
+    <string name="settings_battery_optimization">电池优化</string>
+    <string name="settings_battery_optimization_summary">允许 ToRDP 在后台保持连接，避免切到其他应用后断开。</string>
+    <string name="settings_battery_optimization_done">已忽略电池优化，后台连接不受限制。</string>
     <plurals name="duration_minutes">
         <item quantity="other">%1$d 分钟</item>
     </plurals>
