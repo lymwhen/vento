@@ -7,8 +7,8 @@
     since a SessionView needs its host and backend, which XML attributes cannot
     express.
 
-    While connecting only the Material 3 loading indicator and its label are
-    shown: no panel and no scrim.
+    While connecting only the Material 3 pentagon loading animation and its
+    label are shown: no panel and no scrim.
 -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -23,17 +23,9 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <!--
-            The indicator draws at its 48 dp container size regardless of the
-            view bounds, so it is scaled up around its centre (2.2x, about
-            106 dp) while keeping a matching layout box for the label below.
-        -->
-        <com.google.android.material.loadingindicator.LoadingIndicator
-            style="@style/Widget.Material3.LoadingIndicator"
-            android:layout_width="106dp"
-            android:layout_height="106dp"
-            android:scaleX="2.2"
-            android:scaleY="2.2" />
+        <net.pgaskin.remotedesktop.PentagonLoadingIndicator
+            android:layout_width="104dp"
+            android:layout_height="104dp" />
 
         <TextView
             android:layout_width="wrap_content"

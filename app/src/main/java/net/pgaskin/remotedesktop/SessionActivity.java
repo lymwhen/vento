@@ -17,7 +17,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.WindowInsets;
@@ -655,7 +654,6 @@ public final class SessionActivity extends Activity
     @Override
     protected void onPause() {
         super.onPause();
-        backDisconnectArmedAt = 0;
         savePreview();
     }
 
@@ -728,14 +726,11 @@ public final class SessionActivity extends Activity
         Connections.save(this, connection);
     }
 
-    /** Window in which a second back disconnects. */
-    private static final long BACK_DISCONNECT_HINT_MS = 3000;
-    private long backDisconnectArmedAt;
-
     /**
-     * The system back gesture and the back button. The first back only hints;
-     * a second one inside the window disconnects outright, with no dialog,
-     * whether the session is connecting or already on the desktop.
+     * The system back gesture and the back button: one back disconnects
+     * outright, with no hint and no dialog. On immersive full-screen the first
+     * back swipe is the system's own gesture guard, so a second one is not
+     * reliable enough to build a double-back confirmation on.
      */
     private void backRequested() {
         if (leaving != null && leaving.isShowing()) {
@@ -746,24 +741,11 @@ public final class SessionActivity extends Activity
             leave();
             return;
         }
-        hintOrDisconnect();
+        disconnectNow();
     }
 
-    /**
-     * Show the hint on the first press, disconnect on the second one inside
-     * the window. Shared by back in every state and by the toolbar's
-     * disconnect while connecting.
-     */
-    private void hintOrDisconnect() {
-        final long now = SystemClock.elapsedRealtime();
-        if (backDisconnectArmedAt == 0
-                || now - backDisconnectArmedAt > BACK_DISCONNECT_HINT_MS) {
-            backDisconnectArmedAt = now;
-            Toast.makeText(this, R.string.session_disconnect_back_hint,
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-        backDisconnectArmedAt = 0;
+    /** Disconnect and return to the connection list without asking. */
+    private void disconnectNow() {
         savePreview();
         session.disconnect();
         leave();
@@ -790,10 +772,9 @@ public final class SessionActivity extends Activity
         // While connecting there is no desktop yet to protect with a dialog.
         final Backend.State state = session.backend().state();
         if (state == Backend.State.IDLE || state == Backend.State.CONNECTING) {
-            hintOrDisconnect();
+            disconnectNow();
             return;
         }
-        backDisconnectArmedAt = 0;
         if (!AppSettings.confirmDisconnect(this)) {
             savePreview();
             session.disconnect();

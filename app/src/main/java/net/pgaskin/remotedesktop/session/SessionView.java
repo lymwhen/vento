@@ -1307,15 +1307,22 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         if (backend.viewOnly()) {
             toolbar.setItems(List.of(Toolbar.standard().get(0), Toolbar.standard().get(1)));
         } else {
+            final String modeIcon = modes.requested() == TouchMode.TOUCHPAD
+                    ? "pointer" : "finger";
             final List<Toolbar.Item> items = new ArrayList<>(Toolbar.session());
-            if (joystick.mode() == Joystick.Mode.ORIGIN) {
-                items.replaceAll(i -> TapRegions.PAN_MODE.equals(i.name())
-                        ? new Toolbar.Item(i.name(), "origin") : i);
-            }
+            items.replaceAll(i -> {
+                if (TapRegions.PAN_MODE.equals(i.name())
+                        && joystick.mode() == Joystick.Mode.ORIGIN) {
+                    return new Toolbar.Item(i.name(), "origin");
+                }
+                if (TapRegions.MODE.equals(i.name())) {
+                    return new Toolbar.Item(i.name(), modeIcon);
+                }
+                return i;
+            });
             toolbar.setItems(items);
         }
         toolbar.setActive(TapRegions.KEYBOARD, keyboard.visible());
-        toolbar.setActive(TapRegions.MODE, modes.mode() == TouchMode.TOUCHPAD);
     }
 
     /**

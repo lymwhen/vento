@@ -63,6 +63,8 @@ final class KeyIcons {
     static final String INFO = "info";
     static final String KEYBOARD = "keyboard";
     static final String MODE = "mode";
+    static final String POINTER = "pointer";
+    static final String FINGER = "finger";
     static final String JOYSTICK = "joystick";
     static final String ORIGIN = "origin";
     static final String ZOOM_IN = "zoom_in";
@@ -108,7 +110,8 @@ final class KeyIcons {
             case DISCONNECT -> new Icon(disconnect(), 0.09f);
             case INFO -> new Icon(info(), 0.09f);
             case KEYBOARD -> new Icon(keyboard(), 0.09f);
-            case MODE -> new Icon(mode(), 0.09f);
+            case MODE, POINTER -> new Icon(pointer(), 0.09f);
+            case FINGER -> new Icon(finger(), 0.09f);
             case JOYSTICK -> new Icon(joystick(), 0.09f);
             case ORIGIN -> new Icon(origin(), 0f);
             case ZOOM_IN -> new Icon(zoom(true), 0.09f);
@@ -177,6 +180,9 @@ final class KeyIcons {
         p.lineTo(0.30f, 0.50f);
         p.lineTo(0.07f, 0.50f);
         p.close();
+        final Matrix m = new Matrix();
+        m.setScale(0.84f, 0.84f, 0.50f, 0.50f);
+        p.transform(m);
         return p;
     }
 
@@ -315,18 +321,34 @@ final class KeyIcons {
         return p;
     }
 
-    /** A pointer arrow with a touch ring: the RT/TP mode switch. */
-    private static Path mode() {
+    /** The mouse pointer: TP mode. */
+    private static Path pointer() {
         final Path p = new Path();
-        p.moveTo(0.16f, 0.08f);
-        p.lineTo(0.16f, 0.78f);
-        p.lineTo(0.36f, 0.60f);
-        p.lineTo(0.52f, 0.94f);
-        p.lineTo(0.66f, 0.88f);
-        p.lineTo(0.50f, 0.54f);
-        p.lineTo(0.78f, 0.54f);
+        p.moveTo(0.22f, 0.08f);
+        p.lineTo(0.22f, 0.82f);
+        p.lineTo(0.40f, 0.65f);
+        p.lineTo(0.54f, 0.94f);
+        p.lineTo(0.68f, 0.87f);
+        p.lineTo(0.54f, 0.58f);
+        p.lineTo(0.78f, 0.58f);
         p.close();
-        p.addCircle(0.78f, 0.24f, 0.16f, Path.Direction.CW);
+        return p;
+    }
+
+    /** A pointing finger: RT (remote touch) mode. */
+    private static Path finger() {
+        final Path p = new Path();
+        final RectF tip = new RectF(0.40f, 0.10f, 0.60f, 0.56f);
+        p.addRoundRect(tip, 0.10f, 0.10f, Path.Direction.CW);
+        p.moveTo(0.40f, 0.56f);
+        p.lineTo(0.40f, 0.66f);
+        p.quadTo(0.30f, 0.72f, 0.30f, 0.82f);
+        p.quadTo(0.30f, 0.92f, 0.42f, 0.92f);
+        p.lineTo(0.66f, 0.92f);
+        p.quadTo(0.78f, 0.92f, 0.78f, 0.80f);
+        p.lineTo(0.78f, 0.64f);
+        p.quadTo(0.78f, 0.54f, 0.68f, 0.54f);
+        p.lineTo(0.60f, 0.54f);
         return p;
     }
 
@@ -410,15 +432,15 @@ final class KeyIcons {
         return p;
     }
 
-    /** A small keyboard: the system IME toggle. */
+    /** A small keyboard: the system IME toggle, centred in the unit box. */
     private static Path ime() {
         final Path p = new Path();
-        final RectF r = new RectF(0.06f, 0.16f, 0.94f, 0.72f);
+        final RectF r = new RectF(0.06f, 0.22f, 0.94f, 0.78f);
         p.addRoundRect(r, 0.08f, 0.08f, Path.Direction.CW);
-        p.moveTo(0.24f, 0.34f);
-        p.lineTo(0.76f, 0.34f);
-        p.moveTo(0.24f, 0.50f);
-        p.lineTo(0.60f, 0.50f);
+        p.moveTo(0.24f, 0.40f);
+        p.lineTo(0.76f, 0.40f);
+        p.moveTo(0.24f, 0.56f);
+        p.lineTo(0.60f, 0.56f);
         return p;
     }
 
