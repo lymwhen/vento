@@ -111,7 +111,7 @@ final class KeyIcons {
             case INFO -> new Icon(info(), 0.09f);
             case KEYBOARD -> new Icon(keyboard(), 0.09f);
             case MODE, POINTER -> new Icon(pointer(), 0.09f);
-            case FINGER -> new Icon(finger(), 0.09f);
+            case FINGER -> new Icon(finger(), 0f);
             case JOYSTICK -> new Icon(joystick(), 0.09f);
             case ORIGIN -> new Icon(origin(), 0f);
             case ZOOM_IN -> new Icon(zoom(true), 0.09f);
@@ -335,20 +335,71 @@ final class KeyIcons {
         return p;
     }
 
-    /** A pointing finger: RT (remote touch) mode. */
+    /**
+     * A pointing finger with a touch ripple: RT (remote touch) mode.
+     *
+     * <p>Path from Material Symbols Outlined {@code touch_app} (Apache-2.0),
+     * shifted so its bounding box is centred in the unit box.
+     */
     private static Path finger() {
         final Path p = new Path();
-        final RectF tip = new RectF(0.40f, 0.10f, 0.60f, 0.56f);
-        p.addRoundRect(tip, 0.10f, 0.10f, Path.Direction.CW);
-        p.moveTo(0.40f, 0.56f);
-        p.lineTo(0.40f, 0.66f);
-        p.quadTo(0.30f, 0.72f, 0.30f, 0.82f);
-        p.quadTo(0.30f, 0.92f, 0.42f, 0.92f);
-        p.lineTo(0.66f, 0.92f);
-        p.quadTo(0.78f, 0.92f, 0.78f, 0.80f);
-        p.lineTo(0.78f, 0.64f);
-        p.quadTo(0.78f, 0.54f, 0.68f, 0.54f);
-        p.lineTo(0.60f, 0.54f);
+        p.moveTo(0.4365f, 0.9167f);
+        p.quadTo(0.4073f, 0.9167f, 0.3818f, 0.9042f);
+        p.quadTo(0.3563f, 0.8917f, 0.3385f, 0.8688f);
+        p.lineTo(0.1115f, 0.5802f);
+        p.lineTo(0.1313f, 0.5594f);
+        p.quadTo(0.1521f, 0.5375f, 0.1812f, 0.5333f);
+        p.quadTo(0.2104f, 0.5292f, 0.2354f, 0.5448f);
+        p.lineTo(0.3125f, 0.5917f);
+        p.lineTo(0.3125f, 0.25f);
+        p.quadTo(0.3125f, 0.2323f, 0.3245f, 0.2203f);
+        p.quadTo(0.3365f, 0.2083f, 0.3542f, 0.2083f);
+        p.quadTo(0.3719f, 0.2083f, 0.3844f, 0.2203f);
+        p.quadTo(0.3969f, 0.2323f, 0.3969f, 0.25f);
+        p.lineTo(0.3969f, 0.7417f);
+        p.lineTo(0.2958f, 0.6792f);
+        p.lineTo(0.4042f, 0.8177f);
+        p.quadTo(0.4104f, 0.825f, 0.4188f, 0.8292f);
+        p.quadTo(0.4271f, 0.8333f, 0.4365f, 0.8333f);
+        p.lineTo(0.6667f, 0.8333f);
+        p.quadTo(0.701f, 0.8333f, 0.7255f, 0.8089f);
+        p.quadTo(0.75f, 0.7844f, 0.75f, 0.75f);
+        p.lineTo(0.75f, 0.5833f);
+        p.quadTo(0.75f, 0.5656f, 0.738f, 0.5536f);
+        p.quadTo(0.726f, 0.5417f, 0.7083f, 0.5417f);
+        p.lineTo(0.4802f, 0.5417f);
+        p.lineTo(0.4802f, 0.4583f);
+        p.lineTo(0.7083f, 0.4583f);
+        p.quadTo(0.7604f, 0.4583f, 0.7969f, 0.4948f);
+        p.quadTo(0.8333f, 0.5312f, 0.8333f, 0.5833f);
+        p.lineTo(0.8333f, 0.75f);
+        p.quadTo(0.8333f, 0.8187f, 0.7844f, 0.8677f);
+        p.quadTo(0.7354f, 0.9167f, 0.6667f, 0.9167f);
+        p.lineTo(0.4365f, 0.9167f);
+        p.close();
+        p.moveTo(0.174f, 0.3542f);
+        p.quadTo(0.1604f, 0.3312f, 0.1531f, 0.3047f);
+        p.quadTo(0.1458f, 0.2781f, 0.1458f, 0.25f);
+        p.quadTo(0.1458f, 0.1635f, 0.2068f, 0.1026f);
+        p.quadTo(0.2677f, 0.0417f, 0.3542f, 0.0417f);
+        p.quadTo(0.4406f, 0.0417f, 0.5016f, 0.1026f);
+        p.quadTo(0.5625f, 0.1635f, 0.5625f, 0.25f);
+        p.quadTo(0.5625f, 0.2781f, 0.5552f, 0.3047f);
+        p.quadTo(0.5479f, 0.3312f, 0.5344f, 0.3542f);
+        p.lineTo(0.4625f, 0.3125f);
+        p.quadTo(0.4708f, 0.2979f, 0.475f, 0.2828f);
+        p.quadTo(0.4792f, 0.2677f, 0.4792f, 0.25f);
+        p.quadTo(0.4792f, 0.1979f, 0.4427f, 0.1615f);
+        p.quadTo(0.4062f, 0.125f, 0.3542f, 0.125f);
+        p.quadTo(0.3021f, 0.125f, 0.2656f, 0.1615f);
+        p.quadTo(0.2292f, 0.1979f, 0.2292f, 0.25f);
+        p.quadTo(0.2292f, 0.2677f, 0.2333f, 0.2828f);
+        p.quadTo(0.2375f, 0.2979f, 0.2458f, 0.3125f);
+        p.lineTo(0.174f, 0.3542f);
+        p.close();
+        final Matrix m = new Matrix();
+        m.setTranslate(0.0276f, 0.0208f);
+        p.transform(m);
         return p;
     }
 

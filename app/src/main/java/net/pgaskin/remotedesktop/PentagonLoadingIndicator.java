@@ -6,8 +6,10 @@ package net.pgaskin.remotedesktop;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
@@ -24,13 +26,17 @@ import com.google.android.material.shape.MaterialShapes;
  * while the connecting screen wants a single stable shape: the rounded
  * pentagon from {@link MaterialShapes}, filled with the theme's primary colour
  * and turned at a constant speed.
+ *
+ * <p>The polygon's own centre is not its bounding box centre, so the path is
+ * re-centred on its bounds before drawing: rotating about the view centre then
+ * turns the shape about its visual centre without wobbling.
  */
 public final class PentagonLoadingIndicator extends View {
 
     private static final long PERIOD_MS = 1400;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path pentagon = Shapes_androidKt.toPath(MaterialShapes.PENTAGON.normalized());
+    private final Path pentagon = new Path();
     private final ValueAnimator animator;
     private float angle;
 
@@ -43,6 +49,19 @@ public final class PentagonLoadingIndicator extends View {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(MaterialColors.getColor(this,
                 androidx.appcompat.R.attr.colorPrimary, 0xff000000));
+
+        final Path raw = Shapes_androidKt.toPath(MaterialShapes.PENTAGON.normalized());
+        final RectF bounds = new RectF();
+        raw.computeBounds(bounds, true);
+        final float extent = Math.max(bounds.width(), bounds.height());
+        final Matrix normalise = new Matrix();
+        normalise.setTranslate(-bounds.centerX(), -bounds.centerY());
+        if (extent > 0f) {
+            normalise.postScale(2f / extent, 2f / extent);
+        }
+        raw.transform(normalise);
+        pentagon.set(raw);
+
         animator = ValueAnimator.ofFloat(0f, 360f);
         animator.setDuration(PERIOD_MS);
         animator.setRepeatCount(ValueAnimator.INFINITE);
