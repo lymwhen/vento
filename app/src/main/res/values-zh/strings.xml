@@ -201,7 +201,7 @@
     <string name="session_backend_setup">%1$s 需要先完成设置才能连接。</string>
     <string name="session_connecting">正在连接…</string>
     <string name="session_connecting_label">连接中...</string>
-    <string name="session_connecting_back_hint">再次操作断开连接</string>
+    <string name="session_disconnect_back_hint">再次操作断开连接</string>
     <string name="session_disconnected">已断开连接</string>
     <string name="session_timed_out">在 %1$s 超时后关闭</string>
     <string name="session_disconnect">断开连接</string>

@@ -69,6 +69,13 @@ public final class Viewport {
      * Shrink the usable window onto the desktop by this many pixels on each
      * side. The original applies its insets in some layout modes only; we have
      * one mode and it always applies them.
+     *
+     * <p>The origin is re-clamped into what the new content rect allows, with
+     * the scale untouched: an overlay (the keyboard) can move the picture out
+     * of bounds, and removing it must bring the picture back. When the desktop
+     * is smaller than the window the clamp pins it to its place in the new
+     * content rect, which is what makes it move back; when it overflows, only
+     * an origin that would leave blank space is pulled in.
      */
     public void setInsets(int left, int top, int right, int bottom) {
         insetL = Math.max(left, 0);
@@ -76,6 +83,21 @@ public final class Viewport {
         insetR = Math.max(right, 0);
         insetB = Math.max(bottom, 0);
         rebuildLadder();
+        final int cw = contentWidth(), ch = contentHeight();
+        if (cw == 0 || ch == 0) {
+            return;
+        }
+        final float dw = fbW * scale, dh = fbH * scale;
+        final float ox = clampAxis(originX, insetL, cw, dw, (viewW - dw) / 2.0f,
+                marginL, marginR);
+        final float oy = clampAxis(originY, insetT, ch, dh, (viewH - dh) / 2.0f,
+                marginT, marginB);
+        if (ox != originX || oy != originY) {
+            originX = ox;
+            originY = oy;
+            focusX = toDesktopX(centreScreenX());
+            focusY = toDesktopY(centreScreenY());
+        }
     }
 
     /**

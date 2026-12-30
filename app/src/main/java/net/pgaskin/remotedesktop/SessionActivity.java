@@ -147,7 +147,7 @@ public final class SessionActivity extends Activity
         backDisconnects = true;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::disconnectRequested);
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::backRequested);
         }
 
         connection = Connections.byId(this, connectionId(getIntent()));
@@ -275,7 +275,7 @@ public final class SessionActivity extends Activity
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (backDisconnects) {
-            disconnectRequested();
+            backRequested();
         } else {
             super.onBackPressed();
         }
@@ -655,6 +655,7 @@ public final class SessionActivity extends Activity
     @Override
     protected void onPause() {
         super.onPause();
+        backDisconnectArmedAt = 0;
         savePreview();
     }
 
@@ -727,14 +728,52 @@ public final class SessionActivity extends Activity
         Connections.save(this, connection);
     }
 
-    /** Window in which a second back during connecting disconnects. */
-    private static final long CONNECTING_BACK_HINT_MS = 2000;
-    private long connectingBackArmedAt;
+    /** Window in which a second back disconnects. */
+    private static final long BACK_DISCONNECT_HINT_MS = 3000;
+    private long backDisconnectArmedAt;
 
     /**
-     * Both ways out of a session, the tap region and the back gesture, share
-     * one dialog however many times either is used: back is easy to repeat, and
-     * stacked copies of the dialog would each need answering.
+     * The system back gesture and the back button. The first back only hints;
+     * a second one inside the window disconnects outright, with no dialog,
+     * whether the session is connecting or already on the desktop.
+     */
+    private void backRequested() {
+        if (leaving != null && leaving.isShowing()) {
+            return;
+        }
+        if (session == null || session.isClosed()
+                || session.backend().state() == Backend.State.CLOSED) {
+            leave();
+            return;
+        }
+        hintOrDisconnect();
+    }
+
+    /**
+     * Show the hint on the first press, disconnect on the second one inside
+     * the window. Shared by back in every state and by the toolbar's
+     * disconnect while connecting.
+     */
+    private void hintOrDisconnect() {
+        final long now = SystemClock.elapsedRealtime();
+        if (backDisconnectArmedAt == 0
+                || now - backDisconnectArmedAt > BACK_DISCONNECT_HINT_MS) {
+            backDisconnectArmedAt = now;
+            Toast.makeText(this, R.string.session_disconnect_back_hint,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        backDisconnectArmedAt = 0;
+        savePreview();
+        session.disconnect();
+        leave();
+    }
+
+    /**
+     * The tap region and the connection panel's disconnect button, which ask
+     * through the confirmation dialog however many times they are used: back
+     * is easy to repeat, and stacked copies of the dialog would each need
+     * answering.
      */
     @Override
     public void disconnectRequested() {
@@ -748,26 +787,13 @@ public final class SessionActivity extends Activity
             leave();
             return;
         }
-        // While connecting the first back arms a hint and the second one
-        // disconnects outright: there is no desktop yet to protect with a
-        // confirmation dialog.
+        // While connecting there is no desktop yet to protect with a dialog.
         final Backend.State state = session.backend().state();
         if (state == Backend.State.IDLE || state == Backend.State.CONNECTING) {
-            final long now = SystemClock.elapsedRealtime();
-            if (connectingBackArmedAt == 0
-                    || now - connectingBackArmedAt > CONNECTING_BACK_HINT_MS) {
-                connectingBackArmedAt = now;
-                Toast.makeText(this, R.string.session_connecting_back_hint,
-                        Toast.LENGTH_SHORT).show();
-                return;
-            }
-            connectingBackArmedAt = 0;
-            savePreview();
-            session.disconnect();
-            leave();
+            hintOrDisconnect();
             return;
         }
-        connectingBackArmedAt = 0;
+        backDisconnectArmedAt = 0;
         if (!AppSettings.confirmDisconnect(this)) {
             savePreview();
             session.disconnect();

@@ -470,4 +470,45 @@ public class CursorControllerTest {
                 viewport.getScale() > fitted);
         assertEquals(viewport.minScale(), viewport.getScale(), 1e-3);
     }
+
+    /**
+     * A keyboard over a desktop that fills the window's height pans the picture
+     * up to keep the pointer visible; closing it puts the picture back rather
+     * than leaving a black band below, and leaves the zoom alone.
+     */
+    @Test
+    public void closingTheKeyboardBringsAFullHeightDesktopBack() {
+        viewport.setDesktopSize(4000, 800);
+        viewport.centreOn(2000, 400, 1.0f);
+        cursor.setPosition(2000, 600);
+        final float scale = viewport.getScale();
+
+        cursor.setInsets(0, 0, 0, 240);
+        assertTrue("the picture moved up to keep the pointer above the keyboard",
+                viewport.originY() < 0);
+
+        cursor.setInsets(0, 0, 0, 0);
+        assertEquals("the desktop fills the window again", 0f, viewport.originY(), 1e-3);
+        assertEquals("and the zoom is unchanged", scale, viewport.getScale(), 1e-3);
+    }
+
+    /**
+     * The same for a letterboxed desktop: an inset that pushed it up must let
+     * it come back to its centred place when the inset goes away.
+     */
+    @Test
+    public void closingTheKeyboardRecentresALetterboxedDesktop() {
+        viewport.setDesktopSize(4000, 400);
+        viewport.centreOn(2000, 200, 1.0f);
+        cursor.setPosition(2000, 200);
+        final float oy = viewport.originY();
+        final float scale = viewport.getScale();
+
+        cursor.setInsets(0, 0, 0, 500);
+        assertTrue("pushed out of the inset", viewport.originY() < oy);
+
+        cursor.setInsets(0, 0, 0, 0);
+        assertEquals("centred again", oy, viewport.originY(), 1e-3);
+        assertEquals("and the zoom is unchanged", scale, viewport.getScale(), 1e-3);
+    }
 }
