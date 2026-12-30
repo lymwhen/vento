@@ -95,6 +95,16 @@ public final class PhysicalKeyboard {
         return heldCount;
     }
 
+    /** Whether this keyboard is currently holding {@code keysym} down. */
+    public boolean holds(int keysym) {
+        for (int k : held) {
+            if (k == keysym) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Keys this client keeps for itself, so there is always a way out of a
      * session and the phone stays a phone: Back, the volume and media keys, and

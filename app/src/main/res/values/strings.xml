@@ -133,7 +133,7 @@
     <string name="settings_modifier_resets_ime">Reset IME state when pressing modifiers</string>
     <string name="settings_modifier_resets_ime_summary">Return to the main IME view when pressing Ctrl, Alt or Shift on the extension keyboard.</string>
     <string name="settings_clipboard_out">Send clipboard</string>
-    <string name="settings_clipboard_out_summary">Send locally copied text to the remote machine.</string>
+    <string name="settings_clipboard_out_summary">Send locally copied text to the remote machine. Shows the input-to-clipboard key on the keyboard bar.</string>
     <string name="settings_clipboard_in">Receive clipboard</string>
     <string name="settings_clipboard_in_summary">Update the local clipboard with copied text.</string>
     <string name="settings_release_keys">Release keys when losing focus</string>
@@ -380,6 +380,15 @@
     <string name="paste_modifiers">%1$s is locked, so all typed characters will include it.</string>
     <string name="paste_confirm_yes">Type it</string>
     <string name="paste_empty">Nothing on the clipboard.</string>
+
+    <!-- input-to-clipboard panel and virtual clipboard keys -->
+    <string name="clipboard_input_title">Input to clipboard</string>
+    <string name="clipboard_input_hint">Text to copy</string>
+    <string name="clipboard_input_helper">Confirm copies to the clipboard and syncs it to the remote.</string>
+    <string name="clipboard_input_copy">Copy</string>
+    <string name="clipboard_input_synced">Copied to clipboard and synced to the remote; ready to paste.</string>
+    <string name="clipboard_input_local_only">Copied to the clipboard; not synced to the remote.</string>
+    <string name="clipboard_input_failed">Could not write to the clipboard.</string>
 
     <!-- a session started by another app or adb with an address, while that is not allowed -->
     <string name="session_external_launch_off">Ignoring connection request from external app.</string>

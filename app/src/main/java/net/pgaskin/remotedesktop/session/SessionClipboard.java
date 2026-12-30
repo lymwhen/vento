@@ -10,6 +10,8 @@ import android.util.Log;
 
 import net.pgaskin.remotedesktop.AppSettings;
 
+import java.nio.charset.StandardCharsets;
+
 /**
  * Clipboard sync between the phone and the remote session.
  *
@@ -36,6 +38,9 @@ final class SessionClipboard implements ClipboardManager.OnPrimaryClipChangedLis
     private static final String TAG = "SessionClipboard";
 
     private static final int MAX_CHARS = 1 << 20; // longer clips are ignored
+
+    /** Result of writing text entered for the clipboard. */
+    enum LocalResult { FAILED, COPIED, SENT }
 
     /** Called whenever the local clipboard changes, for a backend that can push. */
     interface Sink {
@@ -98,6 +103,38 @@ final class SessionClipboard implements ClipboardManager.OnPrimaryClipChangedLis
     /** Any thread, called inline by the protocol: the text to send, or null if sharing is off. */
     String forRemote() {
         return AppSettings.clipboardOut(ctx) ? forRemote : null;
+    }
+
+    /**
+     * Main thread. Put user-entered text on the local clipboard and, when local
+     * clipboard sharing is on, offer it to the remote too.
+     *
+     * <p>The write sets {@link #written} before touching the clipboard, for the
+     * same reason {@link #fromRemote} does: the change callback can run before
+     * the new clip is readable, and reading it then would send the previous
+     * clipboard to the remote. Because this path is the user's own copy, it
+     * pushes the text explicitly instead of relying on that callback.
+     */
+    LocalResult setLocal(String text) {
+        if (cm == null || text == null || text.isEmpty()) {
+            return LocalResult.FAILED;
+        }
+        lastSeen = text;
+        forRemote = text;
+        written = true;
+        try {
+            cm.setPrimaryClip(ClipData.newPlainText(null, text));
+        } catch (RuntimeException e) {
+            written = false;
+            Log.w(TAG, "cannot set the clipboard", e);
+            return LocalResult.FAILED;
+        }
+        if (AppSettings.clipboardOut(ctx)
+                && text.getBytes(StandardCharsets.UTF_8).length <= MAX_CHARS) {
+            sink.clipboardToRemote(text);
+            return LocalResult.SENT;
+        }
+        return LocalResult.COPIED;
     }
 
     /** Main thread. Set the local clipboard to text copied on the remote. */

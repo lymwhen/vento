@@ -336,6 +336,21 @@ public class PhysicalKeyboardTest {
      * exactly as it comes from the system IME.
      */
     @Test
+    public void holdsReportsHeldKeysyms() {
+        final Harness h = kb();
+        down(h, CTRL_L, 0);
+        down(h, A, 0);
+        assertTrue(h.physicalKeys.holds(Keysym.CONTROL_L));
+        assertTrue(h.physicalKeys.holds(Keysym.fromKeyChar('a')));
+        assertFalse(h.physicalKeys.holds(Keysym.fromKeyChar('c')));
+        up(h, A);
+        assertFalse(h.physicalKeys.holds(Keysym.fromKeyChar('a')));
+        assertTrue(h.physicalKeys.holds(Keysym.CONTROL_L));
+        up(h, CTRL_L);
+        assertFalse(h.physicalKeys.holds(Keysym.CONTROL_L));
+    }
+
+    @Test
     public void aRowModifierAndAPhysicalKeyMeetAtTheFarEnd() {
         final Harness h = Harness.improved().withKeyboard().withPhysicalKeys().reset();
         // Ctrl is the second key of the row's first group.

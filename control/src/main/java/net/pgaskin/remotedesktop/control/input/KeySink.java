@@ -58,6 +58,12 @@ public interface KeySink {
      */
     int ID_TEXT_SHIFT = 0x0003_0001;
 
+    /** Synthetic Ctrl for the virtual bar's Copy/Paste actions. */
+    int ID_CLIPBOARD_MODIFIER = 0x0003_0002;
+
+    /** Synthetic C/V for the virtual bar's Copy/Paste actions. */
+    int ID_CLIPBOARD_KEY = 0x0003_0003;
+
     void keyDown(int keysym, int keyId);
 
     void keyUp(int keyId);

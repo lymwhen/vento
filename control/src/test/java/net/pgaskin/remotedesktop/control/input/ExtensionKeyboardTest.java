@@ -211,6 +211,28 @@ public class ExtensionKeyboardTest {
         assertEquals(Map.of(), h.held);
     }
 
+    /** The virtual bar ends with the clipboard actions, after the arrows. */
+    @Test
+    public void virtualClipboardKeysFollowTheArrows() {
+        final List<ExtensionKeyboard.Key> base = ExtensionKeyboard.virtualKeys();
+        assertEquals(Keysym.RIGHT, base.get(base.size() - 1).keysym());
+
+        final List<ExtensionKeyboard.Key> shown = new ArrayList<>(base);
+        shown.addAll(ExtensionKeyboard.virtualClipboardKeys(true));
+        assertEquals(ExtensionKeyboard.ACTION_CLIPBOARD_INPUT,
+                shown.get(base.size()).action());
+        assertEquals(ExtensionKeyboard.ACTION_COPY, shown.get(base.size() + 1).action());
+        assertEquals(ExtensionKeyboard.ACTION_PASTE_REMOTE, shown.get(base.size() + 2).action());
+        assertEquals("clipboard_input", shown.get(base.size()).icon());
+        assertEquals("copy", shown.get(base.size() + 1).icon());
+        assertEquals("paste", shown.get(base.size() + 2).icon());
+
+        final List<ExtensionKeyboard.Key> hidden = ExtensionKeyboard.virtualClipboardKeys(false);
+        assertEquals(2, hidden.size());
+        assertEquals(ExtensionKeyboard.ACTION_COPY, hidden.get(0).action());
+        assertEquals(ExtensionKeyboard.ACTION_PASTE_REMOTE, hidden.get(1).action());
+    }
+
     /** It still counts as a key for the armed modifiers, which it consumes. */
     @Test
     public void anActionKeyConsumesTheArmedModifiers() {

@@ -39,6 +39,7 @@ import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
 import net.pgaskin.remotedesktop.control.input.GestureRecognizer;
 import net.pgaskin.remotedesktop.control.input.Joystick;
 import net.pgaskin.remotedesktop.control.input.KeySink;
+import net.pgaskin.remotedesktop.control.input.Keysym;
 import net.pgaskin.remotedesktop.control.input.PhysicalKeyboard;
 import net.pgaskin.remotedesktop.control.input.PhysicalMouse;
 import net.pgaskin.remotedesktop.control.input.StrictTouch;
@@ -109,6 +110,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         /** The paste key was pressed with an empty clipboard. */
         void nothingToPaste();
 
+        /** The input-to-clipboard key was pressed; the screen shows its text panel. */
+        default void clipboardInputRequested() {
+        }
+
         /**
          * The backend's state and detail, as reported: how a session's status
          * is shown is decided by the app, not this view.
@@ -147,6 +152,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
          */
         void soundChanged();
     }
+
+    /** What the input-to-clipboard panel did with the text it collected. */
+    public enum ClipboardInputResult { FAILED, COPIED, SYNCED }
 
     /**
      * How often the session is polled for the two things it cannot announce:
@@ -438,7 +446,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      * far end is the app's concern.
      */
     private static List<ExtensionKeyboard.Key> keyList(Context ctx) {
-        return new ArrayList<>(ExtensionKeyboard.virtualKeys());
+        final List<ExtensionKeyboard.Key> keys = new ArrayList<>(ExtensionKeyboard.virtualKeys());
+        keys.addAll(ExtensionKeyboard.virtualClipboardKeys(AppSettings.clipboardOut(ctx)));
+        return keys;
     }
 
     /**
@@ -1180,13 +1190,64 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
      */
     @Override
     public void keyAction(String name) {
-        if (ExtensionKeyboard.ACTION_PASTE.equals(name)) {
+        if (ExtensionKeyboard.ACTION_CLIPBOARD_INPUT.equals(name)) {
+            host.clipboardInputRequested();
+        } else if (ExtensionKeyboard.ACTION_COPY.equals(name)) {
+            sendClipboardShortcut(Keysym.fromKeyChar('c'));
+        } else if (ExtensionKeyboard.ACTION_PASTE_REMOTE.equals(name)) {
+            sendClipboardShortcut(Keysym.fromKeyChar('v'));
+        } else if (ExtensionKeyboard.ACTION_PASTE.equals(name)) {
             pasteClipboard();
         } else if (ExtensionKeyboard.ACTION_IME.equals(name)) {
             softInput.toggleIme();
         } else if (ExtensionKeyboard.ACTION_CLOSE.equals(name)) {
             softInput.closeKeyboard();
         }
+    }
+
+    /**
+     * Send Ctrl+C or Ctrl+V on the remote. This works on the remote's own
+     * clipboard, so it still supports copying and pasting files or images inside
+     * the remote session when local clipboard sharing is off.
+     *
+     * <p>An armed one-shot modifier is released first so the chord is not
+     * altered by it. A Ctrl already held by the extension row or a physical
+     * keyboard is reused rather than pressed and released again, which would
+     * let go of the user's still-held Ctrl.
+     */
+    private void sendClipboardShortcut(int keysym) {
+        keyboard.releaseOneShotModifiers();
+        final boolean paste = keysym == Keysym.fromKeyChar('v');
+        if (paste) {
+            // Ctrl+V changes the remote document in ways the shadow cannot see.
+            resetTextInput();
+        }
+        final Set<Integer> held = keyboard.heldModifiers();
+        final boolean ctrlHeld = held.contains(Keysym.CONTROL_L) || held.contains(Keysym.CONTROL_R)
+                || keys.holds(Keysym.CONTROL_L) || keys.holds(Keysym.CONTROL_R);
+        if (!ctrlHeld) {
+            keyDown(Keysym.CONTROL_L, KeySink.ID_CLIPBOARD_MODIFIER);
+        }
+        keyDown(keysym, KeySink.ID_CLIPBOARD_KEY);
+        keyUp(KeySink.ID_CLIPBOARD_KEY);
+        if (!ctrlHeld) {
+            keyUp(KeySink.ID_CLIPBOARD_MODIFIER);
+        }
+    }
+
+    /** Write text from the input panel to the local clipboard, and sync it if enabled. */
+    public ClipboardInputResult setClipboardFromInput(String text) {
+        return switch (clipboard.setLocal(text)) {
+            case FAILED -> ClipboardInputResult.FAILED;
+            case COPIED -> ClipboardInputResult.COPIED;
+            case SENT -> ClipboardInputResult.SYNCED;
+        };
+    }
+
+    /** Return focus and the session IME after the input-to-clipboard panel closes. */
+    public void restoreInputFocus() {
+        requestFocus();
+        softInput.sync();
     }
 
     /**

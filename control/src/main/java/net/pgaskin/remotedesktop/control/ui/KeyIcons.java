@@ -55,6 +55,8 @@ final class KeyIcons {
     static final String COMMAND = "command";
     static final String WINDOWS = "windows";
     static final String PASTE = "paste";
+    static final String COPY = "copy";
+    static final String CLIPBOARD_INPUT = "clipboard_input";
     static final String HOME = "home";
     static final String END = "end";
 
@@ -105,6 +107,8 @@ final class KeyIcons {
             case COMMAND -> new Icon(command(), 0.08f);
             case WINDOWS -> new Icon(windows(), 0);
             case PASTE -> new Icon(paste(), 0.09f);
+            case COPY -> new Icon(copy(), 0.09f);
+            case CLIPBOARD_INPUT -> new Icon(clipboardInput(), 0.09f);
             case HOME -> new Icon(toBar(false), 0.10f);
             case END -> new Icon(toBar(true), 0.10f);
             case DISCONNECT -> new Icon(disconnect(), 0.09f);
@@ -267,6 +271,39 @@ final class KeyIcons {
         p.lineTo(0.66f, 0.04f);
         p.lineTo(0.66f, 0.24f);
         p.close();
+        return p;
+    }
+
+    /** Two sheets, the front one covering the back's lower-right corner. */
+    private static Path copy() {
+        final Path p = new Path();
+        p.moveTo(0.70f, 0.10f);
+        p.lineTo(0.20f, 0.10f);
+        p.quadTo(0.10f, 0.10f, 0.10f, 0.20f);
+        p.lineTo(0.10f, 0.72f);
+        p.addRoundRect(new RectF(0.30f, 0.30f, 0.92f, 0.94f),
+                0.08f, 0.08f, Path.Direction.CW);
+        return p;
+    }
+
+    /** A clipboard with a plus: the text goes onto the clipboard. */
+    private static Path clipboardInput() {
+        final Path p = new Path();
+        p.moveTo(0.34f, 0.14f);
+        p.lineTo(0.12f, 0.14f);
+        p.lineTo(0.12f, 0.96f);
+        p.lineTo(0.88f, 0.96f);
+        p.lineTo(0.88f, 0.14f);
+        p.lineTo(0.66f, 0.14f);
+        p.moveTo(0.34f, 0.24f);
+        p.lineTo(0.34f, 0.04f);
+        p.lineTo(0.66f, 0.04f);
+        p.lineTo(0.66f, 0.24f);
+        p.close();
+        p.moveTo(0.50f, 0.42f);
+        p.lineTo(0.50f, 0.74f);
+        p.moveTo(0.34f, 0.58f);
+        p.lineTo(0.66f, 0.58f);
         return p;
     }
 

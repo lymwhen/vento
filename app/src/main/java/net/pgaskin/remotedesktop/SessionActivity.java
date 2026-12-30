@@ -121,6 +121,7 @@ public final class SessionActivity extends Activity
     /** Every open dialog on this screen, and the connection's prompt dialogs. */
     private final Dialogs.Tracker dialogs = new Dialogs.Tracker();
     private PromptDialogs prompts;
+    private ClipboardInputPanel clipboardInput;
 
     /**
      * The input preferences the view's config was built from, so that returning
@@ -681,6 +682,10 @@ public final class SessionActivity extends Activity
     protected void onDestroy() {
         super.onDestroy();
         // A dialog still open when its activity is destroyed leaks its window.
+        if (clipboardInput != null) {
+            clipboardInput.dispose();
+            clipboardInput = null;
+        }
         if (panel != null) {
             panel.dismiss();
             panel = null;
@@ -733,6 +738,10 @@ public final class SessionActivity extends Activity
      * reliable enough to build a double-back confirmation on.
      */
     private void backRequested() {
+        if (clipboardInput != null && clipboardInput.isShowing()) {
+            clipboardInput.dismiss();
+            return;
+        }
         if (leaving != null && leaving.isShowing()) {
             return;
         }
@@ -954,11 +963,48 @@ public final class SessionActivity extends Activity
 
     @Override
     public void disconnected() {
+        if (clipboardInput != null && clipboardInput.isShowing()) {
+            clipboardInput.dismiss();
+        }
         // Declined at a prompt, or disconnected by the user from the region,
         // the back gesture, or the notification's button.
         if (declined || (session != null && session.leaving())) {
             leave();
         }
+    }
+
+    // ---- input to clipboard -------------------------------------------------
+
+    @Override
+    public void clipboardInputRequested() {
+        if (clipboardInput != null && clipboardInput.isShowing()) {
+            return;
+        }
+        clipboardInput = ClipboardInputPanel.show(this, new ClipboardInputPanel.Host() {
+            @Override
+            public void clipboardInputConfirmed(String text) {
+                onClipboardInputConfirmed(text);
+            }
+
+            @Override
+            public void clipboardInputDismissed() {
+                clipboardInput = null;
+                if (view != null && !isFinishing() && !isDestroyed()) {
+                    view.restoreInputFocus();
+                }
+            }
+        });
+    }
+
+    private void onClipboardInputConfirmed(String text) {
+        final SessionView.ClipboardInputResult result = view == null
+                ? SessionView.ClipboardInputResult.FAILED : view.setClipboardFromInput(text);
+        final int message = switch (result) {
+            case FAILED -> R.string.clipboard_input_failed;
+            case COPIED -> R.string.clipboard_input_local_only;
+            case SYNCED -> R.string.clipboard_input_synced;
+        };
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     // ---- the paste key -----------------------------------------------------
