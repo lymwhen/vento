@@ -179,11 +179,13 @@ public final class Config {
     public float keyboardKeyPadPx;      // key_horizontal_margin
     public float keyboardKeyPadWidePx;  // key_horizontal_margin_wide
     /**
-     * The gap between key groups. The original's is 16 dp either side of a
-     * divider it draws and we do not; without the divider that much space reads
-     * as the row having ended.
+     * The space between key groups. A thin vertical divider is drawn centred in
+     * it, with {@link #keyboardGroupDividerInsetPx} at the top and bottom, so
+     * grouping no longer needs a wide gap that pushes the row into scrolling.
      */
     public float keyboardGroupGapPx;
+    public float keyboardGroupDividerWidthPx;
+    public float keyboardGroupDividerInsetPx;
     public float keyboardIconWidthPx;    // width allowed for a key drawn as an icon
     public float keyboardMinKeyWidthPx;  // however short the label
     public float keyboardScrollSlopPx;   // movement that turns a key press into a scroll
@@ -395,7 +397,9 @@ public final class Config {
         this.keyboardKeyHeightMultiPx = dp(40);
         this.keyboardKeyPadPx = dp(8);
         this.keyboardKeyPadWidePx = dp(12);
-        this.keyboardGroupGapPx = dp(22); // enough to group, not enough to look like a break
+        this.keyboardGroupGapPx = dp(10);
+        this.keyboardGroupDividerWidthPx = dp(1);
+        this.keyboardGroupDividerInsetPx = dp(8);
         this.keyboardIconWidthPx = dp(18);
         this.keyboardMinKeyWidthPx = dp(32);
         this.keyboardScrollSlopPx = dp(8);
@@ -460,6 +464,8 @@ public final class Config {
         keyboardKeyPadPx = o.keyboardKeyPadPx;
         keyboardKeyPadWidePx = o.keyboardKeyPadWidePx;
         keyboardGroupGapPx = o.keyboardGroupGapPx;
+        keyboardGroupDividerWidthPx = o.keyboardGroupDividerWidthPx;
+        keyboardGroupDividerInsetPx = o.keyboardGroupDividerInsetPx;
         keyboardIconWidthPx = o.keyboardIconWidthPx;
         keyboardMinKeyWidthPx = o.keyboardMinKeyWidthPx;
         keyboardScrollSlopPx = o.keyboardScrollSlopPx;

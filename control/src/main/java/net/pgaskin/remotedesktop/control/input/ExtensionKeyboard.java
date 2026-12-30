@@ -200,6 +200,8 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     private boolean visible;
 
     private final List<Bounds> keys = new ArrayList<>();
+    private final List<Float> dividers = new ArrayList<>();
+    private int scrollKeyCount;
     private float contentWidth;
     private float scrollX;
 
@@ -593,6 +595,27 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         return contentWidth;
     }
 
+    /** The right edge of the scrolling keys, where the fixed keys begin. */
+    public float scrollAreaRight() {
+        return scrollViewWidth();
+    }
+
+    /** Where the vertical group dividers sit in the scrolling row. */
+    public List<Float> dividers() {
+        return dividers;
+    }
+
+    /** Whether content is hidden off the left end of the scrolling row. */
+    public boolean overflowLeft() {
+        return contentWidth > scrollViewWidth() && scrollX > 0.5f;
+    }
+
+    /** Whether content is hidden off the right end of the scrolling row. */
+    public boolean overflowRight() {
+        final float scrollViewW = scrollViewWidth();
+        return contentWidth > scrollViewW && scrollX < contentWidth - scrollViewW - 0.5f;
+    }
+
     /** How tall one line of keys is, which is not the same for one line as for two. */
     public float lineHeight() {
         return rows > 1 ? cfg.keyboardKeyHeightMultiPx : cfg.keyboardKeyHeightPx;
@@ -631,6 +654,8 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
      */
     private void layout() {
         keys.clear();
+        dividers.clear();
+        scrollKeyCount = 0;
         if (viewW <= 0 || viewH <= 0) {
             return;
         }
@@ -638,8 +663,7 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         final List<int[]> runs = new ArrayList<>();    // {from, to} of each group
         final List<float[]> cols = new ArrayList<>();  // its column widths
 
-        final float fixedWidth = fixedWidth();
-        final float scrollViewW = Math.max(0, viewW - fixedWidth);
+        final float scrollViewW = scrollViewWidth();
         contentWidth = 0;
         for (int i = 0; i < n; ) {
             final int group = keyList.get(i).group();
@@ -673,6 +697,7 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         float x = origin;
         for (int g = 0; g < runs.size(); g++) {
             if (g > 0) {
+                dividers.add(x + cfg.keyboardGroupGapPx / 2.0f);
                 x += cfg.keyboardGroupGapPx;
             }
             final int[] run = runs.get(g);
@@ -692,7 +717,8 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
                 x += cw;
             }
         }
-        float fx = viewW - fixedWidth;
+        scrollKeyCount = keys.size();
+        float fx = viewW - fixedWidth();
         for (Key k : fixedKeys) {
             final float kw = widthOf(k);
             keys.add(new Bounds(k, fx, top, fx + kw, top + height));
@@ -706,6 +732,10 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
             w += widthOf(k);
         }
         return w;
+    }
+
+    private float scrollViewWidth() {
+        return Math.max(0, viewW - fixedWidth());
     }
 
     /** The column widths of the group of keys {@code [from, to)}. */
@@ -737,7 +767,7 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     }
 
     private void scrollBy(float dx) {
-        final float scrollViewW = Math.max(0, viewW - fixedWidth());
+        final float scrollViewW = scrollViewWidth();
         if (contentWidth <= scrollViewW) {
             return;
         }
@@ -871,7 +901,7 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
 
     /** Is the row scrolled as far as it goes? Then a fling has nowhere to run. */
     private boolean atScrollLimit() {
-        final float scrollViewW = Math.max(0, viewW - fixedWidth());
+        final float scrollViewW = scrollViewWidth();
         return contentWidth <= scrollViewW || scrollX <= 0
                 || scrollX >= contentWidth - scrollViewW;
     }
@@ -887,9 +917,14 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
 
     private Key keyAt(float x, float y) {
         // Fixed keys are laid out last and drawn on top of the scrolling row,
-        // so they win a hit test where the two overlap.
+        // so they win a hit test where the two overlap. Scrolling keys are
+        // clipped at the fixed area, so they cannot be hit underneath it.
+        final float scrollRight = scrollAreaRight();
         for (int i = keys.size() - 1; i >= 0; i--) {
             final Bounds b = keys.get(i);
+            if (i < scrollKeyCount && x >= scrollRight) {
+                continue;
+            }
             if (b.contains(x, y)) {
                 return b.key();
             }

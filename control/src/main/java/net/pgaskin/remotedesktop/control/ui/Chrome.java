@@ -16,6 +16,7 @@ import net.pgaskin.remotedesktop.control.input.Joystick;
 import net.pgaskin.remotedesktop.control.input.TapRegions;
 import net.pgaskin.remotedesktop.control.input.Toolbar;
 
+import java.util.List;
 import java.util.function.Function;
 
 /**
@@ -149,7 +150,9 @@ public final class Chrome {
     // ---- the extension keyboard --------------------------------------------
 
     /**
-     * The key row.
+     * The key row. Scrolling keys and their group dividers are clipped at the
+     * fixed area; fixed keys are drawn after them, unclipped. A chevron at
+     * either end of the scrolling area marks hidden content on that side.
      *
      * @return whether another frame is wanted (a ripple is mid-flight)
      */
@@ -165,55 +168,110 @@ public final class Chrome {
         c.drawRect(box, panel);
 
         boolean animating = false;
+        final float scrollRight = keyboard.scrollAreaRight();
+        final List<ExtensionKeyboard.Key> fixed = keyboard.fixedKeys();
+
+        final int save = c.save();
+        c.clipRect(0, rowTop, scrollRight, rowBottom);
         for (ExtensionKeyboard.Bounds b : keyboard.keys()) {
-            if (b.right() < 0 || b.left() > viewWidth) {
+            if (fixed.contains(b.key()) || b.right() <= 0 || b.left() >= scrollRight) {
                 continue;
             }
-            final boolean down = keyboard.pressedKey() == b.key();
-            final ExtensionKeyboard.Sticky s = keyboard.sticky(b.key());
-            // The key's own bounds, not the row's: a list of more than one line
-            // puts them on different lines, and the two are the same rectangle
-            // only while there is one.
-            box.set(b.left(), b.top(), b.right(), b.bottom());
+            animating |= drawKey(c, keyboard, b);
+        }
+        drawGroupDividers(c, keyboard, rowTop, rowBottom, scrollRight);
+        c.restoreToCount(save);
 
-            // Flush rectangles with no chrome of their own, as the original draws
-            // them: borders and margins turn forty keys into forty slabs, and
-            // the group gaps are the only division the row needs.
-            int colour = 0xe6ffffff;
-            if (down) {
-                panel.setColor(0xcc4a8cff);
-                c.drawRect(box, panel);
-                colour = 0xff0b0f14;
-            } else if (s == ExtensionKeyboard.Sticky.LOCKED) {
-                panel.setColor(0x804a8cff);
-                c.drawRect(box, panel);
-                colour = 0xffffffff;
-            } else if (s == ExtensionKeyboard.Sticky.ONESHOT) {
-                panel.setColor(0x404a8cff);
-                c.drawRect(box, panel);
-                colour = 0xffffffff;
+        for (ExtensionKeyboard.Bounds b : keyboard.keys()) {
+            if (!fixed.contains(b.key()) || b.right() <= 0 || b.left() >= viewWidth) {
+                continue;
             }
+            animating |= drawKey(c, keyboard, b);
+        }
+        drawScrollIndicators(c, keyboard, rowTop, rowBottom, scrollRight);
+        return animating;
+    }
 
-            animating |= drawRipple(c, b.key(), b.left(), b.top(), b.right(), b.bottom());
+    private boolean drawKey(Canvas c, ExtensionKeyboard keyboard, ExtensionKeyboard.Bounds b) {
+        final boolean down = keyboard.pressedKey() == b.key();
+        final ExtensionKeyboard.Sticky s = keyboard.sticky(b.key());
+        // The key's own bounds, not the row's: a list of more than one line
+        // puts them on different lines, and the two are the same rectangle
+        // only while there is one.
+        box.set(b.left(), b.top(), b.right(), b.bottom());
 
-            final KeyIcons.Icon icon = KeyIcons.of(b.key().icon());
-            final float underlineHalf;
-            if (icon != null) {
-                final float size = cfg.keyboardIconWidthPx;
-                drawIcon(c, icon, b.centreX() - size / 2, b.centreY() - size / 2, size, colour);
-                underlineHalf = size / 2;
-            } else {
-                keyPaint.setColor(colour);
-                c.drawText(b.key().label(), b.centreX(), b.centreY() + cfg.dp(4.5f), keyPaint);
-                underlineHalf = keyPaint.measureText(b.key().label()) / 2;
-            }
-            if (s == ExtensionKeyboard.Sticky.LOCKED) {
-                panel.setColor(colour);
-                c.drawRect(b.centreX() - underlineHalf, b.centreY() + cfg.dp(8),
-                        b.centreX() + underlineHalf, b.centreY() + cfg.dp(9.2f), panel);
-            }
+        // Flush rectangles with no chrome of their own, as the original draws
+        // them: borders and margins turn forty keys into forty slabs, and the
+        // group dividers are the only division the row needs.
+        int colour = 0xe6ffffff;
+        if (down) {
+            panel.setColor(0xcc4a8cff);
+            c.drawRect(box, panel);
+            colour = 0xff0b0f14;
+        } else if (s == ExtensionKeyboard.Sticky.LOCKED) {
+            panel.setColor(0x804a8cff);
+            c.drawRect(box, panel);
+            colour = 0xffffffff;
+        } else if (s == ExtensionKeyboard.Sticky.ONESHOT) {
+            panel.setColor(0x404a8cff);
+            c.drawRect(box, panel);
+            colour = 0xffffffff;
+        }
+
+        boolean animating = drawRipple(c, b.key(), b.left(), b.top(), b.right(), b.bottom());
+
+        final KeyIcons.Icon icon = KeyIcons.of(b.key().icon());
+        final float underlineHalf;
+        if (icon != null) {
+            final float size = cfg.keyboardIconWidthPx;
+            drawIcon(c, icon, b.centreX() - size / 2, b.centreY() - size / 2, size, colour);
+            underlineHalf = size / 2;
+        } else {
+            keyPaint.setColor(colour);
+            c.drawText(b.key().label(), b.centreX(), b.centreY() + cfg.dp(4.5f), keyPaint);
+            underlineHalf = keyPaint.measureText(b.key().label()) / 2;
+        }
+        if (s == ExtensionKeyboard.Sticky.LOCKED) {
+            panel.setColor(colour);
+            c.drawRect(b.centreX() - underlineHalf, b.centreY() + cfg.dp(8),
+                    b.centreX() + underlineHalf, b.centreY() + cfg.dp(9.2f), panel);
         }
         return animating;
+    }
+
+    private void drawGroupDividers(Canvas c, ExtensionKeyboard keyboard,
+                                   float rowTop, float rowBottom, float scrollRight) {
+        final float half = cfg.keyboardGroupDividerWidthPx / 2.0f;
+        final float top = rowTop + cfg.keyboardGroupDividerInsetPx;
+        final float bottom = rowBottom - cfg.keyboardGroupDividerInsetPx;
+        if (bottom <= top) {
+            return;
+        }
+        panel.setColor(0x40ffffff);
+        for (float x : keyboard.dividers()) {
+            if (x + half < 0 || x - half > scrollRight) {
+                continue;
+            }
+            box.set(x - half, top, x + half, bottom);
+            c.drawRect(box, panel);
+        }
+    }
+
+    private void drawScrollIndicators(Canvas c, ExtensionKeyboard keyboard,
+                                      float rowTop, float rowBottom, float scrollRight) {
+        final float size = cfg.dp(14);
+        final float margin = cfg.dp(3);
+        final float top = (rowTop + rowBottom - size) / 2.0f;
+        final int colour = 0xccffffff;
+        if (keyboard.overflowLeft()) {
+            drawIcon(c, KeyIcons.of(KeyIcons.CHEVRON_LEFT), margin, top, size, colour);
+        }
+        if (keyboard.overflowRight()) {
+            final float left = Math.max(margin, scrollRight - margin - size);
+            if (left + size <= scrollRight) {
+                drawIcon(c, KeyIcons.of(KeyIcons.CHEVRON_RIGHT), left, top, size, colour);
+            }
+        }
     }
 
     /**

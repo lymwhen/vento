@@ -31,22 +31,22 @@ public class ExtensionKeyboardTest {
     private static final float ROW_Y = 1000;
 
     // The first group runs Shift · Ctrl · Alt · Windows · Option · CMD from
-    // x = 0 and ends at 531; then a 57.75 px (22 dp) gap between every group.
-    // The groups in order: Backspace · Del · Esc · Tab · Ins, Enter, the four
-    // arrows, Paste on its own, Home · End · Page Up · Page Down, F1-F12. Icon
-    // keys are 18 dp of icon plus padding; the rest are their label, or the
-    // 32 dp minimum.
+    // x = 0 and ends at 531; then a 26.25 px (10 dp) gap with a thin divider
+    // between every group. The groups in order: Backspace · Del · Esc · Tab ·
+    // Ins, Enter, the four arrows, Paste on its own, Home · End · Page Up ·
+    // Page Down, F1-F12. Icon keys are 18 dp of icon plus padding; the rest are
+    // their label, or the 32 dp minimum.
     private static final float SHIFT_X = 50;
     private static final float CTRL_X = 150;
     private static final float ALT_X = 230;
     private static final float WIN_X = 300;
     private static final float OPTION_X = 400;
     private static final float CMD_X = 480;
-    private static final float GAP_X = 560;
-    private static final float BKSP_X = 640;
-    private static final float ESC_X = 825;
-    private static final float ENTER_X = 1148;
-    private static final float PASTE_X = 1814;
+    private static final float GAP_X = 544;
+    private static final float BKSP_X = 612;
+    private static final float ESC_X = 793;
+    private static final float ENTER_X = 1085;
+    private static final float PASTE_X = 1688;
 
     /** Nowhere near the keyboard. */
     private static final float[] PAD = {1200, 400};
@@ -470,6 +470,47 @@ public class ExtensionKeyboardTest {
         assertTrue(before > 1000);
     }
 
+    /**
+     * The scrolling row stops at the fixed area, and its overflow indicators
+     * follow which end still has hidden keys: right only at the start, left
+     * only at the end, none once a side runs out.
+     */
+    @Test
+    public void scrollAreaStopsAtFixedKeysAndIndicatorsFollowOverflow() {
+        final List<ExtensionKeyboard.Key> keys = new ArrayList<>(ExtensionKeyboard.virtualKeys());
+        keys.addAll(ExtensionKeyboard.virtualClipboardKeys(true));
+        final Harness h = new Harness(Config.improved(Harness.DENSITY), 1080, 1080)
+                .withKeyboard(keys).reset();
+        h.keyboard.setFixedKeys(ExtensionKeyboard.virtualFixedKeys());
+        final float fixedWidth = 2 * (h.cfg.keyboardIconWidthPx
+                + 2 * h.cfg.keyboardKeyPadWidePx);
+        assertEquals(1080 - fixedWidth, h.keyboard.scrollAreaRight(), 0.01f);
+        assertTrue(h.keyboard.overflowRight());
+        assertFalse(h.keyboard.overflowLeft());
+
+        h.down(0, 800, ROW_Y);
+        for (int i = 1; i <= 10; i++) {
+            h.move(0, 800 - i * 70, ROW_Y);
+        }
+        h.up(0);
+        h.advance(3000);
+        assertTrue(h.keyboard.overflowLeft());
+        assertFalse("at the far end nothing is hidden on the right",
+                h.keyboard.overflowRight());
+
+        h.reset().down(0, h.keyboard.scrollAreaRight() + 20, ROW_Y).up(0);
+        assertEquals(List.of("action ime"), h.keyActions);
+
+        h.down(0, 200, ROW_Y);
+        for (int i = 1; i <= 10; i++) {
+            h.move(0, 200 + i * 70, ROW_Y);
+        }
+        h.up(0);
+        h.advance(3000);
+        assertFalse(h.keyboard.overflowLeft());
+        assertTrue(h.keyboard.overflowRight());
+    }
+
     // ---- clicks ------------------------------------------------------------
 
     /**
@@ -665,11 +706,19 @@ public class ExtensionKeyboardTest {
         final Harness h = kbd();
         final List<ExtensionKeyboard.Bounds> keys = h.keyboard.keys();
         assertEquals(h.keyboard.allKeys().size(), keys.size());
+        final List<Float> dividers = h.keyboard.dividers();
+        int divider = 0;
         for (int i = 1; i < keys.size(); i++) {
             final float gap = keys.get(i).left() - keys.get(i - 1).right();
             final boolean sameGroup = keys.get(i).key().group() == keys.get(i - 1).key().group();
             assertEquals(sameGroup ? 0 : h.cfg.keyboardGroupGapPx, gap, 0.01f);
+            if (!sameGroup) {
+                assertEquals("the divider sits in the middle of the gap",
+                        (keys.get(i - 1).right() + keys.get(i).left()) / 2.0f,
+                        dividers.get(divider++), 0.01f);
+            }
         }
+        assertEquals("one divider between every pair of groups", divider, dividers.size());
         assertEquals(h.cfg.dp(46), keys.get(0).bottom() - keys.get(0).top(), 0.01f);
     }
 

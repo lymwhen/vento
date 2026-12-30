@@ -57,6 +57,8 @@ final class KeyIcons {
     static final String PASTE = "paste";
     static final String COPY = "copy";
     static final String NATIVE_INPUT = "native_input";
+    static final String CHEVRON_LEFT = "chevron_left";
+    static final String CHEVRON_RIGHT = "chevron_right";
     static final String HOME = "home";
     static final String END = "end";
 
@@ -109,6 +111,8 @@ final class KeyIcons {
             case PASTE -> new Icon(paste(), 0.09f);
             case COPY -> new Icon(copy(), 0.09f);
             case NATIVE_INPUT -> new Icon(nativeInput(), 0.09f);
+            case CHEVRON_LEFT -> new Icon(chevron(false), 0.16f);
+            case CHEVRON_RIGHT -> new Icon(chevron(true), 0.16f);
             case HOME -> new Icon(toBar(false), 0.10f);
             case END -> new Icon(toBar(true), 0.10f);
             case DISCONNECT -> new Icon(disconnect(), 0.09f);
@@ -146,6 +150,15 @@ final class KeyIcons {
             m.setRotate(deg, 0.5f, 0.5f);
             p.transform(m);
         }
+        return p;
+    }
+
+    /** A scroll affordance: a single chevron, like an angle bracket. */
+    private static Path chevron(boolean right) {
+        final Path p = new Path();
+        p.moveTo(right ? 0.32f : 0.68f, 0.16f);
+        p.lineTo(right ? 0.68f : 0.32f, 0.50f);
+        p.lineTo(right ? 0.32f : 0.68f, 0.84f);
         return p;
     }
 
