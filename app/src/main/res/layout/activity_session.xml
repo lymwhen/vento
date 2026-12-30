@@ -24,8 +24,8 @@
         android:visibility="gone">
 
         <net.pgaskin.remotedesktop.PentagonLoadingIndicator
-            android:layout_width="88dp"
-            android:layout_height="88dp" />
+            android:layout_width="72dp"
+            android:layout_height="72dp" />
 
         <TextView
             android:layout_width="wrap_content"

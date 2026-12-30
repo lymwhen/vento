@@ -386,6 +386,8 @@
     <string name="native_input_hint">Text to send</string>
     <string name="native_input_helper">Confirm copies to the clipboard and types the text at the remote focus.</string>
     <string name="native_input_confirm">Type</string>
+    <string name="native_input_drag">Drag to move</string>
+    <string name="native_input_resize">Drag to resize</string>
     <string name="native_input_clipboard_failed">Could not write to the clipboard.</string>
 
     <!-- a session started by another app or adb with an address, while that is not allowed -->

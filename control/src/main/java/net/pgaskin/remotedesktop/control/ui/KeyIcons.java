@@ -121,7 +121,7 @@ final class KeyIcons {
             case MODE, POINTER -> new Icon(pointer(), 0.09f);
             case FINGER -> new Icon(finger(), 0f);
             case JOYSTICK -> new Icon(joystick(), 0.09f);
-            case ORIGIN -> new Icon(origin(), 0f);
+            case ORIGIN -> new Icon(origin(), 0.09f);
             case ZOOM_IN -> new Icon(zoom(true), 0.09f);
             case ZOOM_OUT -> new Icon(zoom(false), 0.09f);
             case ZOOM_FIT -> new Icon(zoomFit(), 0.09f);
@@ -273,17 +273,22 @@ final class KeyIcons {
      */
     private static Path paste() {
         final Path p = new Path();
-        p.moveTo(0.34f, 0.14f);
-        p.lineTo(0.12f, 0.14f);
-        p.lineTo(0.12f, 0.96f);
-        p.lineTo(0.88f, 0.96f);
-        p.lineTo(0.88f, 0.14f);
-        p.lineTo(0.66f, 0.14f);
-        p.moveTo(0.34f, 0.24f);
-        p.lineTo(0.34f, 0.04f);
-        p.lineTo(0.66f, 0.04f);
-        p.lineTo(0.66f, 0.24f);
-        p.close();
+        p.moveTo(0.38f, 0.24f);
+        p.lineTo(0.30f, 0.24f);
+        p.quadTo(0.22f, 0.24f, 0.22f, 0.32f);
+        p.lineTo(0.22f, 0.74f);
+        p.quadTo(0.22f, 0.82f, 0.30f, 0.82f);
+        p.lineTo(0.70f, 0.82f);
+        p.quadTo(0.78f, 0.82f, 0.78f, 0.74f);
+        p.lineTo(0.78f, 0.32f);
+        p.quadTo(0.78f, 0.24f, 0.70f, 0.24f);
+        p.lineTo(0.62f, 0.24f);
+        p.moveTo(0.38f, 0.24f);
+        p.lineTo(0.38f, 0.20f);
+        p.quadTo(0.38f, 0.14f, 0.44f, 0.14f);
+        p.lineTo(0.56f, 0.14f);
+        p.quadTo(0.62f, 0.14f, 0.62f, 0.20f);
+        p.lineTo(0.62f, 0.24f);
         return p;
     }
 
@@ -325,15 +330,17 @@ final class KeyIcons {
      */
     private static Path disconnect() {
         final Path p = new Path();
-        p.moveTo(0.46f, 0.08f);
-        p.lineTo(0.08f, 0.08f);
-        p.lineTo(0.08f, 0.92f);
-        p.lineTo(0.46f, 0.92f);
-        p.moveTo(0.36f, 0.50f);
-        p.lineTo(0.94f, 0.50f);
-        p.moveTo(0.70f, 0.28f);
-        p.lineTo(0.94f, 0.50f);
-        p.lineTo(0.70f, 0.72f);
+        p.moveTo(0.46f, 0.12f);
+        p.lineTo(0.22f, 0.12f);
+        p.quadTo(0.12f, 0.12f, 0.12f, 0.22f);
+        p.lineTo(0.12f, 0.78f);
+        p.quadTo(0.12f, 0.88f, 0.22f, 0.88f);
+        p.lineTo(0.46f, 0.88f);
+        p.moveTo(0.38f, 0.50f);
+        p.lineTo(0.86f, 0.50f);
+        p.moveTo(0.68f, 0.32f);
+        p.lineTo(0.86f, 0.50f);
+        p.lineTo(0.68f, 0.68f);
         return p;
     }
 
@@ -454,34 +461,29 @@ final class KeyIcons {
         return p;
     }
 
-    /** Four solid arrows from the centre: the fixed pan origin. */
+    /** Four outlined arrows from the centre: the fixed pan origin. */
     private static Path origin() {
         final Path p = new Path();
-        p.moveTo(0.50f, 0.04f);
-        p.lineTo(0.64f, 0.26f);
-        p.lineTo(0.58f, 0.26f);
-        p.lineTo(0.58f, 0.42f);
-        p.lineTo(0.74f, 0.42f);
-        p.lineTo(0.74f, 0.36f);
-        p.lineTo(0.96f, 0.50f);
-        p.lineTo(0.74f, 0.64f);
-        p.lineTo(0.74f, 0.58f);
-        p.lineTo(0.58f, 0.58f);
-        p.lineTo(0.58f, 0.74f);
-        p.lineTo(0.64f, 0.74f);
-        p.lineTo(0.50f, 0.96f);
-        p.lineTo(0.36f, 0.74f);
-        p.lineTo(0.42f, 0.74f);
-        p.lineTo(0.42f, 0.58f);
-        p.lineTo(0.26f, 0.58f);
-        p.lineTo(0.26f, 0.64f);
-        p.lineTo(0.04f, 0.50f);
-        p.lineTo(0.26f, 0.36f);
-        p.lineTo(0.26f, 0.42f);
-        p.lineTo(0.42f, 0.42f);
-        p.lineTo(0.42f, 0.26f);
-        p.lineTo(0.36f, 0.26f);
-        p.close();
+        p.moveTo(0.50f, 0.16f);
+        p.lineTo(0.50f, 0.84f);
+        p.moveTo(0.50f, 0.16f);
+        p.lineTo(0.36f, 0.30f);
+        p.moveTo(0.50f, 0.16f);
+        p.lineTo(0.64f, 0.30f);
+        p.moveTo(0.50f, 0.84f);
+        p.lineTo(0.36f, 0.70f);
+        p.moveTo(0.50f, 0.84f);
+        p.lineTo(0.64f, 0.70f);
+        p.moveTo(0.16f, 0.50f);
+        p.lineTo(0.84f, 0.50f);
+        p.moveTo(0.16f, 0.50f);
+        p.lineTo(0.30f, 0.36f);
+        p.moveTo(0.16f, 0.50f);
+        p.lineTo(0.30f, 0.64f);
+        p.moveTo(0.84f, 0.50f);
+        p.lineTo(0.70f, 0.36f);
+        p.moveTo(0.84f, 0.50f);
+        p.lineTo(0.70f, 0.64f);
         return p;
     }
 

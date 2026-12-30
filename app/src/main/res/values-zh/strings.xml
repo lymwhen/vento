@@ -346,6 +346,8 @@
     <string name="native_input_hint">输入要发送到远端的文本</string>
     <string name="native_input_helper">确认后复制到本机剪贴板，并将文本输入到远端当前焦点。</string>
     <string name="native_input_confirm">输入</string>
+    <string name="native_input_drag">拖动移动</string>
+    <string name="native_input_resize">拖动缩放</string>
     <string name="native_input_clipboard_failed">无法写入本机剪贴板</string>
 
     <string name="session_external_launch_off">忽略来自外部应用的连接请求。</string>
