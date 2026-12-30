@@ -10,11 +10,11 @@ import net.pgaskin.remotedesktop.control.input.KeySink;
 import net.pgaskin.remotedesktop.control.input.KeyboardInputMode;
 
 /**
- * {@link TextInput} with the API 34 {@code InputConnection.replaceText} hook,
+ * {@link TextInputV33} with the API 34 {@code InputConnection.replaceText} hook,
  * which Gboard uses for word corrections. Kept in its own class because
  * {@link TextAttribute} does not exist on API 31 and 32.
  */
-public final class TextInputV34 extends TextInput {
+public final class TextInputV34 extends TextInputV33 {
 
     public TextInputV34(View target, KeySink sink, Watcher watcher, KeyboardInputMode mode) {
         super(target, sink, watcher, mode);

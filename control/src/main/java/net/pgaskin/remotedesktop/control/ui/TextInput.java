@@ -9,6 +9,8 @@ import android.view.View;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.CompletionInfo;
 import android.view.inputmethod.CorrectionInfo;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.SurroundingText;
 
@@ -74,6 +76,9 @@ public class TextInput extends BaseInputConnection {
     private final TextSession session;
     private final Set<Integer> heldKeys = new HashSet<>();
     private boolean restartPending;
+    private int batchEditDepth;
+    private boolean updatePending;
+    private ExtractedTextRequest extractedRequest;
 
     private final TextSession.Out out = new TextSession.Out() {
         @Override
@@ -101,8 +106,32 @@ public class TextInput extends BaseInputConnection {
     }
 
     @Override
+    public boolean beginBatchEdit() {
+        batchEditDepth++;
+        return true;
+    }
+
+    @Override
+    public boolean endBatchEdit() {
+        if (batchEditDepth > 0 && --batchEditDepth == 0 && updatePending) {
+            updatePending = false;
+            updateSelectionNow();
+        }
+        return batchEditDepth > 0;
+    }
+
+    @Override
+    public void closeConnection() {
+        super.closeConnection();
+        batchEditDepth = 0;
+        updatePending = false;
+        extractedRequest = null;
+    }
+
+    @Override
     public boolean commitText(CharSequence text, int newCursorPosition) {
-        trace("commitText(\"" + text + "\", " + newCursorPosition + ")");
+        trace("commitText(len=" + (text == null ? 0 : text.length())
+                + ", ncp=" + newCursorPosition + ")");
         final CharSequence next = text == null ? "" : text;
         if (isShortcut(next)) {
             final int cp = Character.codePointAt(next, 0);
@@ -119,18 +148,20 @@ public class TextInput extends BaseInputConnection {
 
     @Override
     public boolean commitCompletion(CompletionInfo text) {
-        trace("commitCompletion(" + text + ")");
+        trace("commitCompletion(" + (text == null ? "null" : "id=" + text.getId()) + ")");
         return commitText(text == null ? null : text.getText(), 1);
     }
 
     @Override
     public boolean commitCorrection(CorrectionInfo info) {
-        trace("commitCorrection(" + info + ")");
         if (info == null) {
+            trace("commitCorrection(null)");
             return true;
         }
         final int start = info.getOffset();
         final int end = start + info.getOldText().length();
+        trace("commitCorrection(offset=" + start + ", oldLen=" + info.getOldText().length()
+                + ", newLen=" + info.getNewText().length() + ")");
         return replaceTextAt(start, end, info.getNewText(), 1);
     }
 
@@ -155,7 +186,8 @@ public class TextInput extends BaseInputConnection {
 
     @Override
     public boolean setComposingText(CharSequence text, int newCursorPosition) {
-        trace("setComposingText(\"" + text + "\", " + newCursorPosition + ")");
+        trace("setComposingText(len=" + (text == null ? 0 : text.length())
+                + ", ncp=" + newCursorPosition + ")");
         session.setComposingText(text == null ? "" : text, newCursorPosition);
         updateSelection();
         return true;
@@ -199,8 +231,8 @@ public class TextInput extends BaseInputConnection {
      * class does not name {@code TextAttribute}, which API 31 and 32 lack.
      */
     boolean replaceTextAt(int start, int end, CharSequence text, int newCursorPosition) {
-        trace("replaceText(" + start + ", " + end + ", \"" + text + "\", "
-                + newCursorPosition + ")");
+        trace("replaceText(" + start + ", " + end + ", len="
+                + (text == null ? 0 : text.length()) + ", ncp=" + newCursorPosition + ")");
         session.replaceText(start, end, text == null ? "" : text, newCursorPosition);
         updateSelection();
         return true;
@@ -231,13 +263,34 @@ public class TextInput extends BaseInputConnection {
 
     @Override
     public SurroundingText getSurroundingText(int beforeLength, int afterLength, int flags) {
-        final int cursor = session.selectionEnd();
-        final int start = Math.max(0, cursor - Math.max(0, beforeLength));
-        final int end = Math.min(session.length(), cursor + Math.max(0, afterLength));
+        final int selStart = session.selectionStart();
+        final int selEnd = session.selectionEnd();
+        final int start = Math.max(0, selStart - Math.max(0, beforeLength));
+        final int end = Math.min(session.length(), selEnd + Math.max(0, afterLength));
         final CharSequence text = session.text().subSequence(start, end);
-        return new SurroundingText(text,
-                Math.max(0, Math.min(session.selectionStart(), end)) - start,
-                Math.max(0, Math.min(session.selectionEnd(), end)) - start, start);
+        return new SurroundingText(text, selStart - start, selEnd - start, start);
+    }
+
+    @Override
+    public ExtractedText getExtractedText(ExtractedTextRequest request, int flags) {
+        if (request == null) {
+            return null;
+        }
+        extractedRequest = (flags & GET_EXTRACTED_TEXT_MONITOR) != 0 ? request : null;
+        return buildExtractedText();
+    }
+
+    private ExtractedText buildExtractedText() {
+        final ExtractedText out = new ExtractedText();
+        out.text = session.text().toString();
+        out.startOffset = 0;
+        out.partialStartOffset = -1;
+        out.partialEndOffset = -1;
+        out.selectionStart = session.selectionStart();
+        out.selectionEnd = session.selectionEnd();
+        out.flags = 0;
+        out.hint = null;
+        return out;
     }
 
     @Override
@@ -249,10 +302,12 @@ public class TextInput extends BaseInputConnection {
     @Override
     public boolean sendKeyEvent(KeyEvent event) {
         final int action = event.getAction();
-        trace("sendKeyEvent(" + event + ")");
+        trace("sendKeyEvent(action=" + action + ", keyCode=" + event.getKeyCode()
+                + ", meta=" + event.getMetaState() + ")");
         if (action == KeyEvent.ACTION_MULTIPLE) {
             final CharSequence chars = event.getCharacters();
             if (chars != null) {
+                trace("  ACTION_MULTIPLE len=" + chars.length());
                 session.commitText(chars, 1);
                 updateSelection();
             }
@@ -318,10 +373,46 @@ public class TextInput extends BaseInputConnection {
         final boolean had = session.hasContext();
         session.reset();
         releaseAll();
+        batchEditDepth = 0;
+        updatePending = false;
+        extractedRequest = null;
         if (had) {
-            updateSelection();
+            updateSelectionNow();
             restartInput();
         }
+    }
+
+    /**
+     * Called when the system asks for a fresh input connection while this
+     * instance is kept. The shadow text and composing span stay, matching a
+     * real editor whose editable buffer outlives the connection; only the old
+     * connection's batch state and extracted-text monitor are dropped.
+     */
+    public void newConnection() {
+        releaseAll();
+        batchEditDepth = 0;
+        updatePending = false;
+        extractedRequest = null;
+    }
+
+    public CharSequence text() {
+        return session.text();
+    }
+
+    public int selectionStart() {
+        return session.selectionStart();
+    }
+
+    public int selectionEnd() {
+        return session.selectionEnd();
+    }
+
+    int composingStart() {
+        return session.composingStart();
+    }
+
+    int composingEnd() {
+        return session.composingEnd();
     }
 
     private void restartInput() {
@@ -358,15 +449,27 @@ public class TextInput extends BaseInputConnection {
     }
 
     private void updateSelection() {
+        if (batchEditDepth > 0) {
+            updatePending = true;
+            return;
+        }
+        updateSelectionNow();
+    }
+
+    private void updateSelectionNow() {
         if (target == null) {
             return;
         }
         final InputMethodManager imm =
                 target.getContext().getSystemService(InputMethodManager.class);
-        if (imm != null) {
-            imm.updateSelection(target,
-                    session.selectionStart(), session.selectionEnd(),
-                    session.composingStart(), session.composingEnd());
+        if (imm == null) {
+            return;
+        }
+        imm.updateSelection(target,
+                session.selectionStart(), session.selectionEnd(),
+                session.composingStart(), session.composingEnd());
+        if (extractedRequest != null) {
+            imm.updateExtractedText(target, extractedRequest.token, buildExtractedText());
         }
     }
 

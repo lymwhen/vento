@@ -15,6 +15,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
@@ -49,6 +50,7 @@ import net.pgaskin.remotedesktop.control.input.TouchRouter;
 import net.pgaskin.remotedesktop.control.input.ZoomSink;
 import net.pgaskin.remotedesktop.control.ui.Chrome;
 import net.pgaskin.remotedesktop.control.ui.TextInput;
+import net.pgaskin.remotedesktop.control.ui.TextInputV33;
 import net.pgaskin.remotedesktop.control.ui.TextInputV34;
 
 import java.util.ArrayList;
@@ -1033,28 +1035,41 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
                 | EditorInfo.IME_FLAG_NO_FULLSCREEN
                 | EditorInfo.IME_ACTION_NONE
                 | (privateIme ? EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING : 0);
-        if (textInput != null) {
-            textInput.releaseAll();
+        if (textInput == null) {
+            final TextInput.Watcher watcher = new TextInput.Watcher() {
+                @Override
+                public void sent(int keysym) {
+                    externalKeyTyped(keysym);
+                }
+
+                @Override
+                public void pasteRequested() {
+                    pasteClipboard();
+                }
+
+                @Override
+                public Set<Integer> heldModifiers() {
+                    return keyboard.heldModifiers();
+                }
+            };
+            if (Build.VERSION.SDK_INT >= 34) {
+                textInput = new TextInputV34(this, this, watcher,
+                        InputSettings.keyboardInputMode(getContext()));
+            } else if (Build.VERSION.SDK_INT >= 33) {
+                textInput = new TextInputV33(this, this, watcher,
+                        InputSettings.keyboardInputMode(getContext()));
+            } else {
+                textInput = new TextInput(this, this, watcher,
+                        InputSettings.keyboardInputMode(getContext()));
+            }
+        } else {
+            textInput.newConnection();
         }
-        final TextInput.Watcher watcher = new TextInput.Watcher() {
-            @Override
-            public void sent(int keysym) {
-                externalKeyTyped(keysym);
-            }
-
-            @Override
-            public void pasteRequested() {
-                pasteClipboard();
-            }
-
-            @Override
-            public Set<Integer> heldModifiers() {
-                return keyboard.heldModifiers();
-            }
-        };
-        textInput = Build.VERSION.SDK_INT >= 34
-                ? new TextInputV34(this, this, watcher, InputSettings.keyboardInputMode(getContext()))
-                : new TextInput(this, this, watcher, InputSettings.keyboardInputMode(getContext()));
+        out.initialSelStart = textInput.selectionStart();
+        out.initialSelEnd = textInput.selectionEnd();
+        out.initialCapsMode = textInput.getCursorCapsMode(TextUtils.CAP_MODE_CHARACTERS
+                | TextUtils.CAP_MODE_WORDS | TextUtils.CAP_MODE_SENTENCES);
+        out.setInitialSurroundingText(textInput.text());
         return textInput;
     }
 

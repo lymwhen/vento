@@ -151,8 +151,11 @@ public final class TextSession {
      * remote selection therefore always has its focus at the shadow's end.
      */
     public void setSelection(int start, int end) {
-        final int a = clamp(Math.min(start, end));
-        final int b = clamp(Math.max(start, end));
+        if (start < 0 || end < 0 || start > doc.length() || end > doc.length()) {
+            return;
+        }
+        final int a = Math.min(start, end);
+        final int b = Math.max(start, end);
         if (a == selStart && b == selEnd) {
             return;
         }
@@ -293,7 +296,7 @@ public final class TextSession {
         if (length <= 0) {
             return "";
         }
-        final int end = clamp(selEnd);
+        final int end = clamp(selStart);
         final int start = Math.max(0, end - length);
         return doc.substring(start, end);
     }

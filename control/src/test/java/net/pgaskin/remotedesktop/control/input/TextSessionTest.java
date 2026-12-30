@@ -430,4 +430,74 @@ public class TextSessionTest {
         assertEquals("a\n\tb", r.text.toString());
         assertEquals("a\n\tb", s.text().toString());
     }
+
+    @Test
+    public void unchangedSelectionDuringCompositionKeepsStreamingRevisions() {
+        final FakeRemote r = new FakeRemote();
+        final TextSession s = new TextSession(r);
+        final String[] partials = {"语", "语音", "语音输", "语音输入", "语音输入。"};
+        for (String partial : partials) {
+            s.setComposingText(partial, 1);
+            s.setSelection(s.selectionEnd(), s.selectionEnd());
+        }
+        s.commitText("语音输入。", 1);
+        assertEquals("语音输入。", r.text.toString());
+        assertSynced(s, r);
+    }
+
+    @Test
+    public void rangeSelectionDuringCompositionKeepsComposing() {
+        final FakeRemote r = new FakeRemote();
+        final TextSession s = new TextSession(r);
+        s.setComposingText("ni", 1);
+        s.setSelection(0, 2);
+        s.setComposingText("你", 1);
+        s.commitText("你", 1);
+        assertEquals("你", r.text.toString());
+        assertSynced(s, r);
+    }
+
+    @Test
+    public void secondVoiceSentenceStreamsAfterTheFirstWithoutJumpingBack() {
+        final FakeRemote r = new FakeRemote();
+        final TextSession s = new TextSession(r);
+        s.setComposingText("第一句", 1);
+        s.setSelection(s.selectionEnd(), s.selectionEnd());
+        s.commitText("第一句。", 1);
+        assertEquals(4, s.selectionEnd());
+
+        s.setComposingText("第", 1);
+        s.setSelection(s.selectionEnd(), s.selectionEnd());
+        s.setComposingText("第二", 1);
+        s.setSelection(s.selectionEnd(), s.selectionEnd());
+        s.setComposingText("第二句", 1);
+        s.commitText("第二句。", 1);
+        assertEquals("第一句。第二句。", r.text.toString());
+        assertSynced(s, r);
+    }
+
+    @Test
+    public void rangeSelectionQueriesUseTheSelectionEdges() {
+        final FakeRemote r = new FakeRemote();
+        final TextSession s = new TextSession(r);
+        s.commitText("hello world", 1);
+        s.setSelection(2, 5);
+        assertEquals("he", s.getTextBeforeCursor(10).toString());
+        assertEquals(" world", s.getTextAfterCursor(10).toString());
+        assertEquals("llo", s.getSelectedText().toString());
+    }
+
+    @Test
+    public void outOfRangeSelectionIsIgnored() {
+        final FakeRemote r = new FakeRemote();
+        final TextSession s = new TextSession(r);
+        s.commitText("abc", 1);
+        s.setSelection(1, 1);
+        r.log.setLength(0);
+        s.setSelection(10, 10);
+        assertEquals(1, s.selectionStart());
+        assertEquals(1, s.selectionEnd());
+        assertEquals("", r.log.toString());
+        assertSynced(s, r);
+    }
 }
