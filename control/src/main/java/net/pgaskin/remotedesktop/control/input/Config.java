@@ -46,7 +46,7 @@ public final class Config {
 
     public boolean bumpScrollEnabled = true;
     public float bumpBorderPx;              // bump_scroll_border_size, 24 dp
-    public float bumpDeltaPx;               // bump_scroll_event_delta, 12 dp
+    public float bumpDeltaPx;               // bump_scroll_event_delta, 3 dp
     public long bumpPeriodMs = 100;
     public boolean bumpStopOutsideBorder = true; // original keeps firing (0,0) once armed
 
@@ -227,12 +227,12 @@ public final class Config {
     // ---- momentum ----------------------------------------------------------
 
     public boolean inertiaEnabled = true;
-    public long inertiaStartDelayMs = 16;
+    public long inertiaStartDelayMs = 24;
     public long inertiaTickMs = 10;
-    public double inertiaSpeedScale = 32.0;
-    public double inertiaSpeedMax = 320.0;
-    public double inertiaDecay = 0.92;
-    public double inertiaStopSpeed = 2.0;
+    public double inertiaSpeedScale = 6.0;
+    public double inertiaSpeedMax = 60.0;
+    public double inertiaDecay = 0.88;
+    public double inertiaStopSpeed = 1.5;
     public boolean inertiaCancelOnDown = true; // original lets a glide run through a new touch
     public boolean inertiaResetOnDown = true;  // original reuses the previous gesture's samples
 
@@ -378,7 +378,7 @@ public final class Config {
         this.density = density;
         this.moveThresholdPx = dp(12);
         this.bumpBorderPx = dp(24);
-        this.bumpDeltaPx = dp(12);
+        this.bumpDeltaPx = dp(3);
         // Speeds are dp/ms. The recorded precision gestures and the purposeful
         // ones sit two decades apart, so every threshold below falls in the gap
         // between them: 0.15 dp/ms is placing the cursor, 0.6 is a real drag.

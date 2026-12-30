@@ -55,13 +55,14 @@
         <!-- Above the text rather than beside it: the panel is centred, and a
              message that wraps to two lines would pull a leading spinner off
              centre. -->
-        <com.google.android.material.loadingindicator.LoadingIndicator
+        <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/loading"
-            style="@style/Widget.Material3.LoadingIndicator"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/Widget.Material3.CircularProgressIndicator"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="10dp" />
+            android:layout_marginBottom="10dp"
+            android:indeterminate="true" />
 
         <!-- dp rather than sp, as for the diagnostic readout: this is a label
              over a desktop whose own text it has to stay distinguishable from,

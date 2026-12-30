@@ -162,11 +162,13 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/delete"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.Material3.Button.IconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/home_delete"
-            android:textColor="?attr/colorError" />
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/home_delete"
+            app:icon="@drawable/ic_delete"
+            app:iconTint="?attr/colorError" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copy"
@@ -210,7 +212,7 @@
         -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/pin"
-            style="@style/Widget.Material3.Button.IconButton.Outlined"
+            style="@style/Widget.Material3.Button.IconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"

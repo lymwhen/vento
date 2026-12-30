@@ -12,6 +12,8 @@ import net.pgaskin.remotedesktop.control.harness.Harness;
 
 import org.junit.Test;
 
+import java.util.Locale;
+
 /**
  * The toolbar tap regions: the geometry, and the rule that only a <em>tap</em>
  * activates one.
@@ -146,7 +148,8 @@ public class TapRegionsTest {
         }
         assertEquals("a bump-scrolling drag is not a region tap", asList(), h.regionTaps);
         assertTrue("the edge step should have fired",
-                Harness.count(h.mouse, "move 0.00,31.50") > 0);
+                Harness.count(h.mouse,
+                        String.format(Locale.ROOT, "move 0.00,%.2f", h.cfg.bumpDeltaPx)) > 0);
         h.up(0).advance(300);
     }
 

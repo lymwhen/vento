@@ -120,12 +120,12 @@ public final class SessionActivity extends Activity
         // Back always belongs to the app: on a live session it asks to
         // disconnect, and on a message or still-connecting screen it returns to
         // the connection list rather than finishing the document task to the
-        // launcher.
+        // launcher. The flag also covers API 33-35 devices where back still
+        // arrives through onBackPressed instead of the dispatcher.
+        backDisconnects = true;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::disconnectRequested);
-        } else {
-            backDisconnects = true;
         }
 
         connection = Connections.byId(this, getIntent().getStringExtra(EXTRA_CONNECTION));
@@ -244,10 +244,10 @@ public final class SessionActivity extends Activity
         }
     }
 
-    /** Whether back asks to disconnect, before API 33. */
+    /** Whether back is routed through onBackPressed rather than the dispatcher. */
     private boolean backDisconnects;
 
-    // Only acts before API 33, where back gestures still call it.
+    // Legacy path where the platform still calls onBackPressed.
     @Override
     @SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation")
