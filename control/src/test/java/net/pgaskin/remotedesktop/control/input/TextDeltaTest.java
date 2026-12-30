@@ -160,6 +160,21 @@ public class TextDeltaTest {
         assertFalse(d.composing());
     }
 
+    /**
+     * Text already delivered by key events becomes the baseline, so the next
+     * composing revision corrects it instead of appending to it.
+     */
+    @Test
+    public void adoptSetsTheBaselineWithoutSending() {
+        final TextDelta d = new TextDelta();
+        final Log log = new Log();
+        d.adopt("APP");
+        assertEquals("", log.keys.toString());
+        assertTrue(d.composing());
+        d.compose("AP", log);
+        assertEquals("\b", log.keys.toString());
+    }
+
     /** A revision that changes nothing sends nothing. */
     @Test
     public void anIdenticalRevisionIsSilent() {

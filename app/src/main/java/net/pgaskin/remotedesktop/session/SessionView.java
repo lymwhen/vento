@@ -49,6 +49,7 @@ import net.pgaskin.remotedesktop.control.input.TouchRouter;
 import net.pgaskin.remotedesktop.control.input.ZoomSink;
 import net.pgaskin.remotedesktop.control.ui.Chrome;
 import net.pgaskin.remotedesktop.control.ui.TextInput;
+import net.pgaskin.remotedesktop.control.ui.TextInputV34;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -983,22 +984,22 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     }
 
     /**
-     * {@code TYPE_NULL} with no extract UI: there is no text field here, only a
-     * remote machine to send keys to, and declaring that makes an IME send key
-     * events rather than editing a document.
+     * A normal text field with no extract UI, so a word-predicting IME keeps
+     * its composing region and suggestions, and sends revisions the connection
+     * can translate into a difference for the remote ({@link TextInput}).
+     * {@code TYPE_NULL} makes some IMEs fall back to per-key or per-prefix
+     * commits, which append the composing word instead of replacing it.
      *
-     * <p>With the private IME preference on, a password field instead.
-     * {@code TYPE_NULL} does not stop a keyboard from learning the words,
-     * suggesting them, or uploading them to improve itself, and since this
-     * field covers the whole remote machine, a password typed into it looks
-     * like any other text. Part of it cannot be marked, so all of it is.
+     * <p>With the private IME preference on, a password field instead, which
+     * turns off suggestions, correction and learning for the whole remote
+     * machine.
      */
     @Override
     public InputConnection onCreateInputConnection(EditorInfo out) {
         final boolean privateIme = AppSettings.privateIme(getContext());
         out.inputType = privateIme
                 ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
-                : InputType.TYPE_NULL;
+                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_NORMAL;
         out.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
                 | EditorInfo.IME_FLAG_NO_FULLSCREEN
                 | EditorInfo.IME_ACTION_NONE
@@ -1006,7 +1007,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         if (textInput != null) {
             textInput.releaseAll();
         }
-        textInput = new TextInput(this, this, new TextInput.Watcher() {
+        final TextInput.Watcher watcher = new TextInput.Watcher() {
             @Override
             public void sent(int keysym) {
                 externalKeyTyped(keysym);
@@ -1021,7 +1022,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             public Set<Integer> heldModifiers() {
                 return keyboard.heldModifiers();
             }
-        }, InputSettings.keyboardInputMode(getContext()));
+        };
+        textInput = Build.VERSION.SDK_INT >= 34
+                ? new TextInputV34(this, this, watcher, InputSettings.keyboardInputMode(getContext()))
+                : new TextInput(this, this, watcher, InputSettings.keyboardInputMode(getContext()));
         return textInput;
     }
 

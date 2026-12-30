@@ -45,6 +45,19 @@ public final class TextDelta {
         return sent.length() > 0;
     }
 
+    /**
+     * Makes {@code text} the region the far end already holds without sending
+     * anything. Used when a change was delivered as key events or as an edit
+     * outside the composing protocol, so the next revision still diffs against
+     * what the far end actually has.
+     */
+    public void adopt(CharSequence text) {
+        sent.setLength(0);
+        if (text != null) {
+            sent.append(text);
+        }
+    }
+
     /** The region was revised ({@code InputConnection.setComposingText}). */
     public void compose(CharSequence text, Out out) {
         replace(text, out);
