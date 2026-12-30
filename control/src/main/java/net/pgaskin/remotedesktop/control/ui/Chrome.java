@@ -4,6 +4,7 @@
 package net.pgaskin.remotedesktop.control.ui;
 
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -45,6 +46,10 @@ public final class Chrome {
     private final Paint keyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final LinearGradient shadowLeft;
+    private final LinearGradient shadowRight;
+    private final float shadowWidth;
 
     private final RectF box = new RectF();
     private final Path path = new Path();       // per-corner rounding
@@ -68,6 +73,11 @@ public final class Chrome {
         keyPaint.setTextSize(cfg.dp(12.5f));
         keyPaint.setTextAlign(Paint.Align.CENTER);
         barPaint.setTextAlign(Paint.Align.CENTER);
+        shadowWidth = cfg.dp(14);
+        shadowLeft = new LinearGradient(0, 0, shadowWidth, 0,
+                0x99000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP);
+        shadowRight = new LinearGradient(0, 0, shadowWidth, 0,
+                0x00000000, 0x99000000, android.graphics.Shader.TileMode.CLAMP);
     }
 
     /** The keyboard measures its labels with our font, so it must be ours. */
@@ -151,8 +161,8 @@ public final class Chrome {
 
     /**
      * The key row. Scrolling keys and their group dividers are clipped at the
-     * fixed area; fixed keys are drawn after them, unclipped. A chevron at
-     * either end of the scrolling area marks hidden content on that side.
+     * fixed area; fixed keys are drawn after them, unclipped. A small edge
+     * shadow at either end of the scrolling area marks hidden content there.
      *
      * @return whether another frame is wanted (a ripple is mid-flight)
      */
@@ -188,7 +198,7 @@ public final class Chrome {
             }
             animating |= drawKey(c, keyboard, b);
         }
-        drawScrollIndicators(c, keyboard, rowTop, rowBottom, scrollRight);
+        drawScrollShadows(c, keyboard, rowTop, rowBottom, scrollRight);
         return animating;
     }
 
@@ -257,20 +267,25 @@ public final class Chrome {
         }
     }
 
-    private void drawScrollIndicators(Canvas c, ExtensionKeyboard keyboard,
-                                      float rowTop, float rowBottom, float scrollRight) {
-        final float size = cfg.dp(14);
-        final float margin = cfg.dp(3);
-        final float top = (rowTop + rowBottom - size) / 2.0f;
-        final int colour = 0xccffffff;
+    private void drawScrollShadows(Canvas c, ExtensionKeyboard keyboard,
+                                   float rowTop, float rowBottom, float scrollRight) {
+        final float w = Math.min(shadowWidth, scrollRight);
+        if (w <= 0f) {
+            return;
+        }
         if (keyboard.overflowLeft()) {
-            drawIcon(c, KeyIcons.of(KeyIcons.CHEVRON_LEFT), margin, top, size, colour);
+            shadowPaint.setShader(shadowLeft);
+            final int save = c.save();
+            c.translate(0, rowTop);
+            c.drawRect(0, 0, w, rowBottom - rowTop, shadowPaint);
+            c.restoreToCount(save);
         }
         if (keyboard.overflowRight()) {
-            final float left = Math.max(margin, scrollRight - margin - size);
-            if (left + size <= scrollRight) {
-                drawIcon(c, KeyIcons.of(KeyIcons.CHEVRON_RIGHT), left, top, size, colour);
-            }
+            shadowPaint.setShader(shadowRight);
+            final int save = c.save();
+            c.translate(scrollRight - w, rowTop);
+            c.drawRect(0, 0, w, rowBottom - rowTop, shadowPaint);
+            c.restoreToCount(save);
         }
     }
 

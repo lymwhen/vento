@@ -399,7 +399,7 @@ public final class Config {
         this.keyboardKeyPadWidePx = dp(12);
         this.keyboardGroupGapPx = dp(10);
         this.keyboardGroupDividerWidthPx = dp(1);
-        this.keyboardGroupDividerInsetPx = dp(8);
+        this.keyboardGroupDividerInsetPx = dp(12);
         this.keyboardIconWidthPx = dp(18);
         this.keyboardMinKeyWidthPx = dp(32);
         this.keyboardScrollSlopPx = dp(8);

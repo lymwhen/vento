@@ -57,8 +57,6 @@ final class KeyIcons {
     static final String PASTE = "paste";
     static final String COPY = "copy";
     static final String NATIVE_INPUT = "native_input";
-    static final String CHEVRON_LEFT = "chevron_left";
-    static final String CHEVRON_RIGHT = "chevron_right";
     static final String HOME = "home";
     static final String END = "end";
 
@@ -111,8 +109,6 @@ final class KeyIcons {
             case PASTE -> new Icon(paste(), 0.09f);
             case COPY -> new Icon(copy(), 0.09f);
             case NATIVE_INPUT -> new Icon(nativeInput(), 0.09f);
-            case CHEVRON_LEFT -> new Icon(chevron(false), 0.16f);
-            case CHEVRON_RIGHT -> new Icon(chevron(true), 0.16f);
             case HOME -> new Icon(toBar(false), 0.10f);
             case END -> new Icon(toBar(true), 0.10f);
             case DISCONNECT -> new Icon(disconnect(), 0.09f);
@@ -150,15 +146,6 @@ final class KeyIcons {
             m.setRotate(deg, 0.5f, 0.5f);
             p.transform(m);
         }
-        return p;
-    }
-
-    /** A scroll affordance: a single chevron, like an angle bracket. */
-    private static Path chevron(boolean right) {
-        final Path p = new Path();
-        p.moveTo(right ? 0.32f : 0.68f, 0.16f);
-        p.lineTo(right ? 0.68f : 0.32f, 0.50f);
-        p.lineTo(right ? 0.32f : 0.68f, 0.84f);
         return p;
     }
 
@@ -464,22 +451,22 @@ final class KeyIcons {
     /** Four outlined arrows from the centre: the fixed pan origin. */
     private static Path origin() {
         final Path p = new Path();
-        p.moveTo(0.50f, 0.10f);
-        p.lineTo(0.50f, 0.90f);
-        p.moveTo(0.10f, 0.50f);
-        p.lineTo(0.90f, 0.50f);
-        p.moveTo(0.34f, 0.26f);
-        p.lineTo(0.50f, 0.10f);
-        p.lineTo(0.66f, 0.26f);
-        p.moveTo(0.34f, 0.74f);
-        p.lineTo(0.50f, 0.90f);
-        p.lineTo(0.66f, 0.74f);
-        p.moveTo(0.26f, 0.34f);
-        p.lineTo(0.10f, 0.50f);
-        p.lineTo(0.26f, 0.66f);
-        p.moveTo(0.74f, 0.34f);
-        p.lineTo(0.90f, 0.50f);
-        p.lineTo(0.74f, 0.66f);
+        p.moveTo(0.50f, 0.08f);
+        p.lineTo(0.50f, 0.92f);
+        p.moveTo(0.08f, 0.50f);
+        p.lineTo(0.92f, 0.50f);
+        p.moveTo(0.40f, 0.18f);
+        p.lineTo(0.50f, 0.08f);
+        p.lineTo(0.60f, 0.18f);
+        p.moveTo(0.40f, 0.82f);
+        p.lineTo(0.50f, 0.92f);
+        p.lineTo(0.60f, 0.82f);
+        p.moveTo(0.18f, 0.40f);
+        p.lineTo(0.08f, 0.50f);
+        p.lineTo(0.18f, 0.60f);
+        p.moveTo(0.82f, 0.40f);
+        p.lineTo(0.92f, 0.50f);
+        p.lineTo(0.82f, 0.60f);
         return p;
     }
 

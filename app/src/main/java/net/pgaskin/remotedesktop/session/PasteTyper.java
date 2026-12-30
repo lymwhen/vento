@@ -112,9 +112,7 @@ final class PasteTyper {
             }
             final int cp = pasting.codePointAt(at);
             at += Character.charCount(cp);
-            // A newline is sent as Return and a tab as Tab, since they are keys
-            // rather than characters on a keyboard.
-            final int keysym = Keysym.forCharacter(cp);
+            final int keysym = keysymFor(cp);
             if (keysym != 0) {
                 keys.keyDown(keysym, KeySink.ID_TEXT);
                 keys.keyUp(KeySink.ID_TEXT);
@@ -122,6 +120,19 @@ final class PasteTyper {
             scheduler.postDelayed(this, CHAR_MS);
         }
     };
+
+    /**
+     * A newline goes as a Unicode carriage-return character event rather than
+     * the Return key. The Return scancode is indistinguishable from pressing
+     * Enter and triggers send shortcuts in chat apps; the character event is
+     * handled as text by edit controls and does not carry the Enter keydown.
+     */
+    private static int keysymFor(int cp) {
+        if (cp == '\n' || cp == '\r') {
+            return Keysym.fromUnicode('\r');
+        }
+        return Keysym.forCharacter(cp);
+    }
 
     /** Stop typing; what has already been typed stays. */
     void cancel() {

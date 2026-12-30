@@ -342,7 +342,7 @@
     <string name="paste_empty">剪贴板为空。</string>
 
     <!-- 原生输入面板与虚拟剪贴板按键 -->
-    <string name="native_input_hint">输入要发送到远端的文本</string>
+    <string name="native_input_title">原生输入</string>
     <string name="native_input_confirm">输入</string>
     <string name="native_input_drag">拖动移动</string>
     <string name="native_input_resize">拖动缩放</string>

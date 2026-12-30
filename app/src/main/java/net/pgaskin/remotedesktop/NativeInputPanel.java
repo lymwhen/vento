@@ -114,6 +114,7 @@ final class NativeInputPanel {
         confirm = overlay.findViewById(R.id.native_input_confirm);
         final View cancel = overlay.findViewById(R.id.native_input_cancel);
         final View drag = overlay.findViewById(R.id.native_input_drag);
+        final View title = overlay.findViewById(R.id.native_input_title);
         final View resize = overlay.findViewById(R.id.native_input_resize);
 
         cardParams = (FrameLayout.LayoutParams) card.getLayoutParams();
@@ -159,6 +160,7 @@ final class NativeInputPanel {
         });
         overlay.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> applyGeometry());
         installDrag(drag);
+        installDrag(title);
         installDrag(header);
         installResize(resize);
     }
