@@ -17,6 +17,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.WindowInsets;
@@ -726,6 +727,10 @@ public final class SessionActivity extends Activity
         Connections.save(this, connection);
     }
 
+    /** Window in which a second back during connecting disconnects. */
+    private static final long CONNECTING_BACK_HINT_MS = 2000;
+    private long connectingBackArmedAt;
+
     /**
      * Both ways out of a session, the tap region and the back gesture, share
      * one dialog however many times either is used: back is easy to repeat, and
@@ -743,6 +748,26 @@ public final class SessionActivity extends Activity
             leave();
             return;
         }
+        // While connecting the first back arms a hint and the second one
+        // disconnects outright: there is no desktop yet to protect with a
+        // confirmation dialog.
+        final Backend.State state = session.backend().state();
+        if (state == Backend.State.IDLE || state == Backend.State.CONNECTING) {
+            final long now = SystemClock.elapsedRealtime();
+            if (connectingBackArmedAt == 0
+                    || now - connectingBackArmedAt > CONNECTING_BACK_HINT_MS) {
+                connectingBackArmedAt = now;
+                Toast.makeText(this, R.string.session_connecting_back_hint,
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            connectingBackArmedAt = 0;
+            savePreview();
+            session.disconnect();
+            leave();
+            return;
+        }
+        connectingBackArmedAt = 0;
         if (!AppSettings.confirmDisconnect(this)) {
             savePreview();
             session.disconnect();

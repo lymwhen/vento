@@ -230,7 +230,7 @@ public final class Config {
     public long inertiaStartDelayMs = 24;
     public long inertiaTickMs = 10;
     public double inertiaSpeedScale = 6.0;
-    public double inertiaSpeedMax;         // px per tick, set from density; about 300 dp/s
+    public double inertiaSpeedMax;         // px per tick, set from density; about 400 dp/s
     public long inertiaMinDurationMs = 180;
     public long inertiaMaxDurationMs = 1000;
     public double inertiaStopSpeed = 1.5;
@@ -380,7 +380,7 @@ public final class Config {
         this.moveThresholdPx = dp(12);
         this.bumpBorderPx = dp(48);
         this.bumpDeltaPx = dp(2);
-        this.inertiaSpeedMax = dp(3.0f);
+        this.inertiaSpeedMax = dp(4.0f);
         // Speeds are dp/ms. The recorded precision gestures and the purposeful
         // ones sit two decades apart, so every threshold below falls in the gap
         // between them: 0.15 dp/ms is placing the cursor, 0.6 is a real drag.

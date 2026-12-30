@@ -7,19 +7,42 @@
     since a SessionView needs its host and backend, which XML attributes cannot
     express.
 
-    While connecting only the Material 3 loading indicator is shown: no panel,
-    no scrim and no status text.
+    While connecting only the Material 3 loading indicator and its label are
+    shown: no panel and no scrim.
 -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:parentTag="android.widget.FrameLayout">
 
-    <com.google.android.material.loadingindicator.LoadingIndicator
+    <LinearLayout
         android:id="@+id/loading"
-        style="@style/Widget.Material3.LoadingIndicator"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:visibility="gone" />
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <!--
+            The indicator draws at its 48 dp container size regardless of the
+            view bounds, so it is scaled up around its centre to 2.5x (120 dp)
+            while keeping a matching layout box for the label below.
+        -->
+        <com.google.android.material.loadingindicator.LoadingIndicator
+            style="@style/Widget.Material3.LoadingIndicator"
+            android:layout_width="120dp"
+            android:layout_height="120dp"
+            android:scaleX="2.5"
+            android:scaleY="2.5" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_horizontal"
+            android:text="@string/session_connecting_label"
+            android:textColor="@android:color/white"
+            android:textSize="16sp" />
+    </LinearLayout>
 
 </merge>

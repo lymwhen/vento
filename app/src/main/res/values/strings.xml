@@ -223,6 +223,8 @@
     <string name="session_no_address">No address. Pass --es address host[:port].</string>
     <string name="session_backend_setup">%1$s has to be set up before it can connect.</string>
     <string name="session_connecting">Connecting…</string>
+    <string name="session_connecting_label">Connecting...</string>
+    <string name="session_connecting_back_hint">Press back again to disconnect</string>
     <string name="session_disconnected">Disconnected</string>
     <string name="session_timed_out">Closed after %1$s timeout</string>
     <string name="session_disconnect">Disconnect</string>
