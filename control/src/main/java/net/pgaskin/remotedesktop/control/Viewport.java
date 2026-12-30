@@ -274,6 +274,35 @@ public final class Viewport {
         centreOn(focusX, focusY, snapScale(s));
     }
 
+    /**
+     * Set the scale (snapped) around a screen point, keeping the desktop point
+     * under it where it is. Used by pinch zoom so the picture scales about the
+     * fingers instead of jumping to re-centre a point.
+     */
+    public void zoomAbout(float screenX, float screenY, float s) {
+        final int cw = contentWidth(), ch = contentHeight();
+        final float target = snapScale(s);
+        if (cw == 0 || ch == 0) {
+            scale = target;
+            return;
+        }
+        final float dx = toDesktopX(screenX);
+        final float dy = toDesktopY(screenY);
+        final boolean scaleChanged = (scale != target);
+        scale = target;
+        final float ox = screenX - dx * target;
+        final float oy = screenY - dy * target;
+        final float dw = fbW * target;
+        final float dh = fbH * target;
+        originX = clampAxis(ox, insetL, cw, dw, (viewW - dw) / 2.0f, marginL, marginR);
+        originY = clampAxis(oy, insetT, ch, dh, (viewH - dh) / 2.0f, marginT, marginB);
+        focusX = toDesktopX(centreScreenX());
+        focusY = toDesktopY(centreScreenY());
+        if (scaleChanged) {
+            selectNearestLadderEntry(target);
+        }
+    }
+
     public void centreOn(float dx, float dy) {
         centreOn(dx, dy, scale);
     }

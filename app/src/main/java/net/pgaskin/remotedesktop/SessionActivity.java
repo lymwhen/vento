@@ -89,6 +89,27 @@ public final class SessionActivity extends Activity
     }
 
     /**
+     * The connection id from the extra, or from the document URI when the
+     * platform relaunched the task without extras. Internal launches always
+     * carry both, so a missing extra must not turn a saved connection into a
+     * missing-address error.
+     */
+    private static String connectionId(Intent intent) {
+        final String id = intent.getStringExtra(EXTRA_CONNECTION);
+        if (id != null && !id.isEmpty()) {
+            return id;
+        }
+        final Uri data = intent.getData();
+        if (data != null && "connection".equals(data.getScheme())) {
+            final String part = data.getSchemeSpecificPart();
+            if (part != null && !part.isEmpty()) {
+                return part;
+            }
+        }
+        return id;
+    }
+
+    /**
      * The live connection, which this screen <em>attaches</em> to rather than
      * owns: opening the activity again for the same target picks up the running
      * session.
@@ -128,7 +149,7 @@ public final class SessionActivity extends Activity
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::disconnectRequested);
         }
 
-        connection = Connections.byId(this, getIntent().getStringExtra(EXTRA_CONNECTION));
+        connection = Connections.byId(this, connectionId(getIntent()));
         if (connection == null && refused(getIntent())) {
             finish();
             return;
@@ -529,7 +550,7 @@ public final class SessionActivity extends Activity
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        final Connection c = Connections.byId(this, intent.getStringExtra(EXTRA_CONNECTION));
+        final Connection c = Connections.byId(this, connectionId(intent));
         if (c == null && refused(intent)) {
             return; // this window keeps its own intent and session
         }

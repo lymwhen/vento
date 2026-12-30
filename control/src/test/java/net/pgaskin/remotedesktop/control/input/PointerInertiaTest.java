@@ -53,7 +53,9 @@ public class PointerInertiaTest {
         assertEquals(0.0f, out.moves.get(0)[1], 1e-3);
 
         clock.advance(cfg.inertiaTickMs);
-        assertEquals(cfg.inertiaSpeedScale * cfg.inertiaDecay, out.moves.get(1)[0], 1e-3);
+        assertEquals(2, out.moves.size());
+        final float second = out.moves.get(1)[0];
+        assertTrue("the glide decays", second > 0 && second < cfg.inertiaSpeedScale);
     }
 
     @Test
@@ -63,8 +65,10 @@ public class PointerInertiaTest {
 
         assertTrue(out.moves.size() > 5);
         final float last = out.moves.get(out.moves.size() - 1)[0];
-        assertTrue("the last step is the first at or below the stop speed",
-                last <= cfg.inertiaStopSpeed / cfg.inertiaDecay);
+        assertTrue("no step exceeds the comfortable maximum",
+                last <= cfg.inertiaSpeedMax + 1e-3);
+        assertTrue("the last step is still above the stop speed",
+                last >= cfg.inertiaStopSpeed);
         assertEquals("and then it is over", 0.0, inertia.speed(), 0.0);
 
         final int n = out.moves.size();
@@ -123,6 +127,36 @@ public class PointerInertiaTest {
         inertia.flick();
         clock.advance(500);
         assertEquals(0, out.moves.size());
+    }
+
+    private void flick(PointerInertia inertia, FakeScheduler clock, float step) {
+        for (int i = 0; i <= 3; i++) {
+            clock.advanceTo(i * 10L);
+            inertia.sample(step, 0, i * 10L);
+        }
+        inertia.flick();
+    }
+
+    @Test
+    public void strongerFlicksLastLongerWithoutExceedingTheSpeedCap() {
+        final Sink weakOut = new Sink();
+        final FakeScheduler weakClock = new FakeScheduler();
+        final PointerInertia weak = new PointerInertia(cfg, weakOut, weakClock);
+        flick(weak, weakClock, 20);
+        weakClock.advance(5000);
+
+        final Sink strongOut = new Sink();
+        final FakeScheduler strongClock = new FakeScheduler();
+        final PointerInertia strong = new PointerInertia(cfg, strongOut, strongClock);
+        flick(strong, strongClock, 80);
+        strongClock.advance(5000);
+
+        assertTrue("a stronger flick lasts longer", strongOut.moves.size() > weakOut.moves.size());
+        assertTrue("but never exceeds the capped speed",
+                strongOut.moves.stream().allMatch(m -> m[0] <= cfg.inertiaSpeedMax + 1e-3));
+        assertEquals("both start at the same capped speed",
+                weakOut.moves.get(0)[0], strongOut.moves.get(0)[0], 1e-3);
+        assertEquals(cfg.inertiaSpeedMax, strongOut.moves.get(0)[0], 1e-3);
     }
 
     @Test

@@ -504,7 +504,7 @@ public final class Harness implements ZoomSink, CursorController.PointerSink, Mo
     @Override
     public void zoomChanged(float factor) {
         record(zoom, fmt("zoomChanged %.4f", factor));
-        viewport.setScale(baseScale * factor);
+        viewport.zoomAbout(zoomAnchorX, zoomAnchorY, baseScale * factor);
         if (cfg.recentreCursorOnZoom) {
             cursor.centreCursor(true);
         }
@@ -533,10 +533,12 @@ public final class Harness implements ZoomSink, CursorController.PointerSink, Mo
     @Override
     public void scaleCentre(float screenX, float screenY) {
         record(zoom, fmt("scaleCentre %.1f,%.1f", screenX, screenY));
-        viewport.setFocus(viewport.toDesktopX(screenX), viewport.toDesktopY(screenY));
+        zoomAnchorX = screenX;
+        zoomAnchorY = screenY;
     }
 
     private float baseScale = 1.0f;
+    private float zoomAnchorX, zoomAnchorY;
 
     // ---- helpers ----------------------------------------------------------
 

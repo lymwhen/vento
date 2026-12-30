@@ -209,10 +209,38 @@ public class GestureRecognizerTest {
         assertTrue("expected a pinch", h.zoom.contains("zoomBegan"));
         assertEquals("a pinch must not click", asList(), h.buttonEvents());
         final List<String> changes = Harness.only(h.zoom, "zoomChanged");
-        assertEquals("zoomChanged 1.5000", changes.get(changes.size() - 1));
+        assertEquals("zoomChanged 1.2000", changes.get(changes.size() - 1));
         // Fingers separating about a fixed midpoint: all zoom, no pan.
         assertEquals(0f, totalPan(h)[0], 1e-3);
         assertEquals(0f, totalPan(h)[1], 1e-3);
+    }
+
+    @Test
+    public void aPinchStartsAtRecognitionWithoutJumping() {
+        final Harness h = Harness.improved();
+        h.down(0, 1000, 500).down(1, 1400, 500);
+        final float scale = h.viewport.getScale();
+        final float ox = h.viewport.originX();
+        final float oy = h.viewport.originY();
+
+        // Both fingers move and separate a little: still undecided, so no zoom.
+        h.move(0, 1040, 500);
+        h.move(1, 1480, 500);
+        assertEquals(GestureRecognizer.Mode.NONE, h.gestures.mode());
+        assertEquals(scale, h.viewport.getScale(), 1e-6);
+        assertEquals(ox, h.viewport.originX(), 1e-3);
+        assertEquals(oy, h.viewport.originY(), 1e-3);
+
+        // Now it is recognised: the first zoom step is 1.0 and the picture
+        // stays exactly where it was.
+        h.move(1, 1680, 500);
+        assertEquals(GestureRecognizer.Mode.ZOOM, h.gestures.mode());
+        final List<String> changes = Harness.only(h.zoom, "zoomChanged");
+        assertEquals("zoomChanged 1.0000", changes.get(0));
+        assertEquals(scale, h.viewport.getScale(), 1e-6);
+        assertEquals(ox, h.viewport.originX(), 1e-3);
+        assertEquals(oy, h.viewport.originY(), 1e-3);
+        h.up(1).up(0).advance(300);
     }
 
     /**
@@ -326,7 +354,9 @@ public class GestureRecognizerTest {
         }
         h.up(1).up(0).advance(300);
 
-        assertEquals(originX, h.viewport.originX(), 0.5);
+        // The per-pointer stream makes the scale wobble by one finger's step
+        // between events; what matters is that no 80 px pan reached the view.
+        assertEquals(originX, h.viewport.originX(), 2.0);
     }
 
     @Test

@@ -264,14 +264,11 @@ public final class GestureRecognizer implements TouchRouter.Listener {
         }
 
         if (secondFinger) {
-            // Second finger down: arm the pinch/scroll gesture.
+            // Second finger down: arm the pinch/scroll gesture. The zoom
+            // baseline is captured only when the pinch is recognised.
             setMode(Mode.NONE);
-            pinchStartDist = dist(curX[0], curY[0], curX[1], curY[1]);
             midX = (curX[0] + curX[1]) / 2.0f;
             midY = (curY[0] + curY[1]) / 2.0f;
-            if (zoomSink != null) {
-                zoomSink.scaleCentre(midX, midY);
-            }
         } else if (down == 0) {
             // First finger of a new gesture. If a click release is still
             // pending, cancel it: the button stays held, which is what turns
@@ -458,20 +455,25 @@ public final class GestureRecognizer implements TouchRouter.Listener {
         if (mode == Mode.NONE) {
             final float ratio = spread / travel;
             if (ratio > cfg.zoomRatio) {
+                // Start the zoom from the moment the gesture is recognised:
+                // the travel before this was only the decision, and using it
+                // as the baseline makes the picture jump on the first step.
+                pinchStartDist = dist(curX[0], curY[0], curX[1], curY[1]);
+                midX = (curX[0] + curX[1]) / 2.0f;
+                midY = (curY[0] + curY[1]) / 2.0f;
                 setMode(Mode.ZOOM);
             } else if (ratio < cfg.scrollRatio) {
                 setMode(Mode.SCROLL);
             }
         }
         if (mode == Mode.ZOOM) {
-            // The midpoint is the other half of a pinch, and the original uses
-            // only the separation. It is read here rather than every two-finger
-            // frame so that the mode still consumes the travel it was decided
-            // by: the first delta of either mode covers everything since the
-            // second finger landed.
             final float mx = (curX[0] + curX[1]) / 2.0f;
             final float my = (curY[0] + curY[1]) / 2.0f;
             if (zoomSink != null) {
+                // Anchor this step at the previous midpoint, then pan by how
+                // far the midpoint moved: scaling about the current midpoint
+                // and panning afterwards would double-count the travel.
+                zoomSink.scaleCentre(midX, midY);
                 if (pinchStartDist > 0) {
                     zoomSink.zoomChanged(dist(curX[0], curY[0], curX[1], curY[1]) / pinchStartDist);
                 }

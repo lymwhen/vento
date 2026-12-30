@@ -141,7 +141,7 @@ public class TapRegionsTest {
 
         // Touching down again inside the click-hold window cancels the pending
         // release and arms bump scroll; the drag then pushes into the bottom
-        // 24 dp (y > 1017), which is inside the keyboard region.
+        // 48 dp (y > 924), which is inside the keyboard region.
         h.down(0, MIDDLE[0], MIDDLE[1]);
         for (int i = 1; i <= 12; i++) {
             h.move(0, MIDDLE[0], MIDDLE[1] + (1040 - MIDDLE[1]) * i / 12);

@@ -11,7 +11,7 @@ public interface ZoomSink {
     /** A pinch has been recognised; capture the current scale as the base. */
     void zoomBegan();
 
-    /** {@code factor} is relative to the finger separation at gesture start. */
+    /** {@code factor} is relative to the finger separation when the pinch was recognised. */
     void zoomChanged(float factor);
 
     /**

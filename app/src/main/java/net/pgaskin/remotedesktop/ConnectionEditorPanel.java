@@ -5,7 +5,6 @@ package net.pgaskin.remotedesktop;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -26,7 +25,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
 
 import net.pgaskin.remotedesktop.backend.BackendOption;
@@ -363,9 +361,6 @@ final class ConnectionEditorPanel {
         pin.setContentDescription(activity.getString(
                 pinned ? R.string.home_unpin : R.string.home_pin));
         pin.setTooltipText(pin.getContentDescription());
-        pin.setIconTint(ColorStateList.valueOf(MaterialColors.getColor(pin,
-                pinned ? androidx.appcompat.R.attr.colorPrimary
-                        : com.google.android.material.R.attr.colorOnSurfaceVariant)));
         // Needs a record like the other two, and a launcher that accepts
         // pinned shortcuts, since otherwise the button can only fail.
         homeScreen.setVisibility(existing && canPin ? View.VISIBLE : View.GONE);

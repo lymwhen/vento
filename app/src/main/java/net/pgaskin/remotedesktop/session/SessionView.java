@@ -223,6 +223,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private final Paint cursorPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
 
     private float baseScale = 1.0f;
+    private float zoomAnchorX, zoomAnchorY;
     private boolean placed;
     // Whether the far end has reported its size. Not the same as
     // viewport.desktopWidth() == 0, which is never true: Viewport starts at 1×1
@@ -908,7 +909,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     @Override
     public void zoomChanged(float factor) {
-        viewport.setScale(baseScale * factor);
+        viewport.zoomAbout(zoomAnchorX, zoomAnchorY, baseScale * factor);
         if (cfg.recentreCursorOnZoom) {
             cursor.centreCursor(true);
         }
@@ -938,7 +939,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     @Override
     public void scaleCentre(float screenX, float screenY) {
-        viewport.setFocus(viewport.toDesktopX(screenX), viewport.toDesktopY(screenY));
+        zoomAnchorX = screenX;
+        zoomAnchorY = screenY;
     }
 
     @Override

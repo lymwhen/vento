@@ -15,10 +15,10 @@ package net.pgaskin.remotedesktop.control.input;
  * deliberately slowing down at the end of a flick kills the momentum. That is
  * probably why it feels good, so it is preserved.
  *
- * <pre>
- *   speed = min(|d0 + d1| * 25 / (t2 - t0), 200)   px per 10 ms tick
- *   speed *= 0.85 every tick, stop below 3
- * </pre>
+ * <p>vento: the glide speed is capped at a comfortable maximum, and a
+ * stronger flick makes the glide last longer rather than move faster. The
+ * decay is derived from the requested duration so the pointer stops after
+ * {@link Config#inertiaMinDurationMs}..{@link Config#inertiaMaxDurationMs}.
  */
 public final class PointerInertia {
 
@@ -35,6 +35,7 @@ public final class PointerInertia {
 
     private int state = IDLE;
     private double speed;
+    private double decay;
     private float dirX, dirY;
 
     private final Runnable startTask = this::startGlide;
@@ -110,12 +111,22 @@ public final class PointerInertia {
         if (time[0] == time[2]) {
             speed = 0;
         } else {
-            speed = Math.min(mag * cfg.inertiaSpeedScale / (time[2] - time[0]), cfg.inertiaSpeedMax);
+            final double wanted = mag * cfg.inertiaSpeedScale / (time[2] - time[0]);
+            final double max = Math.max(cfg.inertiaSpeedMax, cfg.inertiaStopSpeed + 1e-6);
+            speed = Math.min(wanted, max);
+            if (speed > cfg.inertiaStopSpeed) {
+                final double strength = Math.min(wanted / max, 2.0);
+                final double duration = cfg.inertiaMinDurationMs
+                        + (cfg.inertiaMaxDurationMs - cfg.inertiaMinDurationMs) * (strength / 2.0);
+                final long ticks = Math.max(1, Math.round(duration / cfg.inertiaTickMs));
+                decay = Math.pow(cfg.inertiaStopSpeed / speed, 1.0 / ticks);
+            }
         }
 
-        if (speed > 0) {
+        if (speed > cfg.inertiaStopSpeed) {
             handler.postDelayed(tickTask, cfg.inertiaTickMs);
         } else {
+            speed = 0;
             state = IDLE;
         }
     }
@@ -127,7 +138,7 @@ public final class PointerInertia {
         // known for, on its own scale.
         final float gain = cfg.padSpeed * cfg.padMomentum;
         sink.mouseMove((float) (dirX * speed * gain), (float) (dirY * speed * gain));
-        speed *= cfg.inertiaDecay;
+        speed *= decay;
         if (speed > cfg.inertiaStopSpeed) {
             handler.postDelayed(tickTask, cfg.inertiaTickMs);
         } else {
