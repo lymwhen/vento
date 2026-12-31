@@ -138,6 +138,10 @@ public final class SessionActivity extends Activity
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setDecorFitsSystemWindows(false);
+        // The extension row draws its own background under the navigation bar;
+        // the system's default contrast scrim would tint that strip differently
+        // from the row above it.
+        getWindow().setNavigationBarContrastEnforced(false);
         // Back always belongs to the app: on a live session it asks to
         // disconnect, and on a message or still-connecting screen it returns to
         // the connection list rather than finishing the document task to the
