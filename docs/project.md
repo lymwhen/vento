@@ -58,6 +58,7 @@ FreeRDP shim 在连接后 3 秒内通道仍未打开时上报 `UNAVAILABLE/NOT_O
 ## FreeRDP 集成
 
 - `backends/modules/freerdp/cpp/freerdp_session.c` 是 FreeRDP 客户端的 shim：协商 `MultiTouchInput`、关闭 `MultiTouchGestures`、接管 RDPEI 客户端上下文、安装挂起/恢复处理器并驱动触摸通道。
+- 弱网连接健壮性：`applySettings()` 将 FreeRDP 的 `TcpAckTimeout`（socket 的 `TCP_USER_TIMEOUT` 与连接激活等待）由默认 9 秒调整为 30 秒，keep-alive 调整为 15 秒空闲、5 秒间隔、3 次重试，避免约 9–11 秒的短暂丢包或切网直接以 `The connection transport layer failed.` 断开；初连或会话中的传输层失败/激活超时由 `reconnectSession()` 按退避自动重试（最多 5 次，总窗口约 45 秒，单次拨号超时 10 秒，复用 FreeRDP `freerdp_reconnect` 保留会话与帧缓冲），重连期间丢弃旧输入与旧触点、不重放旧触摸，成功后释放仍按下的按键与鼠标按钮并重新上报连接；认证失败、证书拒绝、协议错误和用户取消不重试，重试耗尽后才进入原有的断开弹窗流程。
 - `h264_vento.c` 通过 `vento/video.h` 把 H.264 画面交给平台解码器。
 - `rdpsnd_vento.c` 通过 `vento/audio.h` 播放远端音频。
 - `backends/modules/freerdp/catalog.rs` 定义连接选项：NLA、旧版 TLS、分辨率模式与等比/固定分辨率、显示缩放、方向、显示器、图形模式、视觉效果、声音、压缩与只读；Android 端通过 `OptionText` 提供中文/英文选项文案。
