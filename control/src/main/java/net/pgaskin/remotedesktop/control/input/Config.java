@@ -165,7 +165,7 @@ public final class Config {
 
     // ---- extension keyboard (ui.ExtensionKeyboard) -------------------------
 
-    public float keyboardKeyHeightPx;   // extension_keyboard_height, 34 dp
+    public float keyboardKeyHeightPx;   // extension_keyboard_height, 36 dp
     /**
      * One line of a key list that has more than one, kept at 40 dp so a second
      * line still leaves a comfortable target; a key that is hard to hit sends
@@ -389,7 +389,7 @@ public final class Config {
         this.hoverAssistMaxSpeedPx = dp(0.35f); // above the axis lock's band, and a little over
         this.hoverAssistSpanPx = dp(12);        // 4.5 dp of it is withheld
         this.hoverAssistMinTravelPx = dp(6);
-        this.keyboardKeyHeightPx = dp(34);
+        this.keyboardKeyHeightPx = dp(36);
         this.keyboardKeyHeightMultiPx = dp(40);
         this.keyboardKeyPadPx = dp(8);
         this.keyboardKeyPadWidePx = dp(10);
