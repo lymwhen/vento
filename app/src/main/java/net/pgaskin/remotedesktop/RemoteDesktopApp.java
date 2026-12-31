@@ -13,6 +13,9 @@ import com.google.android.material.color.DynamicColors;
 
 import net.pgaskin.remotedesktop.backend.Backends;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 /**
  * Applies Material You: every activity gets the system palette.
  *
@@ -36,11 +39,15 @@ public final class RemoteDesktopApp extends Application {
             default -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
         });
         registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            private final Map<Activity, Boolean> dynamicApplied = new WeakHashMap<>();
+
             @Override
             public void onActivityPreCreated(Activity activity, Bundle savedInstanceState) {
-                if (AppSettings.dynamicColor(RemoteDesktopApp.this)) {
+                final boolean dynamic = AppSettings.dynamicColor(RemoteDesktopApp.this);
+                if (dynamic) {
                     DynamicColors.applyToActivityIfAvailable(activity);
                 }
+                dynamicApplied.put(activity, dynamic);
             }
 
             @Override
@@ -53,6 +60,12 @@ public final class RemoteDesktopApp extends Application {
 
             @Override
             public void onActivityResumed(Activity activity) {
+                final Boolean applied = dynamicApplied.get(activity);
+                if (applied != null
+                        && applied != AppSettings.dynamicColor(RemoteDesktopApp.this)
+                        && !activity.isFinishing()) {
+                    activity.recreate();
+                }
             }
 
             @Override

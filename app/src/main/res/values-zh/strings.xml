@@ -16,7 +16,12 @@
     <string name="home_no_matches_title">没有匹配的连接</string>
     <string name="home_no_matches">请尝试其他名称、地址、端口或用户名。</string>
     <string name="home_view_list">列表视图</string>
-    <string name="home_view_grid">网格视图</string>
+        <string name="home_view_large">大卡片视图</string>
+    <string name="home_tags_more">展开其余 %1$d 个标签</string>
+    <string name="home_tags_less">收起标签</string>
+    <string name="home_sound_off">无声音</string>
+    <string name="home_sound_local">本机声音</string>
+    <string name="home_sound_remote">远程声音</string>
     <string name="home_delete">删除</string>
     <string name="home_pin">固定</string>
     <string name="home_unpin">取消固定</string>
@@ -85,7 +90,7 @@
     <string name="settings_plugin">插件</string>
     <string name="settings_backend_setup">未设置</string>
     <string name="settings_appearance">外观</string>
-    <string name="settings_appearance_summary">主题、动态颜色和桌面预览。</string>
+    <string name="settings_appearance_summary">深浅色模式、动态颜色和桌面预览。</string>
     <string name="settings_session">会话行为</string>
     <string name="settings_session_summary">超时、显示、电池和按键释放。</string>
     <string name="settings_defaults">连接默认值</string>
@@ -241,8 +246,8 @@
     <string name="option_touch_mode_summary">屏幕上的手指如何作用于远程桌面。</string>
     <string name="touch_mode_touch">远端触摸（RDPEI）</string>
     <string name="touch_mode_touchpad">触摸板（TP）</string>
-    <string name="settings_appearance_theme">主题</string>
-    <string name="settings_appearance_theme_summary">跟随系统，或强制浅色/深色。</string>
+    <string name="settings_appearance_theme">深浅色模式</string>
+    <string name="settings_appearance_theme_summary">跟随系统、浅色或深色。</string>
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
@@ -471,4 +476,17 @@
     <string name="fact_server_pixels">服务器像素</string>
     <string name="fact_viewer_pixels">查看器像素</string>
     <string name="fact_sound">声音</string>
+
+    <!-- connection card tags -->
+    <string name="tag_resolution_auto">自动分辨率</string>
+    <string name="tag_resolution_proportional">等比 · %1$s</string>
+    <string name="tag_resolution_fixed">固定 %1$s×%2$s</string>
+    <string name="tag_follow_window">跟随窗口</string>
+    <string name="tag_monitors_two">双屏</string>
+    <string name="tag_monitors_three">三屏</string>
+    <string name="tag_monitors_many">%1$d 屏</string>
+    <string name="tag_nla_required">NLA 必需</string>
+    <string name="tag_nla_off">NLA 从不</string>
+    <string name="tag_effects_full">视觉效果 · 完整</string>
+    <string name="tag_effects_plain">视觉效果 · 精简</string>
 </resources>

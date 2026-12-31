@@ -33,11 +33,34 @@
         <item name="colorOnPrimaryContainer">@color/tordp_on_primary_container</item>
         <item name="colorSecondary">@color/tordp_secondary</item>
         <item name="colorOnSecondary">@color/tordp_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/tordp_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/tordp_on_secondary_container</item>
+        <item name="colorTertiary">@color/tordp_tertiary</item>
+        <item name="colorOnTertiary">@color/tordp_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/tordp_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/tordp_on_tertiary_container</item>
+        <item name="colorError">@color/tordp_error</item>
+        <item name="colorOnError">@color/tordp_on_error</item>
+        <item name="colorErrorContainer">@color/tordp_error_container</item>
+        <item name="colorOnErrorContainer">@color/tordp_on_error_container</item>
+        <item name="android:colorBackground">@color/tordp_background</item>
+        <item name="colorOnBackground">@color/tordp_on_background</item>
         <item name="colorSurface">@color/tordp_surface</item>
         <item name="colorOnSurface">@color/tordp_on_surface</item>
         <item name="colorSurfaceVariant">@color/tordp_surface_variant</item>
         <item name="colorOnSurfaceVariant">@color/tordp_on_surface_variant</item>
+        <item name="colorSurfaceDim">@color/tordp_surface_dim</item>
+        <item name="colorSurfaceBright">@color/tordp_surface_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/tordp_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/tordp_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/tordp_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/tordp_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/tordp_surface_container_highest</item>
         <item name="colorOutline">@color/tordp_outline</item>
+        <item name="colorOutlineVariant">@color/tordp_outline_variant</item>
+        <item name="colorSurfaceInverse">@color/tordp_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/tordp_inverse_on_surface</item>
+        <item name="colorPrimaryInverse">@color/tordp_inverse_primary</item>
     </style>
 
     <!--
@@ -145,8 +168,12 @@
         theme object, and a dialog built with its own theme starts from that
         resource instead, which leaves it in Material 3's default purple.
     -->
+    <style name="Theme.RemoteDesktop.DialogNoOverlay" parent="" />
+
     <style name="Theme.RemoteDesktop.EditorDialog"
         parent="Theme.RemoteDesktop">
+        <item name="android:dialogTheme">@style/Theme.RemoteDesktop.DialogNoOverlay</item>
+        <item name="dialogTheme">@style/Theme.RemoteDesktop.DialogNoOverlay</item>
         <item name="android:windowIsFloating">false</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

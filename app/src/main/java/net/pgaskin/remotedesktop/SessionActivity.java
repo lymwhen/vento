@@ -9,7 +9,6 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.checkbox.MaterialCheckBox;
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.radiobutton.MaterialRadioButton;
 import android.content.Context;
@@ -246,10 +245,9 @@ public final class SessionActivity extends Activity
         // no setting; other sessions use the default.
         view.setTileSize(AppSettings.externalLaunch(this)
                 ? getIntent().getIntExtra("tile", 0) : 0);
-        // Before the desktop arrives the window is an app screen, so it uses the
-        // surface color rather than the black that letterboxes a desktop.
-        view.setEmptyColor(MaterialColors.getColor(view,
-                com.google.android.material.R.attr.colorSurface, 0xff000000));
+        // Before the desktop arrives the window is black in both light and dark
+        // themes: the loading animation and its label are drawn over it.
+        view.setEmptyColor(0xff000000);
         setContentView(R.layout.activity_session);
         // Below everything in the layout. Added in code because the view takes
         // its host and backend as constructor arguments.

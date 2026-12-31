@@ -156,7 +156,7 @@ final class ConnectionPanel {
         this.session = session;
         this.host = host;
 
-        dialog = new BottomSheetDialog(activity);
+        dialog = new BottomSheetDialog(AppTheme.dynamic(activity));
         final View content = LayoutInflater.from(dialog.getContext())
                 .inflate(R.layout.sheet_connection, null);
         dialog.setContentView(content);

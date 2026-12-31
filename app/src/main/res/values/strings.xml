@@ -16,7 +16,12 @@
     <string name="home_no_matches_title">No matching connections</string>
     <string name="home_no_matches">Try a different name, address, port, or user name.</string>
     <string name="home_view_list">List view</string>
-    <string name="home_view_grid">Grid view</string>
+        <string name="home_view_large">Large cards</string>
+    <string name="home_tags_more">Show %1$d more tags</string>
+    <string name="home_tags_less">Show fewer tags</string>
+    <string name="home_sound_off">No sound</string>
+    <string name="home_sound_local">This phone audio</string>
+    <string name="home_sound_remote">Remote audio</string>
     <string name="home_delete">Delete</string>
     <string name="home_pin">Pin</string>
     <string name="home_unpin">Unpin</string>
@@ -92,7 +97,7 @@
     <!-- On the row of a backend whose plugin needs setup, in place of its settings. -->
     <string name="settings_backend_setup">Not set up</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_appearance_summary">Theme, dynamic colors, and desktop previews.</string>
+    <string name="settings_appearance_summary">Dark/light mode, dynamic colors, and desktop previews.</string>
     <string name="settings_session">Session behavior</string>
     <string name="settings_session_summary">Timeouts, display, battery, and key release.</string>
     <string name="settings_defaults">Connection defaults</string>
@@ -265,8 +270,8 @@
     <string name="option_touch_mode_summary">How a finger on the screen reaches the remote desktop.</string>
     <string name="touch_mode_touch">Remote touch (RDPEI)</string>
     <string name="touch_mode_touchpad">Touchpad (TP)</string>
-    <string name="settings_appearance_theme">Theme</string>
-    <string name="settings_appearance_theme_summary">Follow the system, or force light or dark.</string>
+    <string name="settings_appearance_theme">Theme mode</string>
+    <string name="settings_appearance_theme_summary">Follow system, light, or dark.</string>
     <string name="theme_system">Follow system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
@@ -512,4 +517,17 @@
     <string name="fact_server_pixels">Server pixels</string>
     <string name="fact_viewer_pixels">Viewer pixels</string>
     <string name="fact_sound">Sound</string>
+
+    <!-- connection card tags -->
+    <string name="tag_resolution_auto">Auto resolution</string>
+    <string name="tag_resolution_proportional">Proportional · %1$s</string>
+    <string name="tag_resolution_fixed">Fixed %1$s×%2$s</string>
+    <string name="tag_follow_window">Follow window</string>
+    <string name="tag_monitors_two">2 monitors</string>
+    <string name="tag_monitors_three">3 monitors</string>
+    <string name="tag_monitors_many">%1$d monitors</string>
+    <string name="tag_nla_required">NLA required</string>
+    <string name="tag_nla_off">NLA off</string>
+    <string name="tag_effects_full">Effects · Full</string>
+    <string name="tag_effects_plain">Effects · Limited</string>
 </resources>

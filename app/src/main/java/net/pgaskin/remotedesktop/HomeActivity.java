@@ -4,10 +4,14 @@
 package net.pgaskin.remotedesktop;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
@@ -27,9 +31,12 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.shape.ShapeAppearanceModel;
 
 import net.pgaskin.remotedesktop.backend.Backend;
 import net.pgaskin.remotedesktop.backend.Backends;
@@ -211,8 +218,13 @@ public final class HomeActivity extends AppCompatActivity {
     private int spanCount() {
         final float dp = getResources().getDisplayMetrics().widthPixels
                 / getResources().getDisplayMetrics().density;
-        return listView ? Math.max(1, Math.round(dp / 480f))
-                : Math.max(2, Math.round(dp / 240f));
+        if (listView) {
+            return Math.max(1, Math.round(dp / 480f));
+        }
+        if (dp >= 1200f) {
+            return 3;
+        }
+        return dp >= 600f ? 2 : 1;
     }
 
     /**
@@ -339,7 +351,7 @@ public final class HomeActivity extends AppCompatActivity {
     private void showViewMode() {
         final MenuItem item = toolbar.getMenu().findItem(R.id.action_view_mode);
         item.setIcon(listView ? R.drawable.ic_view_grid : R.drawable.ic_view_list);
-        item.setTitle(listView ? R.string.home_view_grid : R.string.home_view_list);
+        item.setTitle(listView ? R.string.home_view_large : R.string.home_view_list);
     }
 
     /**
@@ -483,6 +495,9 @@ public final class HomeActivity extends AppCompatActivity {
         /** Previews being decoded, so each is requested only once. */
         private final Set<String> decoding = new HashSet<>();
 
+        /** Connections whose tag row is expanded past the curated limit. */
+        private final Set<String> expandedTags = new HashSet<>();
+
         // Deliberately notifyDataSetChanged, twice: a card's content comes from
         // three independent sources (the record, the live session and the
         // preview), and a diff cannot account for that.
@@ -600,19 +615,22 @@ public final class HomeActivity extends AppCompatActivity {
             final Holder h = (Holder) holder;
             final int index = position - cards.size();
             final Connection c = items.get(index);
+            final boolean large = h.tags != null;
             h.title.setText(c.title());
             h.subtitle.setText(c.subtitle());
-            // INVISIBLE, not GONE: a connection with no name has one line and
-            // the one beside it may have two, and cards of different heights in
-            // one grid row would leave a ragged edge.
-            h.subtitle.setVisibility(c.subtitle().isEmpty() ? View.INVISIBLE : View.VISIBLE);
+            // A large card hides the subtitle when the address became the
+            // title; a row keeps its one empty line so mixed rows stay even.
+            h.subtitle.setVisibility(c.subtitle().isEmpty()
+                    ? (large ? View.GONE : View.INVISIBLE) : View.VISIBLE);
 
-            // Hidden when there is only one backend: a label that is the same
-            // on every card adds nothing.
-            final String backend = Backends.shortName(c.backendId());
-            h.badge.setText(backend);
-            h.badge.setVisibility(Backends.ids().size() > 1 && !backend.isEmpty()
-                    ? View.VISIBLE : View.GONE);
+            // The compact row keeps its protocol badge; the large card shows
+            // protocol as a tag only when more than one backend is installed.
+            if (h.badge != null) {
+                final String backend = Backends.shortName(c.backendId());
+                h.badge.setText(backend);
+                h.badge.setVisibility(Backends.ids().size() > 1 && !backend.isEmpty()
+                        ? View.VISIBLE : View.GONE);
+            }
 
             final Bitmap thumb = preview(c.id());
             if (thumb != null) {
@@ -653,6 +671,12 @@ public final class HomeActivity extends AppCompatActivity {
 
             h.pin.setVisibility(c.pinned() ? View.VISIBLE : View.GONE);
 
+            if (large) {
+                final SessionTags.Summary summary = SessionTags.forConnection(HomeActivity.this, c);
+                bindSound(h.sound, summary.sound());
+                bindTags(h.tags, c, summary, holder);
+            }
+
             if (listView) {
                 groupRow(h.card, index);
             }
@@ -665,6 +689,170 @@ public final class HomeActivity extends AppCompatActivity {
                 editConnection(c.id());
                 return true;
             });
+        }
+
+        private void bindSound(ImageView sound, String kind) {
+            if (sound == null) {
+                return;
+            }
+            final int icon;
+            final int label;
+            switch (kind) {
+                case "local" -> {
+                    icon = R.drawable.ic_sound_local;
+                    label = R.string.home_sound_local;
+                }
+                case "remote" -> {
+                    icon = R.drawable.ic_sound_remote;
+                    label = R.string.home_sound_remote;
+                }
+                default -> {
+                    icon = R.drawable.ic_sound_off;
+                    label = R.string.home_sound_off;
+                }
+            }
+            sound.setImageResource(icon);
+            sound.setImageTintList(ColorStateList.valueOf(0xE8FFFFFF));
+            sound.setContentDescription(getString(label));
+            sound.setTooltipText(getString(label));
+        }
+
+        private void bindTags(ChipGroup group, Connection c, SessionTags.Summary summary,
+                              RecyclerView.ViewHolder holder) {
+            group.removeAllViews();
+            final SessionTags.Folded folded =
+                    SessionTags.fold(summary.tags(), expandedTags.contains(c.id()));
+            for (SessionTags.Tag tag : folded.shown()) {
+                group.addView(tagChip(tag));
+            }
+            if (folded.more() > 0) {
+                final Chip more = moreChip("+" + folded.more(),
+                        getString(R.string.home_tags_more, folded.more()));
+                more.setOnClickListener(v -> {
+                    expandedTags.add(c.id());
+                    final int at = holder.getBindingAdapterPosition();
+                    if (at != RecyclerView.NO_POSITION) {
+                        notifyItemChanged(at);
+                    }
+                });
+                group.addView(more);
+            } else if (folded.collapse()) {
+                final Chip less = moreChip("−", getString(R.string.home_tags_less));
+                less.setOnClickListener(v -> {
+                    expandedTags.remove(c.id());
+                    final int at = holder.getBindingAdapterPosition();
+                    if (at != RecyclerView.NO_POSITION) {
+                        notifyItemChanged(at);
+                    }
+                });
+                group.addView(less);
+            }
+        }
+
+        private Chip tagChip(SessionTags.Tag tag) {
+            final Context ctx = HomeActivity.this;
+            final Chip chip = new Chip(ctx);
+            chip.setText(tag.label());
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            chip.setGravity(Gravity.CENTER_VERTICAL);
+            chip.setCheckable(false);
+            chip.setClickable(false);
+            chip.setFocusable(false);
+            chip.setCloseIconVisible(false);
+            chip.setCheckedIconVisible(false);
+            chip.setEnsureMinTouchTargetSize(false);
+            chip.setChipMinHeight(getResources().getDimension(R.dimen.tag_height));
+            chip.setShapeAppearanceModel(new ShapeAppearanceModel.Builder()
+                    .setAllCornerSizes(getResources().getDimension(R.dimen.tag_radius)).build());
+            chip.setChipStartPadding(dp(10));
+            chip.setChipEndPadding(dp(10));
+            chip.setIconStartPadding(0f);
+            chip.setIconEndPadding(0f);
+            chip.setTextStartPadding(0f);
+            chip.setTextEndPadding(0f);
+            final int bg;
+            final int fg;
+            final boolean stroke;
+            switch (tag.style()) {
+                case ACCENT -> {
+                    bg = MaterialColors.getColor(ctx,
+                            com.google.android.material.R.attr.colorPrimaryContainer, 0);
+                    fg = MaterialColors.getColor(ctx,
+                            com.google.android.material.R.attr.colorOnPrimaryContainer, 0);
+                    stroke = false;
+                }
+                case VIEW_ONLY -> {
+                    bg = MaterialColors.getColor(ctx,
+                            com.google.android.material.R.attr.colorTertiaryContainer, 0);
+                    fg = MaterialColors.getColor(ctx,
+                            com.google.android.material.R.attr.colorOnTertiaryContainer, 0);
+                    stroke = false;
+                    chip.setChipIconResource(R.drawable.ic_visibility_off);
+                    chip.setChipIconSize(dp(14));
+                    chip.setChipIconTint(ColorStateList.valueOf(fg));
+                    chip.setChipStartPadding(dp(8));
+                    chip.setTextStartPadding(dp(4));
+                }
+                case PROTOCOL -> {
+                    bg = MaterialColors.getColor(ctx,
+                            com.google.android.material.R.attr.colorSecondaryContainer, 0);
+                    fg = MaterialColors.getColor(ctx,
+                            com.google.android.material.R.attr.colorOnSecondaryContainer, 0);
+                    stroke = false;
+                }
+                default -> {
+                    bg = Color.TRANSPARENT;
+                    fg = MaterialColors.getColor(ctx,
+                            com.google.android.material.R.attr.colorOnSurfaceVariant, 0);
+                    stroke = true;
+                }
+            }
+            chip.setChipBackgroundColor(ColorStateList.valueOf(bg));
+            chip.setTextColor(fg);
+            if (stroke) {
+                chip.setChipStrokeWidth(dp(1));
+                chip.setChipStrokeColor(ColorStateList.valueOf(MaterialColors.getColor(ctx,
+                        com.google.android.material.R.attr.colorOutlineVariant, 0)));
+            } else {
+                chip.setChipStrokeWidth(0f);
+            }
+            return chip;
+        }
+
+        private Chip moreChip(String text, String description) {
+            final Context ctx = HomeActivity.this;
+            final Chip chip = new Chip(ctx);
+            chip.setText(text);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            chip.setGravity(Gravity.CENTER_VERTICAL);
+            chip.setCheckable(false);
+            chip.setClickable(true);
+            chip.setFocusable(true);
+            chip.setCloseIconVisible(false);
+            chip.setCheckedIconVisible(false);
+            chip.setChipMinHeight(getResources().getDimension(R.dimen.tag_height));
+            chip.setShapeAppearanceModel(new ShapeAppearanceModel.Builder()
+                    .setAllCornerSizes(getResources().getDimension(R.dimen.tag_radius)).build());
+            chip.setChipStartPadding(dp(10));
+            chip.setChipEndPadding(dp(10));
+            chip.setIconStartPadding(0f);
+            chip.setIconEndPadding(0f);
+            chip.setTextStartPadding(0f);
+            chip.setTextEndPadding(0f);
+            chip.setChipBackgroundColor(ColorStateList.valueOf(Color.TRANSPARENT));
+            chip.setChipStrokeWidth(dp(1));
+            chip.setChipStrokeColor(ColorStateList.valueOf(MaterialColors.getColor(ctx,
+                    com.google.android.material.R.attr.colorOutlineVariant, 0)));
+            chip.setTextColor(MaterialColors.getColor(ctx,
+                    com.google.android.material.R.attr.colorOnSurfaceVariant, 0));
+            chip.setContentDescription(description);
+            chip.setTooltipText(description);
+            return chip;
+        }
+
+        private int dp(float value) {
+            return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
+                    getResources().getDisplayMetrics()));
         }
 
         /**
@@ -754,6 +942,8 @@ public final class HomeActivity extends AppCompatActivity {
         final TextView connected;
         final TextView title;
         final TextView subtitle;
+        final ChipGroup tags;
+        final ImageView sound;
 
         Holder(View v) {
             super(v);
@@ -764,6 +954,8 @@ public final class HomeActivity extends AppCompatActivity {
             connected = v.findViewById(R.id.connected);
             title = v.findViewById(R.id.title);
             subtitle = v.findViewById(R.id.subtitle);
+            tags = v.findViewById(R.id.tags);
+            sound = v.findViewById(R.id.sound);
         }
     }
 
