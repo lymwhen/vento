@@ -172,10 +172,17 @@ public final class Chrome {
 
         // ---- the key row ---------------------------------------------------
         // Translucent enough to keep the desktop visible underneath, dark enough
-        // that the glyphs still read over a light window.
-        box.set(0, rowTop, viewWidth, rowBottom);
+        // that the glyphs still read over a light window. The background reaches
+        // the IME's top, or the window's bottom without one, so it also fills
+        // under the navigation bar when the row is raised above it.
         panel.setColor(0xbd0b0f14);
+        box.set(0, rowTop, viewWidth, keyboard.backgroundBottomPx());
         c.drawRect(box, panel);
+        if (keyboard.navigationBarHeight() > 0) {
+            final float viewHeight = keyboard.viewHeight();
+            box.set(0, viewHeight - keyboard.navigationBarHeight(), viewWidth, viewHeight);
+            c.drawRect(box, panel);
+        }
 
         boolean animating = false;
         final float scrollRight = keyboard.scrollAreaRight();

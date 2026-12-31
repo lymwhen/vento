@@ -329,7 +329,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // listener is set: measuring the row counts as a change to it, and Chrome
         // measures it when attached, so a change notification arrives during this
         // constructor.
-        softInput = new SoftInput(this, keyboard, new SoftInput.Listener() {
+        softInput = new SoftInput(this, keyboard, scheduler, new SoftInput.Listener() {
             @Override
             public void chromeChanged() {
                 syncToolbarState();
@@ -339,6 +339,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             @Override
             public void imeHidden() {
                 resetTextInput();
+            }
+
+            @Override
+            public void insetsChanged() {
+                applyInsets();
             }
         });
         paste = new PasteTyper(this, scheduler, host::confirmPaste, host::nothingToPaste);

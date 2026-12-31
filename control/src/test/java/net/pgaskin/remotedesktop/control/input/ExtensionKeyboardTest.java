@@ -701,6 +701,27 @@ public class ExtensionKeyboardTest {
         assertEquals(0f, h.keyboard.insetBottomPx(), 0.01f);
     }
 
+    /**
+     * A visible navigation bar raises the row, but its background still reaches
+     * the bottom of the window under the bar; with the IME showing, the
+     * background stops at the IME's top instead of painting behind it.
+     */
+    @Test
+    public void theBackgroundExtendsUnderTheNavigationBarButStopsAtTheIme() {
+        final Harness h = kbd();
+        h.keyboard.setNavigationBarHeight(48);
+        h.keyboard.setBottomOffset(48);
+        h.keyboard.setImeHeight(0);
+        assertEquals(1080 - 48, h.keyboard.keyRowBottom(), 0.01f);
+        assertEquals(48, h.keyboard.navigationBarHeight(), 0.01f);
+        assertEquals(1080, h.keyboard.backgroundBottomPx(), 0.01f);
+
+        h.keyboard.setImeHeight(300);
+        h.keyboard.setBottomOffset(300);
+        assertEquals(1080 - 300, h.keyboard.keyRowBottom(), 0.01f);
+        assertEquals(1080 - 300, h.keyboard.backgroundBottomPx(), 0.01f);
+    }
+
     @Test
     public void keysAreGroupedWithGapsBetweenTheGroups() {
         final Harness h = kbd();
