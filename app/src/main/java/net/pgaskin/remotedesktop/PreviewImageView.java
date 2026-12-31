@@ -18,7 +18,7 @@ import androidx.appcompat.widget.AppCompatImageView;
  * instead, chosen so that the picture plus the two lines of text under it is
  * roughly square at any column width.
  *
- * <p>Deliberately not the desktop's own aspect ratio: a 16:9 card beside a 4:3
+ * <p>Deliberately not the desktop's own aspect ratio: a 2:1 card beside a 4:3
  * one would look like two sizes of card rather than two desktops.
  *
  * <p>In a short window (a phone in landscape, or a split screen) the preview
@@ -27,8 +27,8 @@ import androidx.appcompat.widget.AppCompatImageView;
  */
 public final class PreviewImageView extends AppCompatImageView {
 
-    /** Height as a fraction of width: the large card's 16:9 preview. */
-    private static final float RATIO = 0.5625f;
+    /** Height as a fraction of width: the large card's 2:1 preview. */
+    private static final float RATIO = 0.5f;
 
     /** Cap on the preview's height as a fraction of the available screen height. */
     private static final float MAX_HEIGHT_FRACTION = 0.45f;
