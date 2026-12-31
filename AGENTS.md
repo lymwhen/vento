@@ -116,6 +116,13 @@ git push origin v1 --force
 - 构建前必须先用 `.github/scripts/release_signing.py verify` 校验 store 密码、alias 与 key 密码；构建通过 `.github/scripts/release_signing.py gradle ./gradlew :app:assembleRelease` 传入规范化后的环境变量；构建后用 `apksigner verify` 校验已签名 APK。
 - 详细流程、Secret 配置、本地验证与排障见 [docs/CI构建说明.md](docs/CI构建说明.md)。
 
+## 本地验证与 CI 构建
+
+- 本地只做快速检验，不执行完整构建；正式构建统一通过 GitHub Actions CI（`.github/workflows/ci.yml`、`.github/workflows/release.yml`）完成。
+- 本地快速检验使用 `./gradlew :control:test :app:processDebugResources -x :backends:freerdp:patchCheck`，用于尽早发现控制层单元测试与 Android 资源、清单问题；该命令不代表完整构建通过。
+- 不在本地执行 `:app:assembleRelease`、Rust 全量构建或签名 APK 构建，也不为本地完整构建保留或恢复完整 Rust、Android release 工具链；完整构建与验证以 CI 的 Rust、Control、App 任务结果为准。
+- 推送后是否持续跟踪 Actions 按「提交与推送授权」执行；需要确认构建结果时，以 CI 任务状态为准。
+
 ## Code Structure（模块化设计）
 
 - **按职责分文件**：一个文件只承担一个关注点，禁止把整块功能揉杂进单个文件；目录内按「接口 / 实现 / 平台胶水 / 工具函数」分层，新增能力先想清楚落在哪个模块。
