@@ -163,6 +163,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     /** How long a newline-bearing paste waits for the remote clipboard offer to be accepted. */
     private static final long CLIPBOARD_PASTE_TIMEOUT_MS = 800;
 
+    /** A short settle after the remote accepts the offer, before the paste shortcut. */
+    private static final long CLIPBOARD_ACK_SETTLE_MS = 60;
+
     /**
      * Logs pointer moves and cursor shape changes with timestamps, which give
      * the round trip between them: how late a cursor change arrives, and so how
@@ -203,6 +206,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     /** Text waiting for the remote clipboard acknowledgement before Ctrl+V. */
     private String pendingClipboardPaste;
     private final Runnable clipboardPasteTimeout;
+    private final Runnable clipboardPasteSend;
 
     private final boolean subtleHaptics;      // whether the vibrator supports tick primitives
 
@@ -338,9 +342,17 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             }
         });
         paste = new PasteTyper(this, scheduler, host::confirmPaste, host::nothingToPaste);
+        clipboardPasteSend = () -> {
+            final String text = pendingClipboardPaste;
+            pendingClipboardPaste = null;
+            if (text != null) {
+                sendClipboardShortcut(Keysym.fromKeyChar('v'));
+            }
+        };
         clipboardPasteTimeout = () -> {
             final String text = pendingClipboardPaste;
             pendingClipboardPaste = null;
+            scheduler.removeCallbacks(clipboardPasteSend);
             if (text != null) {
                 paste.paste(text, PasteTyper.lockedModifiers(keyboard));
             }
@@ -644,8 +656,9 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         if (pendingClipboardPaste == null) {
             return;
         }
-        cancelClipboardPaste();
-        sendClipboardShortcut(Keysym.fromKeyChar('v'));
+        scheduler.removeCallbacks(clipboardPasteTimeout);
+        scheduler.removeCallbacks(clipboardPasteSend);
+        scheduler.postDelayed(clipboardPasteSend, CLIPBOARD_ACK_SETTLE_MS);
     }
 
     private static boolean hasNewline(String text) {
@@ -655,12 +668,14 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     private void waitForClipboardPaste(String text) {
         pendingClipboardPaste = text;
         scheduler.removeCallbacks(clipboardPasteTimeout);
+        scheduler.removeCallbacks(clipboardPasteSend);
         scheduler.postDelayed(clipboardPasteTimeout, CLIPBOARD_PASTE_TIMEOUT_MS);
     }
 
     private void cancelClipboardPaste() {
         pendingClipboardPaste = null;
         scheduler.removeCallbacks(clipboardPasteTimeout);
+        scheduler.removeCallbacks(clipboardPasteSend);
     }
 
     /**

@@ -31,22 +31,22 @@ public class ExtensionKeyboardTest {
     private static final float ROW_Y = 1000;
 
     // The first group runs Shift · Ctrl · Alt · Windows · Option · CMD from
-    // x = 0 and ends at 468; then a 26.25 px (10 dp) gap with a thin divider
+    // x = 0 and ends at 525; then a 26.25 px (10 dp) gap with a thin divider
     // between every group. The groups in order: Backspace · Del · Esc · Tab ·
     // Ins, Enter, the four arrows, Paste on its own, Home · End · Page Up ·
     // Page Down, F1-F12. Icon keys are 18 dp of icon plus padding; the rest are
     // their label, or the 28 dp minimum.
-    private static final float SHIFT_X = 50;
-    private static final float CTRL_X = 120;
-    private static final float ALT_X = 195;
-    private static final float WIN_X = 270;
-    private static final float OPTION_X = 350;
-    private static final float CMD_X = 430;
-    private static final float GAP_X = 480;
-    private static final float BKSP_X = 540;
-    private static final float ESC_X = 704;
-    private static final float ENTER_X = 964;
-    private static final float PASTE_X = 1515;
+    private static final float SHIFT_X = 45;
+    private static final float CTRL_X = 134;
+    private static final float ALT_X = 218;
+    private static final float WIN_X = 302;
+    private static final float OPTION_X = 391;
+    private static final float CMD_X = 480;
+    private static final float GAP_X = 538;
+    private static final float BKSP_X = 601;
+    private static final float ESC_X = 768;
+    private static final float ENTER_X = 1039;
+    private static final float PASTE_X = 1590;
 
     /** Nowhere near the keyboard. */
     private static final float[] PAD = {1200, 400};

@@ -395,7 +395,7 @@ public final class Config {
         this.hoverAssistMinTravelPx = dp(6);
         this.keyboardKeyHeightPx = dp(46);
         this.keyboardKeyHeightMultiPx = dp(40);
-        this.keyboardKeyPadPx = dp(6);
+        this.keyboardKeyPadPx = dp(8);
         this.keyboardKeyPadWidePx = dp(10);
         this.keyboardGroupGapPx = dp(10);
         this.keyboardGroupDividerWidthPx = dp(1);
