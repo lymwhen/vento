@@ -563,6 +563,9 @@ final class KeyIcons {
         p.lineTo(0.96f, 0.97f);
         p.lineTo(0.54f, 0.91f);
         p.close();
+        final Matrix m = new Matrix();
+        m.setScale(0.80f, 0.80f, 0.50f, 0.50f);
+        p.transform(m);
         return p;
     }
 }
