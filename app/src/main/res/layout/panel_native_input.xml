@@ -71,6 +71,21 @@
                         android:textColor="?attr/colorOnSurface" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/native_input_clear"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:enabled="false"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="32dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/native_input_clear"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/native_input_cancel"
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"

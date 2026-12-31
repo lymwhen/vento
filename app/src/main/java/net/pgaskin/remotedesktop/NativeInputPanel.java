@@ -80,6 +80,7 @@ final class NativeInputPanel {
     private final View inputLayout;
     private final MaterialCardView card;
     private final TextInputEditText field;
+    private final MaterialButton clear;
     private final MaterialButton confirm;
     private final FrameLayout.LayoutParams cardParams;
     private final float density;
@@ -111,6 +112,7 @@ final class NativeInputPanel {
         inputLayout = overlay.findViewById(R.id.native_input_field);
         card = overlay.findViewById(R.id.native_input_card);
         field = overlay.findViewById(R.id.native_input_text);
+        clear = overlay.findViewById(R.id.native_input_clear);
         confirm = overlay.findViewById(R.id.native_input_confirm);
         final View cancel = overlay.findViewById(R.id.native_input_cancel);
         final View drag = overlay.findViewById(R.id.native_input_drag);
@@ -128,6 +130,10 @@ final class NativeInputPanel {
         });
         overlay.setOnClickListener(v -> dismiss());
         cancel.setOnClickListener(v -> dismiss());
+        clear.setOnClickListener(v -> {
+            field.setText("");
+            clearDraft();
+        });
         confirm.setOnClickListener(v -> confirm());
         field.addTextChangedListener(new TextWatcher() {
             @Override
@@ -140,9 +146,16 @@ final class NativeInputPanel {
 
             @Override
             public void afterTextChanged(Editable s) {
-                confirm.setEnabled(s != null && s.length() > 0);
+                final boolean hasText = s != null && s.length() > 0;
+                clear.setEnabled(hasText);
+                confirm.setEnabled(hasText);
             }
         });
+        final String draft = loadDraft();
+        if (!draft.isEmpty()) {
+            field.setText(draft);
+            field.setSelection(draft.length());
+        }
         ViewCompat.setOnApplyWindowInsetsListener(overlay, (v, insets) -> {
             final Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
@@ -195,6 +208,39 @@ final class NativeInputPanel {
                 .putFloat(prefix + "w", state.widthDp)
                 .putFloat(prefix + "h", state.heightDp)
                 .apply();
+    }
+
+    private String loadDraft() {
+        if (sessionKey == null || sessionKey.isEmpty()) {
+            return "";
+        }
+        return activity.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(sessionKey + ".draft", "");
+    }
+
+    private void saveDraft(String text) {
+        if (sessionKey == null || sessionKey.isEmpty()) {
+            return;
+        }
+        final SharedPreferences p = activity.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        final SharedPreferences.Editor editor = p.edit();
+        if (text == null || text.isEmpty()) {
+            editor.remove(sessionKey + ".draft");
+        } else {
+            editor.putString(sessionKey + ".draft", text);
+        }
+        editor.apply();
+    }
+
+    private void clearDraft() {
+        saveDraft("");
+    }
+
+    private String currentText() {
+        final Editable text = field.getText();
+        return text == null ? "" : text.toString();
     }
 
     private void open() {
@@ -423,11 +469,11 @@ final class NativeInputPanel {
     }
 
     private void confirm() {
-        final Editable text = field.getText();
-        final String value = text == null ? "" : text.toString();
+        final String value = currentText();
         if (value.isEmpty()) {
             return;
         }
+        clearDraft();
         hide();
         host.nativeInputDismissed();
         host.nativeInputConfirmed(value);
@@ -438,6 +484,7 @@ final class NativeInputPanel {
         if (!showing) {
             return;
         }
+        saveDraft(currentText());
         hide();
         host.nativeInputDismissed();
     }
@@ -445,6 +492,7 @@ final class NativeInputPanel {
     /** Close without calling the host, for the activity's teardown. */
     void dispose() {
         if (showing) {
+            saveDraft(currentText());
             hide();
         }
     }

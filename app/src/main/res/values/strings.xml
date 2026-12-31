@@ -405,6 +405,7 @@
 
     <!-- native input panel and virtual clipboard keys -->
     <string name="native_input_title">Native input</string>
+    <string name="native_input_clear">Clear</string>
     <string name="native_input_confirm">Type</string>
     <string name="native_input_drag">Drag to move</string>
     <string name="native_input_resize">Drag to resize</string>

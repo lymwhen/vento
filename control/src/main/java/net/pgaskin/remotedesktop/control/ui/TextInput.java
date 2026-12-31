@@ -248,27 +248,26 @@ public class TextInput extends BaseInputConnection {
 
     @Override
     public CharSequence getTextBeforeCursor(int length, int flags) {
-        return session.imeTextBeforeCursor(length);
+        return session.getTextBeforeCursor(length);
     }
 
     @Override
     public CharSequence getTextAfterCursor(int length, int flags) {
-        return session.imeTextAfterCursor(length);
+        return session.getTextAfterCursor(length);
     }
 
     @Override
     public CharSequence getSelectedText(int flags) {
-        return session.imeSelectedText();
+        return session.getSelectedText();
     }
 
     @Override
     public SurroundingText getSurroundingText(int beforeLength, int afterLength, int flags) {
-        final CharSequence full = session.imeText();
-        final int selStart = session.imeSelectionStart();
-        final int selEnd = session.imeSelectionEnd();
+        final int selStart = session.selectionStart();
+        final int selEnd = session.selectionEnd();
         final int start = Math.max(0, selStart - Math.max(0, beforeLength));
-        final int end = selEnd + Math.min(Math.max(0, afterLength), full.length() - selEnd);
-        final CharSequence text = full.subSequence(start, end);
+        final int end = Math.min(session.length(), selEnd + Math.max(0, afterLength));
+        final CharSequence text = session.text().subSequence(start, end);
         return new SurroundingText(text, selStart - start, selEnd - start, start);
     }
 
@@ -283,12 +282,12 @@ public class TextInput extends BaseInputConnection {
 
     private ExtractedText buildExtractedText() {
         final ExtractedText out = new ExtractedText();
-        out.text = session.imeText().toString();
+        out.text = session.text().toString();
         out.startOffset = 0;
         out.partialStartOffset = -1;
         out.partialEndOffset = -1;
-        out.selectionStart = session.imeSelectionStart();
-        out.selectionEnd = session.imeSelectionEnd();
+        out.selectionStart = session.selectionStart();
+        out.selectionEnd = session.selectionEnd();
         out.flags = 0;
         out.hint = null;
         return out;
@@ -296,7 +295,7 @@ public class TextInput extends BaseInputConnection {
 
     @Override
     public int getCursorCapsMode(int reqModes) {
-        return TextUtils.getCapsMode(session.imeText(), session.imeSelectionEnd(), reqModes);
+        return TextUtils.getCapsMode(session.text(), session.selectionEnd(), reqModes);
     }
 
     @SuppressWarnings("deprecation")
@@ -397,15 +396,15 @@ public class TextInput extends BaseInputConnection {
     }
 
     public CharSequence text() {
-        return session.imeText();
+        return session.text();
     }
 
     public int selectionStart() {
-        return session.imeSelectionStart();
+        return session.selectionStart();
     }
 
     public int selectionEnd() {
-        return session.imeSelectionEnd();
+        return session.selectionEnd();
     }
 
     int composingStart() {
@@ -467,7 +466,7 @@ public class TextInput extends BaseInputConnection {
             return;
         }
         imm.updateSelection(target,
-                session.imeSelectionStart(), session.imeSelectionEnd(),
+                session.selectionStart(), session.selectionEnd(),
                 session.composingStart(), session.composingEnd());
         if (extractedRequest != null) {
             imm.updateExtractedText(target, extractedRequest.token, buildExtractedText());

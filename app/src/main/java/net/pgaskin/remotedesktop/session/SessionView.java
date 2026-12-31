@@ -1076,11 +1076,12 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     }
 
     /**
-     * A normal text field with no extract UI, so a word-predicting IME keeps
-     * its composing region and suggestions, and sends revisions the connection
-     * can translate into a difference for the remote ({@link TextInput}).
-     * {@code TYPE_NULL} makes some IMEs fall back to per-key or per-prefix
-     * commits, which append the composing word instead of replacing it.
+     * A normal multi-line text field with no extract UI, so a word-predicting
+     * IME keeps its composing region and suggestions, and sends revisions the
+     * connection can translate into a difference for the remote
+     * ({@link TextInput}). {@code TYPE_NULL} makes some IMEs fall back to
+     * per-key or per-prefix commits, which append the composing word instead of
+     * replacing it.
      *
      * <p>With the private IME preference on, a password field instead, which
      * turns off suggestions, correction and learning for the whole remote
@@ -1091,10 +1092,10 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         final boolean privateIme = AppSettings.privateIme(getContext());
         out.inputType = privateIme
                 ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
-                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_NORMAL;
+                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_NORMAL
+                        | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
         out.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
                 | EditorInfo.IME_FLAG_NO_FULLSCREEN
-                | EditorInfo.IME_ACTION_NONE
                 | (privateIme ? EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING : 0);
         if (textInput == null) {
             final TextInput.Watcher watcher = new TextInput.Watcher() {
@@ -1284,31 +1285,20 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
 
     /**
      * Put text from the native input panel on the local clipboard, sync it to
-     * the remote clipboard, and enter it at the remote's current focus. Text
-     * with a line break is pasted through the remote clipboard once the far end
-     * accepts the offer, so chat apps receive the line breaks without a bare
-     * Enter sending the message; other text is still typed directly. Returns
-     * whether the local clipboard write succeeded.
+     * the remote clipboard, and paste it at the remote's current focus with
+     * Ctrl+V once the far end accepts the offer. Returns whether the local
+     * clipboard write succeeded.
      */
     public boolean nativeInput(String text) {
         if (text == null || text.isEmpty()) {
             return false;
         }
-        final boolean throughClipboard = hasNewline(text)
-                && AppSettings.clipboardOut(getContext())
-                && PasteTyper.lockedModifiers(keyboard).isEmpty();
-        if (throughClipboard) {
-            waitForClipboardPaste(text);
-        }
+        waitForClipboardPaste(text);
         final boolean copied = clipboard.setLocal(text);
-        if (throughClipboard && !copied) {
+        if (!copied) {
             cancelClipboardPaste();
         }
         resetTextInput();
-        if (copied && throughClipboard) {
-            return true;
-        }
-        paste.paste(text, PasteTyper.lockedModifiers(keyboard));
         return copied;
     }
 

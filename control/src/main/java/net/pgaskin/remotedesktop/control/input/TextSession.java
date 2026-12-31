@@ -37,13 +37,6 @@ public final class TextSession {
     /** Enough context for the longest look-behind an IME uses. */
     private static final int MAX_SHADOW = 2048;
 
-    /**
-     * What the IME sees before the caret while the shadow is empty. IMEs that
-     * stop repeating Backspace on an empty editor keep sending deletes while
-     * this placeholder exists; it never reaches the remote.
-     */
-    private static final String EMPTY_PLACEHOLDER = " ";
-
     private final Out out;
     private final StringBuilder doc = new StringBuilder();
     private int selStart;
@@ -297,51 +290,6 @@ public final class TextSession {
                 }
             }
         }
-    }
-
-    /**
-     * The text the IME sees. While the shadow is empty this is a single
-     * placeholder space, so IMEs that stop repeating Backspace on an empty
-     * editor still have something to delete and keep sending callbacks.
-     */
-    public CharSequence imeText() {
-        return doc.length() == 0 ? EMPTY_PLACEHOLDER : doc;
-    }
-
-    public int imeSelectionStart() {
-        return doc.length() == 0 ? EMPTY_PLACEHOLDER.length() : selStart;
-    }
-
-    public int imeSelectionEnd() {
-        return doc.length() == 0 ? EMPTY_PLACEHOLDER.length() : selEnd;
-    }
-
-    public CharSequence imeTextBeforeCursor(int length) {
-        if (length <= 0) {
-            return "";
-        }
-        final int end = imeSelectionStart();
-        final int start = end - Math.min(length, end);
-        return imeText().subSequence(start, end);
-    }
-
-    public CharSequence imeTextAfterCursor(int length) {
-        if (length <= 0) {
-            return "";
-        }
-        final CharSequence text = imeText();
-        final int start = imeSelectionEnd();
-        final int end = start + Math.min(length, text.length() - start);
-        return text.subSequence(start, end);
-    }
-
-    public CharSequence imeSelectedText() {
-        final int start = imeSelectionStart();
-        final int end = imeSelectionEnd();
-        if (start == end) {
-            return null;
-        }
-        return imeText().subSequence(start, end);
     }
 
     public CharSequence getTextBeforeCursor(int length) {
