@@ -164,9 +164,11 @@ final class SoftInput {
     void sync() {
         if (keyboard.visible() && !imeUserHidden) {
             view.requestFocus();
-            // Requested and not yet shown: until the insets say it is up, an
-            // inset saying it is down is stale.
-            imeRequested = true;
+            // Only a request for an IME that is not already up is pending.
+            // Marking an already visible IME as pending would leave the flag
+            // stuck when no inset change follows, hiding the later dismissal
+            // and making the first IME-button tap do nothing.
+            imeRequested = !imeUp;
             requestIme(true);
         } else if (keyboard.visible()) {
             imeRequested = false;

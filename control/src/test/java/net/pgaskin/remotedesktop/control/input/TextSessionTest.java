@@ -5,6 +5,7 @@ package net.pgaskin.remotedesktop.control.input;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -291,6 +292,30 @@ public class TextSessionTest {
         s.deleteSurroundingText(1, 0, false);
         s.deleteSurroundingText(1, 0, false);
         assertEquals("BB", r.log.toString());
+        assertSynced(s, r);
+    }
+
+    @Test
+    public void imeSeesADeletablePlaceholderWhileTheShadowIsEmpty() {
+        final FakeRemote r = new FakeRemote();
+        final TextSession s = new TextSession(r);
+        assertEquals(" ", s.imeText().toString());
+        assertEquals(1, s.imeSelectionStart());
+        assertEquals(1, s.imeSelectionEnd());
+        assertEquals(" ", s.imeTextBeforeCursor(1).toString());
+        assertEquals("", s.imeTextAfterCursor(1).toString());
+        assertNull(s.imeSelectedText());
+
+        r.log.setLength(0);
+        s.deleteSurroundingText(1, 0, false);
+        assertEquals("B", r.log.toString());
+        assertEquals(" ", s.imeText().toString());
+
+        s.commitText("A", 1);
+        assertEquals("A", s.imeText().toString());
+        assertEquals(1, s.imeSelectionStart());
+        s.deleteSurroundingText(1, 0, false);
+        assertEquals(" ", s.imeText().toString());
         assertSynced(s, r);
     }
 
