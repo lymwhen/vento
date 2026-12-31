@@ -31,6 +31,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
@@ -656,7 +657,8 @@ public final class HomeActivity extends AppCompatActivity {
             // uses the theme's accent with the device's dynamic colours, and so
             // the other two badges keep sharing one drawable.
             final Session live = Sessions.byKey(Sessions.keyFor(c.id()));
-            if (live != null && live.alive()) {
+            final boolean liveNow = live != null && live.alive();
+            if (liveNow) {
                 h.connected.setText(live.state() == Backend.State.CONNECTED
                         ? R.string.home_connected : R.string.session_connecting);
                 h.connected.setBackgroundTintList(ColorStateList.valueOf(
@@ -668,12 +670,21 @@ public final class HomeActivity extends AppCompatActivity {
             } else {
                 h.connected.setVisibility(View.GONE);
             }
+            if (h.disconnect != null) {
+                h.disconnect.setVisibility(liveNow ? View.VISIBLE : View.GONE);
+                h.disconnect.setOnClickListener(liveNow ? v -> {
+                    final Session s = Sessions.byKey(Sessions.keyFor(c.id()));
+                    if (s != null && s.alive()) {
+                        s.disconnect();
+                    }
+                } : null);
+            }
 
             h.pin.setVisibility(c.pinned() ? View.VISIBLE : View.GONE);
 
             if (large) {
                 final SessionTags.Summary summary = SessionTags.forConnection(HomeActivity.this, c);
-                bindSound(h.sound, summary.sound());
+                bindSound(h.soundBadge, h.sound, summary.sound());
                 bindTags(h.tags, c, summary, holder);
             }
 
@@ -691,7 +702,7 @@ public final class HomeActivity extends AppCompatActivity {
             });
         }
 
-        private void bindSound(ImageView sound, String kind) {
+        private void bindSound(View badge, ImageView sound, String kind) {
             if (sound == null) {
                 return;
             }
@@ -712,7 +723,12 @@ public final class HomeActivity extends AppCompatActivity {
                 }
             }
             sound.setImageResource(icon);
-            sound.setImageTintList(ColorStateList.valueOf(0xE8FFFFFF));
+            sound.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(
+                    sound, com.google.android.material.R.attr.colorOnPrimary)));
+            if (badge != null) {
+                badge.setBackgroundTintList(ColorStateList.valueOf(MaterialColors.getColor(
+                        badge, androidx.appcompat.R.attr.colorPrimary)));
+            }
             sound.setContentDescription(getString(label));
             sound.setTooltipText(getString(label));
         }
@@ -943,7 +959,9 @@ public final class HomeActivity extends AppCompatActivity {
         final TextView title;
         final TextView subtitle;
         final ChipGroup tags;
+        final View soundBadge;
         final ImageView sound;
+        final MaterialButton disconnect;
 
         Holder(View v) {
             super(v);
@@ -955,7 +973,9 @@ public final class HomeActivity extends AppCompatActivity {
             title = v.findViewById(R.id.title);
             subtitle = v.findViewById(R.id.subtitle);
             tags = v.findViewById(R.id.tags);
+            soundBadge = v.findViewById(R.id.sound_badge);
             sound = v.findViewById(R.id.sound);
+            disconnect = v.findViewById(R.id.disconnect);
         }
     }
 

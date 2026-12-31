@@ -49,9 +49,9 @@
             <!--
                 Shown while a session is running, the only thing on this card
                 that is not a property of the saved connection. HomeActivity
-                tints it with the accent colour rather than the scrim the
-                sound badge uses, since the accent is the only colour on this
-                screen that means something is live.
+                tints it with the accent colour, like the sound badge, since
+                the accent is the only colour on this screen that means
+                something is live.
             -->
             <TextView
                 android:id="@+id/connected"
@@ -69,17 +69,20 @@
 
             <!--
                 The sound state stays in the preview's top-end corner: off,
-                played on this phone, or played on the remote machine. The
-                scrim keeps it readable over any desktop picture and in either
+                played on this phone, or played on the remote machine. A tonal
+                circular badge with the same accent background as the live
+                badge keeps it readable over any desktop picture and in either
                 theme.
             -->
             <FrameLayout
+                android:id="@+id/sound_badge"
                 android:layout_width="@dimen/sound_badge_size"
                 android:layout_height="@dimen/sound_badge_size"
                 android:layout_gravity="top|end"
                 android:layout_margin="12dp"
                 android:background="@drawable/bg_sound_badge"
-                android:padding="5dp">
+                android:backgroundTint="?attr/colorPrimary"
+                android:padding="3dp">
 
                 <ImageView
                     android:id="@+id/sound"
@@ -87,7 +90,7 @@
                     android:layout_height="match_parent"
                     android:contentDescription="@string/home_sound_off"
                     android:src="@drawable/ic_sound_off"
-                    app:tint="#e8ffffff" />
+                    app:tint="?attr/colorOnPrimary" />
 
             </FrameLayout>
 
@@ -145,15 +148,45 @@
 
             </LinearLayout>
 
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/tags"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                app:chipSpacingHorizontal="@dimen/tag_gap"
-                app:chipSpacingVertical="@dimen/tag_gap"
-                app:singleLine="false"
-                app:singleSelection="false" />
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/tags"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    app:chipSpacingHorizontal="@dimen/tag_gap"
+                    app:chipSpacingVertical="@dimen/tag_gap"
+                    app:singleLine="false"
+                    app:singleSelection="false" />
+
+                <!--
+                    Shown only while a session is running, at the bottom-end of
+                    the card. Gone when not connected, so the tags keep the full
+                    width without an empty placeholder beside them.
+                -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/disconnect"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:minHeight="32dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/session_disconnect"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+
+            </LinearLayout>
 
         </LinearLayout>
 
