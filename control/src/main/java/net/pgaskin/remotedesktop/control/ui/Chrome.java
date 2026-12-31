@@ -175,7 +175,7 @@ public final class Chrome {
         // that the glyphs still read over a light window. The background reaches
         // the IME's top, or the window's bottom without one, so it also fills
         // under the navigation bar when the row is raised above it.
-        panel.setColor(0xbd0b0f14);
+        panel.setColor(0x80000000);
         final float backgroundBottom = keyboard.backgroundBottomPx();
         box.set(0, rowTop, viewWidth, backgroundBottom);
         c.drawRect(box, panel);
@@ -382,7 +382,7 @@ public final class Chrome {
         final float r = toolbar.right(), bottom = toolbar.bottom();
         final float radius = cfg.dp(8);
         box.set(l, top, r, bottom);
-        panel.setColor(alpha(0x8c0b0f14, fade));
+        panel.setColor(alpha(0x80000000, fade));
         edged(box, radius, 0, 0, viewWidth, viewHeight);
         c.drawPath(path, panel);
 

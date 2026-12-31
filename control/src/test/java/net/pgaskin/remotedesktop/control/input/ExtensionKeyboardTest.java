@@ -23,8 +23,8 @@ import java.util.Set;
  *
  * <p>Positions are for the harness's 2400×1080 view at density 2.625, with no
  * IME under it and the model's built-in label estimate standing in for a real
- * measurer: the key row is the 105 px (40 dp) at the bottom starting at
- * y = 975. The x constants below are worked out from those widths.
+ * measurer: the key row is the 89.25 px (34 dp) at the bottom starting at
+ * y = 990.75. The x constants below are worked out from those widths.
  */
 public class ExtensionKeyboardTest {
 
@@ -689,11 +689,11 @@ public class ExtensionKeyboardTest {
     @Test
     public void theKeyboardInsetsByTheRowAndTheIme() {
         final Harness h = kbd();
-        assertEquals(h.cfg.dp(40), h.keyboard.insetBottomPx(), 0.01f);
+        assertEquals(h.cfg.dp(34), h.keyboard.insetBottomPx(), 0.01f);
         assertEquals(h.keyboard.insetBottomPx(), h.keyboard.heightPx(), 0.01f);
 
         h.keyboard.setBottomOffset(400);
-        assertEquals(400 + h.cfg.dp(40), h.keyboard.insetBottomPx(), 0.01f);
+        assertEquals(400 + h.cfg.dp(34), h.keyboard.insetBottomPx(), 0.01f);
         // The row rides on top of the IME rather than behind it.
         assertEquals(1080 - 400, h.keyboard.keyRowBottom(), 0.01f);
 
@@ -740,7 +740,9 @@ public class ExtensionKeyboardTest {
             }
         }
         assertEquals("one divider between every pair of groups", divider, dividers.size());
-        assertEquals(h.cfg.dp(40), keys.get(0).bottom() - keys.get(0).top(), 0.01f);
+        assertEquals(h.cfg.dp(34), keys.get(0).bottom() - keys.get(0).top(), 0.01f);
+        assertEquals(h.cfg.dp(18), h.keyboard.lineHeight()
+                - 2 * h.cfg.keyboardGroupDividerInsetPx, 0.01f);
     }
 
     /**
@@ -839,7 +841,7 @@ public class ExtensionKeyboardTest {
     public void aListWithoutRowsIsOneLine() {
         final Harness h = kbd();
         assertEquals(1, h.keyboard.rows());
-        assertEquals(h.cfg.dp(40), h.keyboard.insetBottomPx(), 0.01f);
+        assertEquals(h.cfg.dp(34), h.keyboard.insetBottomPx(), 0.01f);
         for (ExtensionKeyboard.Bounds b : h.keyboard.keys()) {
             assertEquals(h.keyboard.keyRowTop(), b.top(), 0.01f);
             assertEquals(h.keyboard.keyRowBottom(), b.bottom(), 0.01f);

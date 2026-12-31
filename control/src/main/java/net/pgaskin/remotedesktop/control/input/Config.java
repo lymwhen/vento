@@ -165,11 +165,11 @@ public final class Config {
 
     // ---- extension keyboard (ui.ExtensionKeyboard) -------------------------
 
-    public float keyboardKeyHeightPx;   // extension_keyboard_height, 40 dp
+    public float keyboardKeyHeightPx;   // extension_keyboard_height, 34 dp
     /**
-     * One line of a key list that has more than one. Both this and the single
-     * row sit at 40 dp: the smallest target this screen already has, and a key
-     * that is hard to hit sends the wrong keysym to the far end with no undo.
+     * One line of a key list that has more than one, kept at 40 dp so a second
+     * line still leaves a comfortable target; a key that is hard to hit sends
+     * the wrong keysym to the far end with no undo.
      */
     public float keyboardKeyHeightMultiPx;
     public float keyboardKeyPadPx;      // key_horizontal_margin
@@ -389,13 +389,13 @@ public final class Config {
         this.hoverAssistMaxSpeedPx = dp(0.35f); // above the axis lock's band, and a little over
         this.hoverAssistSpanPx = dp(12);        // 4.5 dp of it is withheld
         this.hoverAssistMinTravelPx = dp(6);
-        this.keyboardKeyHeightPx = dp(40);
+        this.keyboardKeyHeightPx = dp(34);
         this.keyboardKeyHeightMultiPx = dp(40);
         this.keyboardKeyPadPx = dp(8);
         this.keyboardKeyPadWidePx = dp(10);
         this.keyboardGroupGapPx = dp(10);
         this.keyboardGroupDividerWidthPx = dp(1);
-        this.keyboardGroupDividerInsetPx = dp(12);
+        this.keyboardGroupDividerInsetPx = dp(8);
         this.keyboardIconWidthPx = dp(18);
         this.keyboardMinKeyWidthPx = dp(28);
         this.keyboardScrollSlopPx = dp(8);
