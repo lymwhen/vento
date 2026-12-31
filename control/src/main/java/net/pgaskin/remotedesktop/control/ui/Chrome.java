@@ -229,15 +229,15 @@ public final class Chrome {
         // group dividers are the only division the row needs.
         int colour = 0xe6ffffff;
         if (down) {
-            panel.setColor(0xcc4a8cff);
+            panel.setColor(0xff4a8cff);
             c.drawRect(box, panel);
             colour = 0xff0b0f14;
         } else if (s == ExtensionKeyboard.Sticky.LOCKED) {
-            panel.setColor(0x804a8cff);
+            panel.setColor(0xff4a8cff);
             c.drawRect(box, panel);
-            colour = 0xffffffff;
+            colour = 0xff0b0f14;
         } else if (s == ExtensionKeyboard.Sticky.ONESHOT) {
-            panel.setColor(0x404a8cff);
+            panel.setColor(0x994a8cff);
             c.drawRect(box, panel);
             colour = 0xffffffff;
         }
