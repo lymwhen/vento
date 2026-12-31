@@ -27,11 +27,11 @@ import androidx.appcompat.widget.AppCompatImageView;
  */
 public final class PreviewImageView extends AppCompatImageView {
 
-    /** Height as a fraction of width: the large card's 2:1 preview. */
-    private static final float RATIO = 0.5f;
+    /** Height as a fraction of width: the large card's 5:2 preview. */
+    private static final float RATIO = 0.4f;
 
     /** Cap on the preview's height as a fraction of the available screen height. */
-    private static final float MAX_HEIGHT_FRACTION = 0.45f;
+    private static final float MAX_HEIGHT_FRACTION = 0.28f;
 
     public PreviewImageView(Context context) {
         super(context);
