@@ -148,6 +148,10 @@
         dark theme and obvious over a remote desktop. Setting both to the same
         container colour fixes it.
     -->
+    <!-- Nothing to override in light mode; values-night/themes.xml applies the
+         AMOLED pure-black surface roles after dynamic color. -->
+    <style name="ThemeOverlay.RemoteDesktop.Amoled" parent="" />
+
     <style name="ThemeOverlay.RemoteDesktop.Dialog"
         parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="android:colorBackgroundFloating">?attr/colorSurfaceContainerHigh</item>

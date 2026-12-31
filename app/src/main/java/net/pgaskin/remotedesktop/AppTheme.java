@@ -4,6 +4,7 @@
 package net.pgaskin.remotedesktop;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.view.ContextThemeWrapper;
 
 import com.google.android.material.color.DynamicColors;
@@ -22,9 +23,33 @@ final class AppTheme {
     private AppTheme() {
     }
 
+    /** Whether the resources are in night mode. */
+    static boolean isNight(Context ctx) {
+        return (ctx.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /**
+     * Applies the AMOLED pure-black surface roles after any dynamic color
+     * overlay, so dark mode keeps its black background, cards and dialogs while
+     * dynamic color still tints the accents.
+     */
+    static void applyAmoled(Context ctx) {
+        ctx.getTheme().applyStyle(R.style.ThemeOverlay_RemoteDesktop_Amoled, true);
+    }
+
+    /** A context whose theme has the AMOLED surface roles in night mode. */
+    static Context amoled(Context ctx) {
+        return isNight(ctx)
+                ? new ContextThemeWrapper(ctx, R.style.ThemeOverlay_RemoteDesktop_Amoled)
+                : ctx;
+    }
+
     /** The context with dynamic colors applied when the setting is on. */
     static Context dynamic(Context ctx) {
-        return AppSettings.dynamicColor(ctx) ? DynamicColors.wrapContextIfAvailable(ctx) : ctx;
+        final Context themed = AppSettings.dynamicColor(ctx)
+                ? DynamicColors.wrapContextIfAvailable(ctx) : ctx;
+        return amoled(themed);
     }
 
     /**

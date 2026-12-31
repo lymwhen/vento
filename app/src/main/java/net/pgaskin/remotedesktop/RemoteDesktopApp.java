@@ -47,6 +47,7 @@ public final class RemoteDesktopApp extends Application {
                 if (dynamic) {
                     DynamicColors.applyToActivityIfAvailable(activity);
                 }
+                AppTheme.applyAmoled(activity);
                 dynamicApplied.put(activity, dynamic);
             }
 
