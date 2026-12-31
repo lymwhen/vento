@@ -148,9 +148,14 @@ final class OptionScreen {
                     l.setEntryValues(o.choices().stream()
                             .map(BackendOption.Choice::value).toArray(CharSequence[]::new));
                     l.setDefaultValue(def);
-                    l.setSummaryProvider(pref -> withNote(((ListPreference) pref).getEntry(),
-                            o.summary()));
+                    l.setSummaryProvider(pref -> {
+                        final CharSequence entry = ((ListPreference) pref).getEntry();
+                        return entry != null ? entry : ((ListPreference) pref).getValue();
+                    });
                     l.setDialogTitle(o.label());
+                    if (o.summary() != null && !o.summary().isEmpty()) {
+                        l.setDialogMessage(o.summary());
+                    }
                     yield l;
                 }
                 case INT, TEXT -> {
@@ -161,8 +166,10 @@ final class OptionScreen {
                         e.setOnBindEditTextListener(t ->
                                 t.setInputType(InputType.TYPE_CLASS_NUMBER));
                     }
-                    e.setSummaryProvider(pref -> withNote(
-                            ((EditTextPreference) pref).getText(), o.summary()));
+                    e.setSummaryProvider(pref -> ((EditTextPreference) pref).getText());
+                    if (o.summary() != null && !o.summary().isEmpty()) {
+                        e.setDialogMessage(o.summary());
+                    }
                     yield e;
                 }
             };
@@ -335,8 +342,7 @@ final class OptionScreen {
                 e.setOnBindEditTextListener(box ->
                         box.setInputType(InputType.TYPE_CLASS_NUMBER
                                 | InputType.TYPE_NUMBER_FLAG_DECIMAL));
-                e.setSummaryProvider(pref -> withNote(
-                        ((EditTextPreference) pref).getText(), summary));
+                e.setSummaryProvider(pref -> ((EditTextPreference) pref).getText());
                 p = e;
             }
             p.setKey(t.key());
@@ -350,12 +356,4 @@ final class OptionScreen {
         }
     }
 
-    /**
-     * The summary of a row that shows its value as the summary: the value, then
-     * the explanation under it, if any.
-     */
-    private static CharSequence withNote(CharSequence value, String note) {
-        final CharSequence v = value == null ? "" : value;
-        return note == null || note.isEmpty() ? v : v + "\n" + note;
-    }
 }

@@ -412,7 +412,7 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             screen.addPreference(themePref());
             final SwitchPreferenceCompat dynamicColor = switchPref(AppSettings.KEY_DYNAMIC_COLOR,
                     R.string.settings_dynamic_color,
-                    R.string.settings_dynamic_color_summary, true);
+                    R.string.settings_dynamic_color_summary, false);
             dynamicColor.setOnPreferenceChangeListener((p, v) -> {
                 requireActivity().getWindow().getDecorView().post(requireActivity()::recreate);
                 return true;
@@ -506,12 +506,11 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setDefaultValue("system");
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.theme(requireContext());
-                final String label = switch (v) {
+                return switch (v) {
                     case "light" -> getString(R.string.theme_light);
                     case "dark" -> getString(R.string.theme_dark);
                     default -> getString(R.string.theme_system);
                 };
-                return label + "\n" + getString(R.string.settings_appearance_theme_summary);
             });
             p.setOnPreferenceChangeListener((x, v) -> {
                 final String value = String.valueOf(v);
@@ -539,14 +538,14 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     getString(R.string.resolution_mode_proportional),
                     getString(R.string.resolution_mode_fixed)});
             p.setDefaultValue("auto");
+            p.setDialogMessage(R.string.opt_resolution_mode_summary);
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.defaultResolutionMode(requireContext());
-                final String label = switch (v) {
+                return switch (v) {
                     case "proportional" -> getString(R.string.resolution_mode_proportional);
                     case "fixed" -> getString(R.string.resolution_mode_fixed);
                     default -> getString(R.string.resolution_mode_auto);
                 };
-                return label + "\n" + getString(R.string.settings_defaults_resolution_summary);
             });
             p.setOnPreferenceChangeListener((x, v) -> {
                 requireView().post(this::updateDefaultResolutionVisibility);
@@ -567,11 +566,10 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntries(new CharSequence[]{"600", "720", "768", "900",
                     "1080", "1440", getString(R.string.resolution_custom)});
             p.setDefaultValue("768");
+            p.setDialogMessage(R.string.opt_resolution_short_summary);
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.defaultResolutionShort(requireContext());
-                final String label = "custom".equals(v)
-                        ? getString(R.string.resolution_custom) : v;
-                return label + "\n" + getString(R.string.settings_defaults_resolution_summary);
+                return "custom".equals(v) ? getString(R.string.resolution_custom) : v;
             });
             p.setOnPreferenceChangeListener((x, v) -> {
                 requireView().post(this::updateDefaultResolutionVisibility);
@@ -604,11 +602,9 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntryValues(values);
             p.setEntries(entries);
             p.setDefaultValue("1920x1080");
-            p.setSummaryProvider(x -> {
-                final String v = AppSettings.defaultResolutionFixed(requireContext());
-                return fixedLabel(v) + "\n"
-                        + getString(R.string.settings_defaults_resolution_summary);
-            });
+            p.setDialogMessage(R.string.opt_resolution_fixed_summary);
+            p.setSummaryProvider(x -> fixedLabel(
+                    AppSettings.defaultResolutionFixed(requireContext())));
             p.setOnPreferenceChangeListener((x, v) -> {
                 requireView().post(this::updateDefaultResolutionVisibility);
                 return true;
@@ -634,8 +630,8 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setIconSpaceReserved(false);
             p.setSingleLineTitle(false);
             p.setDefaultValue(def);
-            p.setSummaryProvider(x -> ((EditTextPreference) x).getText() + "\n"
-                    + getString(R.string.settings_defaults_resolution_summary));
+            p.setDialogMessage(R.string.settings_defaults_resolution_range);
+            p.setSummaryProvider(x -> ((EditTextPreference) x).getText());
             p.setOnBindEditTextListener(t -> t.setInputType(InputType.TYPE_CLASS_NUMBER));
             return p;
         }
@@ -693,8 +689,8 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntryValues(new CharSequence[]{"100", "125", "150", "175", "200", "225", "250", "300"});
             p.setEntries(new CharSequence[]{"100%", "125%", "150%", "175%", "200%", "225%", "250%", "300%"});
             p.setDefaultValue("100");
-            p.setSummaryProvider(x -> AppSettings.defaultDesktopScale(requireContext())
-                    + "%\n" + getString(R.string.settings_defaults_scale_summary));
+            p.setDialogMessage(R.string.opt_scale_summary);
+            p.setSummaryProvider(x -> AppSettings.defaultDesktopScale(requireContext()) + "%");
             return p;
         }
 
@@ -709,12 +705,12 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntries(new CharSequence[]{getString(R.string.orientation_landscape),
                     getString(R.string.orientation_portrait)});
             p.setDefaultValue("landscape");
+            p.setDialogMessage(R.string.opt_orientation_summary);
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.defaultOrientation(requireContext());
-                final String label = "portrait".equals(v)
+                return "portrait".equals(v)
                         ? getString(R.string.orientation_portrait)
                         : getString(R.string.orientation_landscape);
-                return label + "\n" + getString(R.string.settings_defaults_orientation_summary);
             });
             return p;
         }
@@ -730,12 +726,12 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntries(new CharSequence[]{getString(R.string.input_mode_touch),
                     getString(R.string.input_mode_touchpad)});
             p.setDefaultValue("touch");
+            p.setDialogMessage(R.string.option_touch_mode_summary);
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.defaultInputMode(requireContext());
-                final String label = "touchpad".equals(v)
+                return "touchpad".equals(v)
                         ? getString(R.string.input_mode_touchpad)
                         : getString(R.string.input_mode_touch);
-                return label + "\n" + getString(R.string.settings_defaults_input_mode_summary);
             });
             return p;
         }
@@ -758,12 +754,12 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     .map(m -> AppSettings.timeoutLabel(requireContext(), m))
                     .toArray(CharSequence[]::new));
             p.setDefaultValue("5");
+            p.setDialogMessage(R.string.settings_session_timeout_summary);
             // The label rather than the row's own entry, which is null for a
             // value not in the list: an imported file may contain any number
             // of minutes.
             p.setSummaryProvider(x -> AppSettings.timeoutLabel(requireContext(),
-                    AppSettings.sessionTimeout(requireContext()))
-                    + "\n" + getString(R.string.settings_session_timeout_summary));
+                    AppSettings.sessionTimeout(requireContext())));
             // Every live session's deadline is computed from when it left the
             // screen, so a change here only re-arms the timers. The listener
             // runs before the value is stored, so the re-arm is posted rather
@@ -826,14 +822,14 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     getString(R.string.keyboard_input_scancode),
                     getString(R.string.keyboard_input_unicode)});
             keyboardMode.setDefaultValue("smart");
+            keyboardMode.setDialogMessage(R.string.settings_keyboard_input_mode_summary);
             keyboardMode.setSummaryProvider(x -> {
                 final String v = InputSettings.keyboardInputMode(requireContext()).value();
-                final String label = switch (v) {
+                return switch (v) {
                     case "scancode" -> getString(R.string.keyboard_input_scancode);
                     case "unicode" -> getString(R.string.keyboard_input_unicode);
                     default -> getString(R.string.keyboard_input_smart);
                 };
-                return label + "\n" + getString(R.string.settings_keyboard_input_mode_summary);
             });
             keyboardMode.setPreferenceDataStore(inputStore);
             screen.addPreference(keyboardMode);
@@ -889,14 +885,14 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     getString(R.string.joystick_visibility_always),
                     getString(R.string.joystick_visibility_off)});
             joystick.setDefaultValue("auto");
+            joystick.setDialogMessage(R.string.settings_joystick_visibility_summary);
             joystick.setSummaryProvider(x -> {
                 final String v = InputSettings.joystickVisibility(requireContext()).value();
-                final String label = switch (v) {
+                return switch (v) {
                     case "always" -> getString(R.string.joystick_visibility_always);
                     case "off" -> getString(R.string.joystick_visibility_off);
                     default -> getString(R.string.joystick_visibility_auto);
                 };
-                return label + "\n" + getString(R.string.settings_joystick_visibility_summary);
             });
             screen.addPreference(joystick);
 
@@ -911,12 +907,12 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     getString(R.string.pan_mode_joystick),
                     getString(R.string.pan_mode_origin)});
             panMode.setDefaultValue("origin");
+            panMode.setDialogMessage(R.string.settings_pan_mode_summary);
             panMode.setSummaryProvider(x -> {
                 final String v = InputSettings.panMode(requireContext()).value();
-                final String label = "origin".equals(v)
+                return "origin".equals(v)
                         ? getString(R.string.pan_mode_origin)
                         : getString(R.string.pan_mode_joystick);
-                return label + "\n" + getString(R.string.settings_pan_mode_summary);
             });
             screen.addPreference(panMode);
             addTunables(screen, store, defaults, "joystick.speed");

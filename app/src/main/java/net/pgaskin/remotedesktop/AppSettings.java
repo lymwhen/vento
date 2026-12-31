@@ -66,7 +66,7 @@ public final class AppSettings {
     private static Map<String, Object> defaults() {
         final Map<String, Object> m = new LinkedHashMap<>();
         m.put(KEY_THEME, "system");
-        m.put(KEY_DYNAMIC_COLOR, true);
+        m.put(KEY_DYNAMIC_COLOR, false);
         m.put(KEY_DEFAULT_RESOLUTION_MODE, "auto");
         m.put(KEY_DEFAULT_RESOLUTION_SHORT, "768");
         m.put(KEY_DEFAULT_RESOLUTION_SHORT_CUSTOM, "768");
