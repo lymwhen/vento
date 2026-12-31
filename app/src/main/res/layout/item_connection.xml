@@ -3,7 +3,7 @@
     SPDX-FileCopyrightText: 2026 Patrick Gaskin
     SPDX-License-Identifier: GPL-3.0-or-later
 
-    One connection as a large card: a 16:10 desktop preview, its live state
+    One connection as a large card: a 16:9 desktop preview, its live state
     and sound badge over the picture, then the title, address, pin and the
     configuration tags that describe how the session opens.
 

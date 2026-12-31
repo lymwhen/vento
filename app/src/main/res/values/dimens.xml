@@ -27,7 +27,7 @@
     <!-- Around a card on the home screen. With the list's own padding this
          adds up to the 16 dp inset of a group of rows. -->
     <dimen name="card_margin">8dp</dimen>
-    <!-- The large connection card: 24 dp corners, 16:10 preview, 28 dp tags
+    <!-- The large connection card: 24 dp corners, 16:9 preview, 28 dp tags
          and sound badge. -->
     <dimen name="card_radius_large">24dp</dimen>
     <dimen name="card_gap_half">6dp</dimen>
