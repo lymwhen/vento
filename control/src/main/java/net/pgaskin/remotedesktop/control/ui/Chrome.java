@@ -176,12 +176,19 @@ public final class Chrome {
         // the IME's top, or the window's bottom without one, so it also fills
         // under the navigation bar when the row is raised above it.
         panel.setColor(0xbd0b0f14);
-        box.set(0, rowTop, viewWidth, keyboard.backgroundBottomPx());
+        final float backgroundBottom = keyboard.backgroundBottomPx();
+        box.set(0, rowTop, viewWidth, backgroundBottom);
         c.drawRect(box, panel);
         if (keyboard.navigationBarHeight() > 0) {
             final float viewHeight = keyboard.viewHeight();
-            box.set(0, viewHeight - keyboard.navigationBarHeight(), viewWidth, viewHeight);
-            c.drawRect(box, panel);
+            // Only fill the part of the bar not already covered by the row's
+            // translucent background: painting it twice darkens the strip.
+            final float navTop = Math.max(backgroundBottom,
+                    viewHeight - keyboard.navigationBarHeight());
+            if (navTop < viewHeight) {
+                box.set(0, navTop, viewWidth, viewHeight);
+                c.drawRect(box, panel);
+            }
         }
 
         boolean animating = false;
