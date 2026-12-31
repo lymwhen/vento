@@ -153,9 +153,6 @@ final class OptionScreen {
                         return entry != null ? entry : ((ListPreference) pref).getValue();
                     });
                     l.setDialogTitle(o.label());
-                    if (o.summary() != null && !o.summary().isEmpty()) {
-                        l.setDialogMessage(o.summary());
-                    }
                     yield l;
                 }
                 case INT, TEXT -> {

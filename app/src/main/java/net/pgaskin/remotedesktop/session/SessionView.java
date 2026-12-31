@@ -1566,8 +1566,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     /**
      * The remote cursor, capped at 32 logical pixels as in the original, with
      * the hotspot already un-negated by the backend. Only the touchpad mode
-     * draws a local pointer: RT's finger is the pointer, and a relative cursor
-     * is already drawn by the far end into the picture.
+     * draws a local pointer: in Remote Touch the finger is the pointer, and
+     * a relative cursor is already drawn by the far end into the picture.
      */
     private void drawCursor(Canvas c) {
         if (modes.mode() != TouchMode.TOUCHPAD || cursor.isRelative()) {

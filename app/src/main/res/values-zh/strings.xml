@@ -16,7 +16,7 @@
     <string name="home_no_matches_title">没有匹配的连接</string>
     <string name="home_no_matches">请尝试其他名称、地址、端口或用户名。</string>
     <string name="home_view_list">列表视图</string>
-        <string name="home_view_large">大卡片视图</string>
+    <string name="home_view_large">大卡片视图</string>
     <string name="home_tags_more">展开其余 %1$d 个标签</string>
     <string name="home_tags_less">收起标签</string>
     <string name="home_sound_off">无声音</string>
@@ -94,7 +94,7 @@
     <string name="settings_session">会话行为</string>
     <string name="settings_session_summary">超时、显示、电池与按键释放</string>
     <string name="settings_defaults">连接默认值</string>
-    <string name="settings_defaults_summary">新连接的默认分辨率、方向与输入方式</string>
+    <string name="settings_defaults_summary">新连接的默认分辨率、方向与触控模式</string>
     <string name="settings_keyboard">键盘与输入</string>
     <string name="settings_keyboard_summary">键盘输入、输入法、剪贴板与原生输入</string>
     <string name="settings_input">触控与指针</string>
@@ -107,7 +107,7 @@
     <string name="settings_group_diagnostics">诊断</string>
     <string name="settings_group_developer">开发者选项</string>
     <string name="settings_group_resolution">分辨率</string>
-    <string name="settings_group_orientation">方向与输入</string>
+    <string name="settings_group_orientation">方向与触控</string>
     <string name="settings_group_virtual_keyboard">键盘</string>
     <string name="settings_group_ime">输入法</string>
     <string name="settings_group_clipboard">剪贴板</string>
@@ -143,7 +143,7 @@
     <string name="settings_keep_awake_summary">连接期间不自动息屏</string>
     <string name="settings_immersive">全屏显示</string>
     <string name="settings_immersive_summary">连接期间隐藏系统栏</string>
-    <string name="settings_private_ime">密码输入模式</string>
+    <string name="settings_private_ime">将桌面视为密码输入框</string>
     <string name="settings_private_ime_summary">关闭输入法联想、自动纠错与学习</string>
     <string name="settings_modifier_resets_ime">修饰键重置输入法</string>
     <string name="settings_modifier_resets_ime_summary">按下 Ctrl、Alt 或 Shift 后返回输入法主界面</string>
@@ -151,10 +151,10 @@
     <string name="settings_clipboard_out_summary">将本机复制的文本发送到远程计算机，并在虚拟键盘显示原生输入键</string>
     <string name="settings_clipboard_in">接收剪贴板</string>
     <string name="settings_clipboard_in_summary">用远程计算机复制的文本更新本机剪贴板</string>
-    <string name="settings_release_keys">切换应用时释放按键</string>
-    <string name="settings_release_keys_summary">切换到其他应用时释放所有已按下的键</string>
+    <string name="settings_release_keys">离开会话时释放按键</string>
+    <string name="settings_release_keys_summary">离开会话或切换应用时释放所有已按下的键</string>
     <string name="settings_previews">保存桌面预览</string>
-    <string name="settings_previews_summary">在本地保存远程桌面的加密截图；关闭后会删除已有截图</string>
+    <string name="settings_previews_summary">在本地保存远程桌面的加密预览；关闭后会删除已有预览</string>
     <string name="settings_external_launch">允许外部应用启动连接</string>
     <string name="settings_external_launch_summary">允许其他应用或 ADB 启动会话</string>
     <string name="settings_connection_defaults">新连接默认值</string>
@@ -179,7 +179,7 @@
     <string name="settings_forget_hosts_confirm">清除已知主机？</string>
     <string name="settings_forget_hosts_done">已知主机已清除</string>
     <string name="settings_clear_libraries">清除缓存的插件库</string>
-    <string name="settings_clear_libraries_summary">删除插件提供的本机库缓存</string>
+    <string name="settings_clear_libraries_summary">删除插件提供的原生库缓存</string>
     <string name="settings_clear_libraries_confirm">清除缓存的插件库？</string>
     <string name="settings_clear_libraries_done">缓存的插件库已清除</string>
 
@@ -260,7 +260,7 @@
     <string name="settings_defaults_resolution_fixed_short">自定义短边</string>
     <string name="settings_defaults_scale">Windows 显示缩放</string>
     <string name="settings_defaults_orientation">屏幕方向</string>
-    <string name="settings_defaults_input_mode">输入方式</string>
+    <string name="settings_defaults_input_mode">触控模式</string>
     <string name="settings_confirm_disconnect">断开连接时确认</string>
     <string name="settings_confirm_disconnect_summary">从会话屏幕断开时先询问</string>
     <string name="settings_reset_positions">重置工具栏位置</string>

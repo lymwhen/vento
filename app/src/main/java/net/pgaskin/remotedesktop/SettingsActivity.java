@@ -538,7 +538,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     getString(R.string.resolution_mode_proportional),
                     getString(R.string.resolution_mode_fixed)});
             p.setDefaultValue("auto");
-            p.setDialogMessage(R.string.opt_resolution_mode_summary);
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.defaultResolutionMode(requireContext());
                 return switch (v) {
@@ -566,7 +565,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntries(new CharSequence[]{"600", "720", "768", "900",
                     "1080", "1440", getString(R.string.resolution_custom)});
             p.setDefaultValue("768");
-            p.setDialogMessage(R.string.opt_resolution_short_summary);
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.defaultResolutionShort(requireContext());
                 return "custom".equals(v) ? getString(R.string.resolution_custom) : v;
@@ -602,7 +600,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntryValues(values);
             p.setEntries(entries);
             p.setDefaultValue("1920x1080");
-            p.setDialogMessage(R.string.opt_resolution_fixed_summary);
             p.setSummaryProvider(x -> fixedLabel(
                     AppSettings.defaultResolutionFixed(requireContext())));
             p.setOnPreferenceChangeListener((x, v) -> {
@@ -689,7 +686,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntryValues(new CharSequence[]{"100", "125", "150", "175", "200", "225", "250", "300"});
             p.setEntries(new CharSequence[]{"100%", "125%", "150%", "175%", "200%", "225%", "250%", "300%"});
             p.setDefaultValue("100");
-            p.setDialogMessage(R.string.opt_scale_summary);
             p.setSummaryProvider(x -> AppSettings.defaultDesktopScale(requireContext()) + "%");
             return p;
         }
@@ -705,7 +701,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntries(new CharSequence[]{getString(R.string.orientation_landscape),
                     getString(R.string.orientation_portrait)});
             p.setDefaultValue("landscape");
-            p.setDialogMessage(R.string.opt_orientation_summary);
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.defaultOrientation(requireContext());
                 return "portrait".equals(v)
@@ -726,7 +721,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
             p.setEntries(new CharSequence[]{getString(R.string.input_mode_touch),
                     getString(R.string.input_mode_touchpad)});
             p.setDefaultValue("touch");
-            p.setDialogMessage(R.string.option_touch_mode_summary);
             p.setSummaryProvider(x -> {
                 final String v = AppSettings.defaultInputMode(requireContext());
                 return "touchpad".equals(v)
@@ -754,7 +748,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     .map(m -> AppSettings.timeoutLabel(requireContext(), m))
                     .toArray(CharSequence[]::new));
             p.setDefaultValue("5");
-            p.setDialogMessage(R.string.settings_session_timeout_summary);
             // The label rather than the row's own entry, which is null for a
             // value not in the list: an imported file may contain any number
             // of minutes.
@@ -822,7 +815,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     getString(R.string.keyboard_input_scancode),
                     getString(R.string.keyboard_input_unicode)});
             keyboardMode.setDefaultValue("smart");
-            keyboardMode.setDialogMessage(R.string.settings_keyboard_input_mode_summary);
             keyboardMode.setSummaryProvider(x -> {
                 final String v = InputSettings.keyboardInputMode(requireContext()).value();
                 return switch (v) {
@@ -885,7 +877,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     getString(R.string.joystick_visibility_always),
                     getString(R.string.joystick_visibility_off)});
             joystick.setDefaultValue("auto");
-            joystick.setDialogMessage(R.string.settings_joystick_visibility_summary);
             joystick.setSummaryProvider(x -> {
                 final String v = InputSettings.joystickVisibility(requireContext()).value();
                 return switch (v) {
@@ -907,7 +898,6 @@ public final class SettingsActivity extends AppCompatToolbarActivity {
                     getString(R.string.pan_mode_joystick),
                     getString(R.string.pan_mode_origin)});
             panMode.setDefaultValue("origin");
-            panMode.setDialogMessage(R.string.settings_pan_mode_summary);
             panMode.setSummaryProvider(x -> {
                 final String v = InputSettings.panMode(requireContext()).value();
                 return "origin".equals(v)

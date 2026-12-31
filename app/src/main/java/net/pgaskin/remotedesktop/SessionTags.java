@@ -22,8 +22,9 @@ import java.util.Map;
  * model. Orientation and the combined resolution/scale tag are always shown;
  * the rest appear only when they differ from their defaults or affect the
  * session's behavior. View-only is never folded. Protocol appears only when
- * more than one backend is installed. Touch mode is deliberately absent: RT
- * and TP can be switched during a session and do not belong on the card.
+ * more than one backend is installed. Touch mode is deliberately absent:
+ * Remote Touch and Touchpad can be switched during a session and do not belong
+ * on the card.
  */
 final class SessionTags {
 
