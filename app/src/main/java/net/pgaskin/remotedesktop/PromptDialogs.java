@@ -144,7 +144,7 @@ final class PromptDialogs implements Prompt.Handler {
                 .setView(form)
                 .setPositiveButton(R.string.prompt_connect, (d, w) -> {
                     final String u = prompt.needsUserName ? user.getText().toString() : null;
-                    final String p = prompt.needsPassword ? pass.getText().toString() : null;
+                    final String p = prompt.needsPassword ? pass.getText().toString() : "";
                     if (remember.isChecked()) {
                         host.rememberCredentials(u, p);
                     }

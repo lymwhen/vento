@@ -100,7 +100,8 @@ public final class NativeBackend implements Backend {
          * could not even start; everything after this arrives on {@code events}.
          *
          * @param tag        what the library logs under
-         * @param password   null to be asked; empty is not a password
+         * @param password   null or empty to be asked; a blank password is
+         *                   only submitted as an answer to the prompt
          * @param options    key, value, key, value, with the catalog's defaults
          *                   filled in
          * @param screenWidth the window a session gets on this phone, or zero:
@@ -116,8 +117,10 @@ public final class NativeBackend implements Backend {
 
         /**
          * The answer to {@link #onCredentialsNeeded}: what was typed, with a
-         * null password for a cancel, which ends the session. An empty user
-         * name is the session's own; an RDP one is split into a domain there.
+         * null password for a cancel, which ends the session. An empty password
+         * is submitted as an empty password, which a Windows account without
+         * one needs; an empty user name is the session's own, and an RDP one is
+         * split into a domain there.
          */
         void answerCredentials(long handle, String userName, String password);
 
@@ -306,9 +309,9 @@ public final class NativeBackend implements Backend {
         this.hooks = hooks == null ? Hooks.NONE : hooks;
         this.address = address;
         this.userName = userName == null ? "" : userName;
-        // Empty is not a password, as in the RealVNC backend: something that
-        // looks like a stored secret and is not one fails the connection
-        // instead of asking for the real one.
+        // Empty is not a stored password: something that looks like a stored
+        // secret and is not one fails the connection instead of asking for the
+        // real one. A blank password can still be submitted at the prompt.
         this.password = password == null || password.isEmpty() ? null : password;
         this.options = new ConcurrentHashMap<>();
         for (var option : catalog) {
