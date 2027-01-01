@@ -373,6 +373,7 @@
 
     <!-- the credential and certificate prompts -->
     <string name="prompt_username">Username</string>
+    <string name="prompt_username_required">Enter a user name</string>
     <string name="prompt_password">Password</string>
     <string name="prompt_credentials_title">Authentication</string>
     <string name="prompt_connect">Connect</string>

@@ -334,6 +334,7 @@
 
     <!-- credential and certificate prompts -->
     <string name="prompt_username">用户名</string>
+    <string name="prompt_username_required">请输入用户名</string>
     <string name="prompt_password">密码</string>
     <string name="prompt_credentials_title">身份验证</string>
     <string name="prompt_connect">连接</string>
