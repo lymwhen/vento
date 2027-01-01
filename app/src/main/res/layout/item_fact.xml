@@ -37,6 +37,7 @@
         android:ellipsize="end"
         android:gravity="end"
         android:maxLines="2"
-        android:textAppearance="?attr/textAppearanceBodyMedium" />
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurface" />
 
 </LinearLayout>

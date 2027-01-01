@@ -30,6 +30,40 @@ final class AppTheme {
     }
 
     /**
+     * Wraps a base context with the app's explicit light or dark theme. A plain
+     * activity such as the session does not get AppCompat's night mode, while
+     * dialogs created from it do; without this, opening a dialog could switch
+     * the activity's resources to the app's night mode while its theme still
+     * held the opposite palette, leaving dark text on dark surfaces.
+     */
+    static Context withAppNightMode(Context base) {
+        final String theme = AppSettings.theme(base);
+        if ("system".equals(theme)) {
+            return base;
+        }
+        final int want = "dark".equals(theme)
+                ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        final Configuration config = new Configuration(base.getResources().getConfiguration());
+        if ((config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == want) {
+            return base;
+        }
+        config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | want;
+        return base.createConfigurationContext(config);
+    }
+
+    /** Whether this context's night mode disagrees with the app theme setting. */
+    static boolean themeMismatch(Context ctx) {
+        final String theme = AppSettings.theme(ctx);
+        final boolean wantDark = switch (theme) {
+            case "dark" -> true;
+            case "light" -> false;
+            default -> (ctx.getApplicationContext().getResources().getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        };
+        return isNight(ctx) != wantDark;
+    }
+
+    /**
      * Applies the AMOLED pure-black surface roles after any dynamic color
      * overlay, so dark mode keeps its black background, cards and dialogs while
      * dynamic color still tints the accents.

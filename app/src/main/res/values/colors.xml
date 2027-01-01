@@ -45,4 +45,5 @@
     <color name="tordp_inverse_primary">#FFB3AC</color>
     <color name="tordp_scrim">#000000</color>
     <color name="tordp_loading">#F2B8B5</color>
+    <color name="tordp_session_text">#F5F5F5</color>
 </resources>

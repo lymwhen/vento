@@ -66,6 +66,11 @@ public final class SessionActivity extends Activity
 
     private static final String TAG = "SessionActivity";
 
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppTheme.withAppNightMode(newBase));
+    }
+
     /**
      * The intent that opens a saved connection, used by every caller: the home
      * screen, launcher shortcuts and pinned shortcuts.
@@ -348,6 +353,10 @@ public final class SessionActivity extends Activity
     @Override
     protected void onResume() {
         super.onResume();
+        if (AppTheme.themeMismatch(this)) {
+            recreate();
+            return;
+        }
         refreshSettings();
         if (awaitingSetup != null) {
             // The window was set up in onCreate, from an answer that may have

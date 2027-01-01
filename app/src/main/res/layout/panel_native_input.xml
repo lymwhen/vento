@@ -134,7 +134,8 @@
                         android:gravity="start|top"
                         android:imeOptions="flagNoExtractUi"
                         android:inputType="textMultiLine|textCapSentences"
-                        android:scrollbars="vertical" />
+                        android:scrollbars="vertical"
+                        android:textColor="?attr/colorOnSurface" />
 
                 </com.google.android.material.textfield.TextInputLayout>
 

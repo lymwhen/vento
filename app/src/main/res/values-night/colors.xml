@@ -43,4 +43,6 @@
     <color name="tordp_inverse_on_surface">#1F1F1F</color>
     <color name="tordp_inverse_primary">#8F4C47</color>
     <color name="tordp_scrim">#000000</color>
+    <color name="tordp_loading">#F2B8B5</color>
+    <color name="tordp_session_text">#F5F5F5</color>
 </resources>
