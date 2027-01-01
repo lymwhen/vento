@@ -179,8 +179,11 @@ struct Session {
     _Atomic UINT32 dispMonitors;
     _Atomic uint64_t dispArea;
 
-    /* the credential prompt, answered through the session */
+    /* the credential prompt, answered through the session; credHave stays set
+       after an answer so a reconnect or redirect reuses it (including an empty
+       password) instead of showing the prompt again */
     int credAnswered;
+    int credHave;
     char *credUser, *credDomain, *credPass;
 
     /* the certificate prompt, answered the same way */
@@ -1482,6 +1485,29 @@ static BOOL onAuthenticate(freerdp *instance, char **username, char **password, 
        answer; the prompt is for when there are none. Forwarding it to the
        user would show a dialog for a saved password. */
     if (*username && **username && *password && **password) {
+        return TRUE;
+    }
+    /* An empty password is a real answer, not a missing one. The library
+       asks again on a redirect or another authentication step, so reuse the
+       answer the user already gave in this session instead of prompting
+       forever. */
+    pthread_mutex_lock(&s->lock);
+    const int answered = s->credHave;
+    const int stopped = s->quit;
+    if (answered && !stopped) {
+        free(*username);
+        free(*password);
+        free(*domain);
+        *username = strdup(s->credUser ? s->credUser : "");
+        *password = strdup(s->credPass ? s->credPass : "");
+        *domain = strdup(s->credDomain ? s->credDomain : "");
+    }
+    pthread_mutex_unlock(&s->lock);
+    if (stopped) {
+        return FALSE;
+    }
+    if (answered) {
+        LOGI("reusing credentials answered in this session");
         return TRUE;
     }
     LOGI("credentials needed, reason %d", (int) reason);
@@ -3111,11 +3137,14 @@ static void op_answer_credentials(vento_session *base, const char *user, const c
     s->credDomain = d;
     s->credPass = p;
     s->credAnswered = 1;
+    s->credHave = p != NULL;
+    const char *how = !p ? "cancelled" : (*p ? "password provided" : "empty password");
     if (!p) {
         s->quit = 1;
     }
     pthread_cond_broadcast(&s->cond);
     pthread_mutex_unlock(&s->lock);
+    LOGI("credentials answered (%s)", how);
     SetEvent(s->wake);
 }
 
