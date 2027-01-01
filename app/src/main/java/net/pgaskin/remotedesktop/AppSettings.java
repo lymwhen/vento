@@ -38,7 +38,7 @@ public final class AppSettings {
     public static final String KEY_IMMERSIVE = "immersive";     // hide the system bars
     public static final String KEY_PRIVATE_IME = "privateIme";  // the desktop as a password field
     public static final String KEY_PREVIEWS = "previews";       // a picture on the home card
-    public static final String KEY_LIST_VIEW = "listView";      // the home screen as rows
+    public static final String KEY_LIST_VIEW = "listView";      // the home screen as compact rows instead of large cards
     public static final String KEY_MODIFIER_RESETS_IME = "modifierResetsIme";
     public static final String KEY_TOOLBAR_POS = "toolbarPos";     // ... and where that one sits, %
     public static final String KEY_TOOLBAR_SIDE = "toolbarSide";   // left, right, top or bottom
@@ -66,7 +66,7 @@ public final class AppSettings {
     private static Map<String, Object> defaults() {
         final Map<String, Object> m = new LinkedHashMap<>();
         m.put(KEY_THEME, "system");
-        m.put(KEY_DYNAMIC_COLOR, true);
+        m.put(KEY_DYNAMIC_COLOR, false);
         m.put(KEY_DEFAULT_RESOLUTION_MODE, "auto");
         m.put(KEY_DEFAULT_RESOLUTION_SHORT, "768");
         m.put(KEY_DEFAULT_RESOLUTION_SHORT_CUSTOM, "768");
@@ -82,7 +82,7 @@ public final class AppSettings {
         m.put(KEY_IMMERSIVE, true);
         m.put(KEY_PRIVATE_IME, false);
         m.put(KEY_PREVIEWS, true);
-        m.put(KEY_LIST_VIEW, true);
+        m.put(KEY_LIST_VIEW, false);
         m.put(KEY_MODIFIER_RESETS_IME, true);
         m.put(KEY_TOOLBAR_POS, "30");
         m.put(KEY_TOOLBAR_SIDE, "right");

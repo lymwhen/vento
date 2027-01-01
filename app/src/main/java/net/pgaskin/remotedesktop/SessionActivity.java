@@ -9,14 +9,17 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.checkbox.MaterialCheckBox;
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.radiobutton.MaterialRadioButton;
 import android.content.Context;
 import android.content.Intent;
+import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.WindowInsets;
@@ -62,6 +65,11 @@ public final class SessionActivity extends Activity
     public static final String EXTRA_CONNECTION = "connection"; // else a bare address
 
     private static final String TAG = "SessionActivity";
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppTheme.withAppNightMode(newBase));
+    }
 
     /**
      * The intent that opens a saved connection, used by every caller: the home
@@ -117,6 +125,7 @@ public final class SessionActivity extends Activity
     private Session session;
     private SessionView view;
     private Connection connection; // non-null for a saved connection, which gets a preview
+    private Map<String, String> chosenOptions;
 
     /** Every open dialog on this screen, and the connection's prompt dialogs. */
     private final Dialogs.Tracker dialogs = new Dialogs.Tracker();
@@ -139,12 +148,17 @@ public final class SessionActivity extends Activity
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setDecorFitsSystemWindows(false);
-        // Back always belongs to the app: on a live session it asks to
-        // disconnect, and on a message or still-connecting screen it returns to
-        // the connection list rather than finishing the document task to the
-        // launcher. The flag also covers API 33-35 devices where back still
-        // arrives through onBackPressed instead of the dispatcher.
-        backDisconnects = true;
+        // The extension row draws its own background under the navigation bar;
+        // the system's default contrast scrim would tint that strip differently
+        // from the row above it.
+        getWindow().setNavigationBarContrastEnforced(false);
+        // Back always belongs to the app: on a live session it returns to the
+        // home screen leaving the connection running, and on a message or ended
+        // screen it returns to the connection list rather than finishing the
+        // document task to the launcher. The flag also covers API 33-35 devices
+        // where back still arrives through onBackPressed instead of the
+        // dispatcher.
+        backHandled = true;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::backRequested);
@@ -236,9 +250,10 @@ public final class SessionActivity extends Activity
         // the backend, and this is the other half of the same answer.
         final Map<String, String> chosen = connection != null
                 ? connection.options() : optionsFromIntent();
+        chosenOptions = chosen;
         view.setFollowWindow(AppOptions.followWindow(chosen));
         view.setTouchMode(AppOptions.touchMode(chosen));
-        setRequestedOrientation(SessionOrientation.requestedFrom(chosen));
+        applyOrientation();
         // The setting, or --ez hud true for a session started from the command
         // line.
         view.setHudVisible(hudWanted());
@@ -246,10 +261,9 @@ public final class SessionActivity extends Activity
         // no setting; other sessions use the default.
         view.setTileSize(AppSettings.externalLaunch(this)
                 ? getIntent().getIntExtra("tile", 0) : 0);
-        // Before the desktop arrives the window is an app screen, so it uses the
-        // surface color rather than the black that letterboxes a desktop.
-        view.setEmptyColor(MaterialColors.getColor(view,
-                com.google.android.material.R.attr.colorSurface, 0xff000000));
+        // Before the desktop arrives the window is black in both light and dark
+        // themes: the loading animation and its label are drawn over it.
+        view.setEmptyColor(0xff000000);
         setContentView(R.layout.activity_session);
         // Below everything in the layout. Added in code because the view takes
         // its host and backend as constructor arguments.
@@ -266,15 +280,36 @@ public final class SessionActivity extends Activity
         }
     }
 
+    /**
+     * Ask for the connection's orientation again. Called when the session starts
+     * and whenever the system auto-rotate setting changes while it is visible,
+     * since a landscape session follows system auto-rotate between the two
+     * landscape directions.
+     */
+    private void applyOrientation() {
+        if (chosenOptions == null) {
+            return;
+        }
+        setRequestedOrientation(SessionOrientation.requestedFrom(this, chosenOptions));
+    }
+
     /** Whether back is routed through onBackPressed rather than the dispatcher. */
-    private boolean backDisconnects;
+    private boolean backHandled;
+
+    private final ContentObserver rotationObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    applyOrientation();
+                }
+            };
 
     // Legacy path where the platform still calls onBackPressed.
     @Override
     @SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (backDisconnects) {
+        if (backHandled) {
             backRequested();
         } else {
             super.onBackPressed();
@@ -318,6 +353,10 @@ public final class SessionActivity extends Activity
     @Override
     protected void onResume() {
         super.onResume();
+        if (AppTheme.themeMismatch(this)) {
+            recreate();
+            return;
+        }
         refreshSettings();
         if (awaitingSetup != null) {
             // The window was set up in onCreate, from an answer that may have
@@ -594,6 +633,10 @@ public final class SessionActivity extends Activity
     protected void onStart() {
         super.onStart();
         started = true;
+        getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION),
+                false, rotationObserver);
+        applyOrientation();
         // Here rather than in onCreate, so that changing the setting applies to
         // the running session, as the immersive setting does in
         // onWindowFocusChanged.
@@ -626,6 +669,7 @@ public final class SessionActivity extends Activity
     protected void onStop() {
         super.onStop();
         started = false;
+        getContentResolver().unregisterContentObserver(rotationObserver);
         if (view != null) {
             view.suspendInput();
         }
@@ -732,10 +776,11 @@ public final class SessionActivity extends Activity
     }
 
     /**
-     * The system back gesture and the back button: one back disconnects
-     * outright, with no hint and no dialog. On immersive full-screen the first
-     * back swipe is the system's own gesture guard, so a second one is not
-     * reliable enough to build a double-back confirmation on.
+     * The system back gesture and the back button: return to the home screen
+     * while leaving a live session running. Disconnecting is explicit now (the
+     * toolbar, the connection panel or the home card's disconnect button), so a
+     * back gesture cannot end a connection by accident. A message or an ended
+     * session closes its window as before.
      */
     private void backRequested() {
         if (nativeInput != null && nativeInput.isShowing()) {
@@ -750,7 +795,7 @@ public final class SessionActivity extends Activity
             leave();
             return;
         }
-        disconnectNow();
+        returnHome();
     }
 
     /** Disconnect and return to the connection list without asking. */
@@ -797,11 +842,7 @@ public final class SessionActivity extends Activity
                 // and its session running. A card whose session is running
                 // returns to its window, so this opens a second connection
                 // rather than leaving this one.
-                .setNeutralButton(R.string.session_new_window, (d, w) ->
-                        startActivity(new Intent(this, HomeActivity.class)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                                        | Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                        | Intent.FLAG_ACTIVITY_SINGLE_TOP)))
+                .setNeutralButton(R.string.session_new_window, (d, w) -> returnHome())
                 .setPositiveButton(R.string.session_disconnect, (d, w) -> {
                     // Before the disconnect: onPause normally takes the
                     // preview, but by the time it runs this session is CLOSED
@@ -832,6 +873,21 @@ public final class SessionActivity extends Activity
                         | Intent.FLAG_ACTIVITY_CLEAR_TOP
                         | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         finish();
+    }
+
+    /**
+     * Show the connection list while leaving this window and its session
+     * running. The activity is deliberately not finished: finishing a document
+     * task removes it from recents, and {@link SessionService#onTaskRemoved}
+     * would then disconnect the session. Keeping the window lets its card and
+     * notification return to it, and swiping the window from recents remains
+     * the way to dismiss a session window.
+     */
+    private void returnHome() {
+        startActivity(new Intent(this, HomeActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | Intent.FLAG_ACTIVITY_SINGLE_TOP));
     }
 
     private AlertDialog leaving;

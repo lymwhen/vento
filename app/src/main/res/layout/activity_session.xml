@@ -33,7 +33,7 @@
             android:layout_marginTop="8dp"
             android:gravity="center_horizontal"
             android:text="@string/session_connecting_label"
-            android:textColor="?attr/colorPrimary"
+            android:textColor="@color/tordp_loading"
             android:textSize="16sp" />
     </LinearLayout>
 

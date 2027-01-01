@@ -90,6 +90,26 @@
    before it reports that there is none, rather than that it is still starting. */
 #define TOUCH_SETTLE_MS 3000
 #define MAX_HELD_KEYS 64
+#define DEFAULT_CONNECT_TIMEOUT_MS 20000
+
+/* FreeRDP's TCP liveness defaults are a LAN's: TcpAckTimeout is 9 s, used both
+   as the socket's TCP_USER_TIMEOUT and as the wait for activation, and
+   keep-alive gives up after about 11 s. A loss burst or handover on a mobile
+   network can exceed both and tear the transport down with
+   ERRCONNECT_CONNECT_TRANSPORT_FAILED. Keep dead-link detection finite, but
+   long enough to survive a stall. */
+#define TCP_ACK_TIMEOUT_MS 30000
+#define TCP_KEEPALIVE_DELAY_S 15
+#define TCP_KEEPALIVE_INTERVAL_S 5
+#define TCP_KEEPALIVE_RETRIES 3
+
+/* A transport failure gets a bounded window of retries, with backoff between
+   them and a shorter dial timeout per attempt so one black-holed address does
+   not consume the whole window. */
+#define RECONNECT_ATTEMPTS 5
+#define RECONNECT_WINDOW_MS 45000
+#define RECONNECT_CONNECT_TIMEOUT_MS 10000
+static const DWORD RECONNECT_BACKOFF_MS[RECONNECT_ATTEMPTS] = {0, 1000, 2000, 4000, 8000};
 
 enum {
     CMD_POINTER = 1,
@@ -147,6 +167,10 @@ struct Session {
     int started;
     int connected;
     int closedReported;
+    /* Set while a dropped transport is being retried: input is not queued or
+       sent, touches are not taken, and the old connection's state is reported
+       before the new one is up. */
+    _Atomic int reconnecting;
     int sawPointerPosition; /* protocol thread only: only the first is logged */
     _Atomic int viewOnly;
     _Atomic int canResize;
@@ -280,6 +304,7 @@ struct Session {
     int shiftHeld; /* by the user, not synthesised by this end */
 
     UINT16 buttons; /* the last RFB button mask, since RDP sends button changes */
+    int pointerX, pointerY; /* last pointer position, to release buttons after a reconnect */
 
     char *host;
     int port;
@@ -465,8 +490,8 @@ static uint64_t monoMs(void) {
    from a negative answer: where a finger cannot go out as touch it does not go out
    at all, and no mouse event stands in for one. */
 static int touchReady(Session *s) {
-    return !s->viewOnly && !atomic_load(&s->rdpeiPaused) && atomic_load(&s->rdpeiOpen)
-            && atomic_load(&s->rdpei) != NULL;
+    return !s->viewOnly && !atomic_load(&s->reconnecting) && !atomic_load(&s->rdpeiPaused)
+            && atomic_load(&s->rdpeiOpen) && atomic_load(&s->rdpei) != NULL;
 }
 
 /* vento: report the touch channel's state, on change only. The client is not left
@@ -523,7 +548,7 @@ static void syncTouchState(Session *s) {
 
 static void post(Session *s, const Cmd *c) {
     pthread_mutex_lock(&s->lock);
-    if (s->quit) {
+    if (s->quit || atomic_load(&s->reconnecting)) {
         pthread_mutex_unlock(&s->lock);
         free(c->text);
         return;
@@ -1845,6 +1870,8 @@ static void doPointer(Session *s, int x, int y, UINT16 mask) {
     if (s->viewOnly || !s->connected) {
         return;
     }
+    s->pointerX = x;
+    s->pointerY = y;
     rdpInput *input = s->instance->context->input;
     const UINT16 previous = s->buttons;
     s->buttons = mask;
@@ -2139,6 +2166,146 @@ static void drainCommands(Session *s) {
     }
 }
 
+/* Whether the user asked to end the session, read under `lock` like the
+   protocol loop's other checks of `quit`. */
+static int stopRequested(Session *s) {
+    pthread_mutex_lock(&s->lock);
+    const int quit = s->quit;
+    pthread_mutex_unlock(&s->lock);
+    return quit;
+}
+
+/* Whether a failure is one another connection attempt can fix: the transport
+   dropping or timing out, and (while reconnecting a host that was already
+   reachable) a dial or lookup failure. Credentials, certificates, protocol
+   errors and a cancelled connect are not retried. */
+static int retryableError(UINT32 err, int initial) {
+    switch (err) {
+        case FREERDP_ERROR_CONNECT_TRANSPORT_FAILED:
+        case FREERDP_ERROR_CONNECT_ACTIVATION_TIMEOUT:
+            return 1;
+        case FREERDP_ERROR_CONNECT_FAILED:
+        case FREERDP_ERROR_DNS_NAME_NOT_FOUND:
+            return initial ? 0 : 1;
+        default:
+            return 0;
+    }
+}
+
+/* Waits out a reconnect backoff, returning early when the user disconnects.
+   `wake` is reset here as the protocol loop resets it; while reconnecting,
+   post() drops commands, so nothing else relies on it. */
+static void waitReconnect(Session *s, DWORD ms) {
+    const uint64_t deadline = monoMs() + (uint64_t) ms;
+    while (!stopRequested(s)) {
+        const uint64_t now = monoMs();
+        if (now >= deadline) {
+            return;
+        }
+        const uint64_t left = deadline - now;
+        const DWORD wait = (DWORD) (left > UINT32_MAX ? UINT32_MAX : left);
+        const DWORD status = WaitForSingleObject(s->wake, wait);
+        ResetEvent(s->wake);
+        if (status != WAIT_OBJECT_0) {
+            return;
+        }
+    }
+}
+
+/* Drops commands queued for a connection that is gone: a reconnect is a new
+   connection, and old input (especially touches) must not be replayed on it. */
+static void discardCommands(Session *s) {
+    pthread_mutex_lock(&s->lock);
+    for (int i = s->tail; i != s->head; i = (i + 1) % CMD_RING) {
+        free(s->ring[i].text);
+        s->ring[i].text = NULL;
+    }
+    s->head = s->tail;
+    s->dropped = 0;
+    pthread_mutex_unlock(&s->lock);
+}
+
+/* Releases keys and mouse buttons held when the transport dropped, so the
+   resumed session is not left with a stuck modifier or button. The client
+   keeps its own gesture state; its next release is harmless, and a still-held
+   key or button is pressed again by its next event. */
+static void releaseHeldInput(Session *s) {
+    doReleaseAll(s);
+    if (s->buttons != 0) {
+        doPointer(s, s->pointerX, s->pointerY, 0);
+    }
+}
+
+/* Brings a dropped transport back without rebuilding the session: FreeRDP's
+   reconnect resets the transport and channels, keeps the GDI and framebuffer,
+   and sends the auto-reconnect cookie so Windows can reattach the same
+   desktop session. Returns whether the connection is up again. */
+static int reconnectSession(Session *s, rdpContext *ctx) {
+    const int wasConnected = s->connected;
+    atomic_store(&s->reconnecting, 1);
+    s->touchDue = 0;
+    discardCommands(s);
+    syncTouchState(s);
+    const UINT32 savedTimeout = (UINT32) (s->connectTimeoutMs > 0 ? s->connectTimeoutMs
+                                                                 : DEFAULT_CONNECT_TIMEOUT_MS);
+    const uint64_t deadline = monoMs() + RECONNECT_WINDOW_MS;
+    int connected = 0;
+    for (int attempt = 0; attempt < RECONNECT_ATTEMPTS && !stopRequested(s); attempt++) {
+        const uint64_t now = monoMs();
+        if (now >= deadline) {
+            break;
+        }
+        const DWORD delay = RECONNECT_BACKOFF_MS[attempt];
+        const uint64_t remaining = deadline - now;
+        if (delay > 0) {
+            waitReconnect(s, (DWORD) (delay < remaining ? delay : remaining));
+            if (stopRequested(s) || monoMs() >= deadline) {
+                break;
+            }
+        }
+        discardCommands(s);
+        const uint64_t left = deadline > monoMs() ? deadline - monoMs() : 0;
+        const UINT32 timeout = left < RECONNECT_CONNECT_TIMEOUT_MS ? (UINT32) left
+                                                                   : RECONNECT_CONNECT_TIMEOUT_MS;
+        freerdp_settings_set_uint32(ctx->settings, FreeRDP_TcpConnectTimeout,
+                                    timeout > 0 ? timeout : 1);
+        LOGI("reconnecting: attempt %d of %d", attempt + 1, RECONNECT_ATTEMPTS);
+        if (freerdp_reconnect(ctx->instance)) {
+            connected = 1;
+            break;
+        }
+        const UINT32 err = freerdp_get_last_error(ctx);
+        const char *detail = freerdp_get_last_error_string(err);
+        LOGW("reconnect attempt %d failed: 0x%08x (%s)", attempt + 1, err,
+             detail ? detail : "?");
+        discardCommands(s);
+        syncTouchState(s);
+        if (!retryableError(err, 0)) {
+            break;
+        }
+    }
+    freerdp_settings_set_uint32(ctx->settings, FreeRDP_TcpConnectTimeout, savedTimeout);
+    if (!connected) {
+        atomic_store(&s->reconnecting, 0);
+        return 0;
+    }
+    atomic_store(&s->reconnecting, 0);
+    s->touchDue = monoMs() + TOUCH_SETTLE_MS;
+    syncTouchState(s);
+    if (wasConnected && !stopRequested(s)) {
+        int w, h;
+        pthread_rwlock_rdlock(&s->fbLock);
+        w = s->fbW;
+        h = s->fbH;
+        pthread_rwlock_unlock(&s->fbLock);
+        if (w > 0 && h > 0) {
+            s->cb.connected(s->cb.user, w, h);
+        }
+        releaseHeldInput(s);
+    }
+    return 1;
+}
+
 /* ---- the connecting screen's status --------------------------------------- */
 
 /* How long a step of the connection lasts before the connecting screen names
@@ -2360,7 +2527,13 @@ static void applySettings(Session *s, rdpSettings *settings) {
     freerdp_settings_set_uint32(settings, FreeRDP_ColorDepth, 32);
     freerdp_settings_set_bool(settings, FreeRDP_SoftwareGdi, TRUE);
     freerdp_settings_set_uint32(settings, FreeRDP_TcpConnectTimeout,
-                                (UINT32) (s->connectTimeoutMs > 0 ? s->connectTimeoutMs : 20000));
+                                (UINT32) (s->connectTimeoutMs > 0 ? s->connectTimeoutMs
+                                                                 : DEFAULT_CONNECT_TIMEOUT_MS));
+    freerdp_settings_set_bool(settings, FreeRDP_TcpKeepAlive, TRUE);
+    freerdp_settings_set_uint32(settings, FreeRDP_TcpKeepAliveDelay, TCP_KEEPALIVE_DELAY_S);
+    freerdp_settings_set_uint32(settings, FreeRDP_TcpKeepAliveInterval, TCP_KEEPALIVE_INTERVAL_S);
+    freerdp_settings_set_uint32(settings, FreeRDP_TcpKeepAliveRetries, TCP_KEEPALIVE_RETRIES);
+    freerdp_settings_set_uint32(settings, FreeRDP_TcpAckTimeout, TCP_ACK_TIMEOUT_MS);
     /* No proxy. With the type left at PROXY_TYPE_NONE, the library reads
        https_proxy, HTTPS_PROXY and no_proxy from the environment at connect
        and sends the connection through the proxy named there, without the
@@ -2630,64 +2803,83 @@ static void *protocolThread(void *arg) {
     }
     s->started = 1;
 
-    if (!freerdp_connect(ctx->instance)) {
+    BOOL connected = freerdp_connect(ctx->instance);
+    if (!connected) {
         const UINT32 err = freerdp_get_last_error(ctx);
         const char *detail = freerdp_get_last_error_string(err);
         LOGW("connect failed: 0x%08x (%s)", err, detail ? detail : "?");
+        if (!stopRequested(s) && retryableError(err, 1)) {
+            connected = reconnectSession(s, ctx);
+        }
+    }
+    if (!connected) {
+        const UINT32 err = freerdp_get_last_error(ctx);
+        const char *detail = freerdp_get_last_error_string(err);
         if (err == FREERDP_ERROR_CONNECT_LOGON_FAILURE || err == FREERDP_ERROR_CONNECT_WRONG_PASSWORD) {
             detail = VENTO_LOGON_FAILED;
         }
-        pthread_mutex_lock(&s->lock);
-        const int asked = s->quit;
-        pthread_mutex_unlock(&s->lock);
+        const int asked = stopRequested(s);
         fireClosed(s, asked ? "" : (detail ? detail : "The connection failed"));
         return NULL;
     }
     LOGI("handshake done: %s", freerdp_settings_get_string(ctx->settings, FreeRDP_ServerHostname));
 
-    /* The library's handles plus our wake event. Setting a flag doesn't wake
-       a thread inside WaitForMultipleObjects, so the event has to be in the
-       set being waited on. */
-    while (!freerdp_shall_disconnect_context(ctx)) {
-        pthread_mutex_lock(&s->lock);
-        const int quit = s->quit;
-        pthread_mutex_unlock(&s->lock);
-        if (quit) {
+    for (;;) {
+        /* The library's handles plus our wake event. Setting a flag doesn't wake
+           a thread inside WaitForMultipleObjects, so the event has to be in the
+           set being waited on. */
+        while (!freerdp_shall_disconnect_context(ctx)) {
+            if (stopRequested(s)) {
+                break;
+            }
+            HANDLE handles[64];
+            handles[0] = s->wake;
+            const DWORD count = freerdp_get_event_handles(ctx, &handles[1], 63);
+            if (count == 0) {
+                break;
+            }
+            const DWORD status = WaitForMultipleObjects(count + 1, handles, FALSE, 1000);
+            if (status == WAIT_FAILED) {
+                break;
+            }
+            /* Before the drain, not after: a command posted in between only costs
+               a wakeup that finds nothing, while the other order delays it until
+               the timeout. The reset is done here because a WinPR event handle has
+               no cleanup hook, so no wait resets one even if it was created as
+               auto-reset, and an event left signalled makes this loop spin. */
+            ResetEvent(s->wake);
+            drainCommands(s);
+            /* vento: the touch channel's deadline, checked on the thread that reports
+               its state and on no timer of its own: this wait already ends once a
+               second whatever else happens, and the report is a single line. */
+            if (s->touchDue && monoMs() >= s->touchDue) {
+                s->touchDue = 0;
+                syncTouchState(s);
+            }
+            if (!freerdp_check_event_handles(ctx)) {
+                break;
+            }
+        }
+        if (stopRequested(s)) {
             break;
         }
-        HANDLE handles[64];
-        handles[0] = s->wake;
-        const DWORD count = freerdp_get_event_handles(ctx, &handles[1], 63);
-        if (count == 0) {
+        const UINT32 err = freerdp_get_last_error(ctx);
+        if (!retryableError(err, 0)) {
             break;
         }
-        const DWORD status = WaitForMultipleObjects(count + 1, handles, FALSE, 1000);
-        if (status == WAIT_FAILED) {
+        const char *detail = freerdp_get_last_error_string(err);
+        LOGW("the connection was lost: 0x%08x (%s); reconnecting", err, detail ? detail : "?");
+        if (!reconnectSession(s, ctx)) {
             break;
         }
-        /* Before the drain, not after: a command posted in between only costs
-           a wakeup that finds nothing, while the other order delays it until
-           the timeout. The reset is done here because a WinPR event handle has
-           no cleanup hook, so no wait resets one even if it was created as
-           auto-reset, and an event left signalled makes this loop spin. */
-        ResetEvent(s->wake);
-        drainCommands(s);
-        /* vento: the touch channel's deadline, checked on the thread that reports
-           its state and on no timer of its own: this wait already ends once a
-           second whatever else happens, and the report is a single line. */
-        if (s->touchDue && monoMs() >= s->touchDue) {
-            s->touchDue = 0;
-            syncTouchState(s);
-        }
-        if (!freerdp_check_event_handles(ctx)) {
-            break;
-        }
+        LOGI("reconnected");
     }
 
-    pthread_mutex_lock(&s->lock);
-    const int asked = s->quit;
-    pthread_mutex_unlock(&s->lock);
+    const int asked = stopRequested(s);
     s->connected = 0;
+    /* Keep touchReady false while the channel's loss is reported; no input or
+       touch is taken after this point. */
+    atomic_store(&s->reconnecting, 1);
     /* vento: before the disconnect, since no callback may follow `closed` and the
        channel's own close comes with it: the client is told there is nothing to
        send fingers to while there is still a connection to say it over. */

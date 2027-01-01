@@ -16,7 +16,6 @@ import android.view.animation.LinearInterpolator;
 
 import androidx.graphics.shapes.Shapes_androidKt;
 
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.shape.MaterialShapes;
 
 /**
@@ -47,8 +46,7 @@ public final class PentagonLoadingIndicator extends View {
     public PentagonLoadingIndicator(Context context, AttributeSet attrs) {
         super(context, attrs);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(MaterialColors.getColor(this,
-                androidx.appcompat.R.attr.colorPrimary, 0xff000000));
+        paint.setColor(getContext().getColor(R.color.tordp_loading));
 
         final Path raw = Shapes_androidKt.toPath(MaterialShapes.PENTAGON.normalized());
         final RectF bounds = new RectF();

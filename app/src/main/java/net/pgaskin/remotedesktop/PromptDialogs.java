@@ -4,9 +4,11 @@
 package net.pgaskin.remotedesktop;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.text.InputType;
 import android.view.ContextThemeWrapper;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -90,7 +92,9 @@ final class PromptDialogs implements Prompt.Handler {
 
     @Override
     public void credentials(Prompt.Credentials prompt) {
-        final LinearLayout form = new LinearLayout(activity);
+        final Context dialogCtx = new ContextThemeWrapper(
+                activity, R.style.ThemeOverlay_RemoteDesktop_Dialog);
+        final LinearLayout form = new LinearLayout(dialogCtx);
         form.setOrientation(LinearLayout.VERTICAL);
         final int pad = Dialogs.padding(activity);
         form.setPadding(pad, Dialogs.dp(activity, 8), pad, 0);
@@ -98,8 +102,7 @@ final class PromptDialogs implements Prompt.Handler {
         // The status line, as the dialog's message: built in the message's
         // style rather than set as one, since a dialog created without a
         // message has no view to show one that arrives later.
-        final TextView line = new TextView(
-                new ContextThemeWrapper(activity, R.style.ThemeOverlay_RemoteDesktop_Dialog), null, 0,
+        final TextView line = new TextView(dialogCtx, null, 0,
                 com.google.android.material.R.style.MaterialAlertDialog_Material3_Body_Text);
         final LinearLayout.LayoutParams lineAt = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -108,7 +111,7 @@ final class PromptDialogs implements Prompt.Handler {
         showStatus(line);
 
         if (prompt.instructions != null && !prompt.instructions.isEmpty()) {
-            final TextView note = new TextView(activity);
+            final TextView note = new TextView(dialogCtx);
             note.setText(prompt.instructions);
             form.addView(note);
         }
@@ -121,7 +124,7 @@ final class PromptDialogs implements Prompt.Handler {
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD,
                 prompt.needsPassword);
         if (prompt.catchphrase != null && !prompt.catchphrase.isEmpty()) {
-            final TextView id = new TextView(activity);
+            final TextView id = new TextView(dialogCtx);
             id.setText(activity.getString(R.string.prompt_catchphrase, prompt.catchphrase));
             form.addView(id);
         }
@@ -217,7 +220,7 @@ final class PromptDialogs implements Prompt.Handler {
      * unwanted one is not added to the form.
      */
     private EditText field(LinearLayout form, int hint, int inputType, boolean wanted) {
-        final TextInputLayout box = (TextInputLayout) activity.getLayoutInflater()
+        final TextInputLayout box = (TextInputLayout) LayoutInflater.from(form.getContext())
                 .inflate(R.layout.item_option_text, form, false);
         box.setHint(hint);
         final TextInputEditText text = box.findViewById(R.id.value);

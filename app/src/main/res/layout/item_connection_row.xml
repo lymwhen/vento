@@ -65,7 +65,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?android:attr/textColorSecondary" />
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -81,7 +81,7 @@
                 android:layout_marginEnd="6dp"
                 android:contentDescription="@string/home_pinned"
                 android:src="@drawable/ic_pin"
-                app:tint="?android:attr/textColorSecondary"
+                app:tint="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />
 
             <!--

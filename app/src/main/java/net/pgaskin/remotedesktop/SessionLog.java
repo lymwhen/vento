@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.util.Log;
 import android.graphics.Typeface;
 import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
 import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -18,6 +19,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.BufferedReader;
@@ -48,8 +50,12 @@ final class SessionLog {
     }
 
     static AlertDialog show(Context ctx) {
-        final TextView view = new TextView(ctx);
+        final Context dialogCtx = new ContextThemeWrapper(
+                ctx, R.style.ThemeOverlay_RemoteDesktop_Dialog);
+        final TextView view = new TextView(dialogCtx);
         view.setText(R.string.log_reading);
+        view.setTextColor(MaterialColors.getColor(view,
+                com.google.android.material.R.attr.colorOnSurface));
         view.setTextIsSelectable(true);
         view.setTypeface(Typeface.MONOSPACE);
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
@@ -58,9 +64,9 @@ final class SessionLog {
         view.setPadding(pad, pad / 2, pad, 0);
         // Horizontal scrolling too: log lines wrapped at a phone's width are
         // hard to read.
-        final HorizontalScrollView wide = new HorizontalScrollView(ctx);
+        final HorizontalScrollView wide = new HorizontalScrollView(dialogCtx);
         wide.addView(view);
-        final ScrollView tall = new ScrollView(ctx);
+        final ScrollView tall = new ScrollView(dialogCtx);
         tall.addView(wide);
 
         final String[] text = {""};

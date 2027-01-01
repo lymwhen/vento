@@ -329,7 +329,7 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
         // listener is set: measuring the row counts as a change to it, and Chrome
         // measures it when attached, so a change notification arrives during this
         // constructor.
-        softInput = new SoftInput(this, keyboard, new SoftInput.Listener() {
+        softInput = new SoftInput(this, keyboard, scheduler, new SoftInput.Listener() {
             @Override
             public void chromeChanged() {
                 syncToolbarState();
@@ -339,6 +339,11 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
             @Override
             public void imeHidden() {
                 resetTextInput();
+            }
+
+            @Override
+            public void insetsChanged() {
+                applyInsets();
             }
         });
         paste = new PasteTyper(this, scheduler, host::confirmPaste, host::nothingToPaste);
@@ -1561,8 +1566,8 @@ public final class SessionView extends View implements ZoomSink, CursorControlle
     /**
      * The remote cursor, capped at 32 logical pixels as in the original, with
      * the hotspot already un-negated by the backend. Only the touchpad mode
-     * draws a local pointer: RT's finger is the pointer, and a relative cursor
-     * is already drawn by the far end into the picture.
+     * draws a local pointer: in Remote Touch the finger is the pointer, and
+     * a relative cursor is already drawn by the far end into the picture.
      */
     private void drawCursor(Canvas c) {
         if (modes.mode() != TouchMode.TOUCHPAD || cursor.isRelative()) {

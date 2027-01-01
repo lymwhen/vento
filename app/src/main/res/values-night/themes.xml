@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-FileCopyrightText: 2026 Patrick Gaskin
+    SPDX-License-Identifier: GPL-3.0-or-later
+
+    AMOLED pure-black dark theme. Applied after any dynamic color overlay so
+    wallpaper colors can still tint accents without replacing the black page,
+    cards and dialogs with a dark gray dynamic surface.
+-->
+<resources>
+    <style name="ThemeOverlay.RemoteDesktop.Amoled" parent="">
+        <item name="android:colorBackground">@color/tordp_background</item>
+        <item name="android:colorBackgroundFloating">@color/tordp_surface_container_high</item>
+        <item name="colorOnBackground">@color/tordp_on_background</item>
+        <item name="colorSurface">@color/tordp_surface</item>
+        <item name="colorOnSurface">@color/tordp_on_surface</item>
+        <item name="colorSurfaceVariant">@color/tordp_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/tordp_on_surface_variant</item>
+        <item name="colorSurfaceDim">@color/tordp_surface_dim</item>
+        <item name="colorSurfaceBright">@color/tordp_surface_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/tordp_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/tordp_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/tordp_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/tordp_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/tordp_surface_container_highest</item>
+        <item name="colorOutline">@color/tordp_outline</item>
+        <item name="colorOutlineVariant">@color/tordp_outline_variant</item>
+        <item name="colorSurfaceInverse">@color/tordp_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/tordp_inverse_on_surface</item>
+    </style>
+</resources>

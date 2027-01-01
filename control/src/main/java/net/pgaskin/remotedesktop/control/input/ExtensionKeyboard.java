@@ -196,7 +196,9 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     private LabelWidth labelWidth = ExtensionKeyboard::estimateWidth;
 
     private int viewW, viewH;
-    private float bottomOffset; // what already covers the bottom: the system IME
+    private float bottomOffset; // what the row sits above: the system IME or navigation bar
+    private float imeHeight; // the system IME's height, for the background's bottom edge
+    private float navigationBarHeight; // visible bottom navigation bar height
     private boolean visible;
 
     private final List<Bounds> keys = new ArrayList<>();
@@ -488,9 +490,9 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
     }
 
     /**
-     * How much of the bottom of the view is already covered (the system IME's
-     * height). The row sits directly on top of it, so the two work as one
-     * keyboard.
+     * How far above the bottom of the view the key row sits: the system IME,
+     * the visible navigation bar, or whichever is taller. The row sits directly
+     * on top of it, so the two work as one keyboard.
      */
     public void setBottomOffset(float px) {
         if (px == bottomOffset) {
@@ -499,6 +501,47 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         bottomOffset = px;
         layout();
         changed();
+    }
+
+    /**
+     * The system IME's height under the row. Kept apart from the row's offset
+     * so the keyboard background stops at the IME's top instead of painting
+     * behind it; without an IME it reaches the bottom of the window.
+     */
+    public void setImeHeight(float px) {
+        if (px == imeHeight) {
+            return;
+        }
+        imeHeight = px;
+        changed();
+    }
+
+    /**
+     * The visible bottom navigation bar's height. The keys sit above it via
+     * {@link #setBottomOffset}; the background also covers the bar itself.
+     */
+    public void setNavigationBarHeight(float px) {
+        if (px == navigationBarHeight) {
+            return;
+        }
+        navigationBarHeight = px;
+        changed();
+    }
+
+    public float navigationBarHeight() {
+        return navigationBarHeight;
+    }
+
+    public float viewHeight() {
+        return viewH;
+    }
+
+    /**
+     * Where the keyboard background ends: the IME's top when it is showing, or
+     * the window's bottom otherwise, which extends it under the navigation bar.
+     */
+    public float backgroundBottomPx() {
+        return Math.max(keyRowBottom(), viewH - imeHeight);
     }
 
     public List<Key> allKeys() {
@@ -625,7 +668,7 @@ public final class ExtensionKeyboard implements TouchRouter.Claim {
         return viewH - bottomOffset;
     }
 
-    /** What the keyboard covers, for the viewport's insets: the key row and the IME under it. */
+    /** What the keyboard covers, for the viewport's insets: the key row and whatever is below it. */
     public float insetBottomPx() {
         if (!visible) {
             return 0;
