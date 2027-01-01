@@ -172,24 +172,10 @@ public final class Chrome {
 
         // ---- the key row ---------------------------------------------------
         // Translucent enough to keep the desktop visible underneath, dark enough
-        // that the glyphs still read over a light window. The background reaches
-        // the IME's top, or the window's bottom without one, so it also fills
-        // under the navigation bar when the row is raised above it.
-        panel.setColor(0x80000000);
-        final float backgroundBottom = keyboard.backgroundBottomPx();
-        box.set(0, rowTop, viewWidth, backgroundBottom);
+        // that the glyphs still read over a light window.
+        box.set(0, rowTop, viewWidth, rowBottom);
+        panel.setColor(0xbd0b0f14);
         c.drawRect(box, panel);
-        if (keyboard.navigationBarHeight() > 0) {
-            final float viewHeight = keyboard.viewHeight();
-            // Only fill the part of the bar not already covered by the row's
-            // translucent background: painting it twice darkens the strip.
-            final float navTop = Math.max(backgroundBottom,
-                    viewHeight - keyboard.navigationBarHeight());
-            if (navTop < viewHeight) {
-                box.set(0, navTop, viewWidth, viewHeight);
-                c.drawRect(box, panel);
-            }
-        }
 
         boolean animating = false;
         final float scrollRight = keyboard.scrollAreaRight();
@@ -229,15 +215,15 @@ public final class Chrome {
         // group dividers are the only division the row needs.
         int colour = 0xe6ffffff;
         if (down) {
-            panel.setColor(0xff4a8cff);
+            panel.setColor(0xcc4a8cff);
             c.drawRect(box, panel);
             colour = 0xff0b0f14;
         } else if (s == ExtensionKeyboard.Sticky.LOCKED) {
-            panel.setColor(0xff4a8cff);
+            panel.setColor(0x804a8cff);
             c.drawRect(box, panel);
-            colour = 0xff0b0f14;
+            colour = 0xffffffff;
         } else if (s == ExtensionKeyboard.Sticky.ONESHOT) {
-            panel.setColor(0x994a8cff);
+            panel.setColor(0x404a8cff);
             c.drawRect(box, panel);
             colour = 0xffffffff;
         }
@@ -382,7 +368,7 @@ public final class Chrome {
         final float r = toolbar.right(), bottom = toolbar.bottom();
         final float radius = cfg.dp(8);
         box.set(l, top, r, bottom);
-        panel.setColor(alpha(0x80000000, fade));
+        panel.setColor(alpha(0x8c0b0f14, fade));
         edged(box, radius, 0, 0, viewWidth, viewHeight);
         c.drawPath(path, panel);
 

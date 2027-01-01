@@ -26,7 +26,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSurfaceVariant" />
+        android:textColor="?android:attr/textColorSecondary" />
 
     <TextView
         android:id="@+id/value"
@@ -37,7 +37,6 @@
         android:ellipsize="end"
         android:gravity="end"
         android:maxLines="2"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSurface" />
+        android:textAppearance="?attr/textAppearanceBodyMedium" />
 
 </LinearLayout>

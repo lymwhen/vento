@@ -260,8 +260,7 @@ final class ConnectionEditorPanel {
         openedRecord.putAll(record);
         openedChosen.putAll(chosen);
 
-        dialog = new ComponentDialog(
-                AppTheme.dialog(activity, R.style.Theme_RemoteDesktop_EditorDialog), 0);
+        dialog = new ComponentDialog(activity, R.style.Theme_RemoteDesktop_EditorDialog);
         final View content = LayoutInflater.from(dialog.getContext())
                 .inflate(R.layout.sheet_editor, null);
         dialog.setContentView(content);

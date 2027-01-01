@@ -4,16 +4,11 @@
 package net.pgaskin.remotedesktop;
 
 import android.app.Activity;
-import android.content.Context;
 import android.content.DialogInterface;
 import android.text.InputType;
 import android.view.ContextThemeWrapper;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowManager;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -95,9 +90,7 @@ final class PromptDialogs implements Prompt.Handler {
 
     @Override
     public void credentials(Prompt.Credentials prompt) {
-        final Context dialogCtx = new ContextThemeWrapper(
-                activity, R.style.ThemeOverlay_RemoteDesktop_Dialog);
-        final LinearLayout form = new LinearLayout(dialogCtx);
+        final LinearLayout form = new LinearLayout(activity);
         form.setOrientation(LinearLayout.VERTICAL);
         final int pad = Dialogs.padding(activity);
         form.setPadding(pad, Dialogs.dp(activity, 8), pad, 0);
@@ -105,7 +98,8 @@ final class PromptDialogs implements Prompt.Handler {
         // The status line, as the dialog's message: built in the message's
         // style rather than set as one, since a dialog created without a
         // message has no view to show one that arrives later.
-        final TextView line = new TextView(dialogCtx, null, 0,
+        final TextView line = new TextView(
+                new ContextThemeWrapper(activity, R.style.ThemeOverlay_RemoteDesktop_Dialog), null, 0,
                 com.google.android.material.R.style.MaterialAlertDialog_Material3_Body_Text);
         final LinearLayout.LayoutParams lineAt = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -113,20 +107,21 @@ final class PromptDialogs implements Prompt.Handler {
         form.addView(line, lineAt);
         showStatus(line);
 
-        // Put the fields first: a long hint above them can push them below the
-        // fold on a short landscape dialog, and the user sees only the buttons.
+        if (prompt.instructions != null && !prompt.instructions.isEmpty()) {
+            final TextView note = new TextView(activity);
+            note.setText(prompt.instructions);
+            form.addView(note);
+        }
         // Only the fields the scheme has: VncAuth has no user name, so it gets
         // no box for one.
-        final TextInputLayout userBox = field(form, R.string.prompt_username,
+        final EditText user = field(form, R.string.prompt_username,
                 InputType.TYPE_CLASS_TEXT, prompt.needsUserName);
-        final EditText user = userBox.getEditText();
         user.setText(prompt.userName);
-        final TextInputLayout passBox = field(form, R.string.prompt_password,
+        final EditText pass = field(form, R.string.prompt_password,
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD,
                 prompt.needsPassword);
-        final EditText pass = passBox.getEditText();
         if (prompt.catchphrase != null && !prompt.catchphrase.isEmpty()) {
-            final TextView id = new TextView(dialogCtx);
+            final TextView id = new TextView(activity);
             id.setText(activity.getString(R.string.prompt_catchphrase, prompt.catchphrase));
             form.addView(id);
         }
@@ -138,46 +133,21 @@ final class PromptDialogs implements Prompt.Handler {
         if (mayRemember && prompt.needsPassword) {
             form.addView(remember);
         }
-        if (prompt.instructions != null && !prompt.instructions.isEmpty()) {
-            final TextView note = new TextView(dialogCtx);
-            note.setText(prompt.instructions);
-            final LinearLayout.LayoutParams noteAt = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            noteAt.topMargin = Dialogs.dp(activity, 8);
-            form.addView(note, noteAt);
-        }
-
-        // The keyboard may still be open from the screen that opened this
-        // session. Hide it before the dialog measures, so the dialog gets the
-        // full height and its fields are not pushed below the fold.
-        final InputMethodManager imm = activity.getSystemService(InputMethodManager.class);
-        if (imm != null) {
-            imm.hideSoftInputFromWindow(activity.getWindow().getDecorView().getWindowToken(), 0);
-        }
 
         statusView = line;
-        final AlertDialog dialog = show(Dialogs.builder(activity)
+        show(Dialogs.builder(activity)
                 .setTitle(prompt.address != null && !prompt.address.isEmpty()
                         ? prompt.address : activity.getString(R.string.prompt_credentials_title))
                 .setView(form)
-                .setPositiveButton(R.string.prompt_connect, null)
+                .setPositiveButton(R.string.prompt_connect, (d, w) -> {
+                    final String u = prompt.needsUserName ? user.getText().toString() : null;
+                    final String p = prompt.needsPassword ? pass.getText().toString() : null;
+                    if (remember.isChecked()) {
+                        host.rememberCredentials(u, p);
+                    }
+                    prompt.answer(u, p);
+                })
                 .setNegativeButton(android.R.string.cancel, (d, w) -> decline(prompt)), prompt);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            final String u = prompt.needsUserName ? user.getText().toString() : null;
-            final String p = prompt.needsPassword ? pass.getText().toString() : "";
-            if (prompt.needsUserName && (prompt.userName == null || prompt.userName.isEmpty())
-                    && (u == null || u.trim().isEmpty())) {
-                userBox.setError(activity.getString(R.string.prompt_username_required));
-                user.requestFocus();
-                return;
-            }
-            userBox.setError(null);
-            if (remember.isChecked()) {
-                host.rememberCredentials(u, p);
-            }
-            prompt.answer(u, p);
-            dialog.dismiss();
-        });
     }
 
     @Override
@@ -246,8 +216,8 @@ final class PromptDialogs implements Prompt.Handler {
      * or not it is wanted, so the caller always has a field to reference; an
      * unwanted one is not added to the form.
      */
-    private TextInputLayout field(LinearLayout form, int hint, int inputType, boolean wanted) {
-        final TextInputLayout box = (TextInputLayout) LayoutInflater.from(form.getContext())
+    private EditText field(LinearLayout form, int hint, int inputType, boolean wanted) {
+        final TextInputLayout box = (TextInputLayout) activity.getLayoutInflater()
                 .inflate(R.layout.item_option_text, form, false);
         box.setHint(hint);
         final TextInputEditText text = box.findViewById(R.id.value);
@@ -257,14 +227,14 @@ final class PromptDialogs implements Prompt.Handler {
                     Dialogs.dp(activity, 8);
             form.addView(box);
         }
-        return box;
+        return text;
     }
 
     /**
      * A dismissed dialog still has to answer the prompt, since the session
      * waits for it, so cancelling counts as declining.
      */
-    private AlertDialog show(AlertDialog.Builder builder, Prompt prompt) {
+    private void show(AlertDialog.Builder builder, Prompt prompt) {
         final AlertDialog dialog = builder.create();
         dialog.setOnCancelListener((DialogInterface d) -> decline(prompt));
         // Dismissed rather than cancelled, so that nothing declines it.
@@ -275,14 +245,7 @@ final class PromptDialogs implements Prompt.Handler {
                 statusView = null;
             }
         });
-        // Do not let a field auto-focus open the keyboard before the dialog
-        // has been measured; the user opens it by tapping a field.
-        final Window window = dialog.getWindow();
-        if (window != null) {
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
-        }
         dialog.show();
-        return dialog;
     }
 
     /** Declines the prompt, and tells the host the user declined it. */

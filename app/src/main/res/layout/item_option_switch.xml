@@ -23,8 +23,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:textAppearance="?attr/textAppearanceBodyLarge"
-        android:textColor="?attr/colorOnSurface" />
+        android:textAppearance="?attr/textAppearanceBodyLarge" />
 
     <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/toggle"

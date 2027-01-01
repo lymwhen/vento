@@ -64,7 +64,7 @@
             android:gravity="center"
             android:text="@string/home_empty"
             android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:textColor="?android:attr/textColorSecondary" />
 
     </LinearLayout>
 

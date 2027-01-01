@@ -2,47 +2,17 @@
 <!--
     SPDX-FileCopyrightText: 2026 Patrick Gaskin
     SPDX-License-Identifier: GPL-3.0-or-later
-
-    AMOLED pure-black dark palette: #000000 pages and windows, #121212
-    cards and grouped rows, #1C1C1C dialogs and secondary surfaces, and
-    #262626 high controls, with neutral light-gray text and outlines.
 -->
 <resources>
-    <color name="tordp_primary">#FFB3AC</color>
-    <color name="tordp_on_primary">#5F1410</color>
-    <color name="tordp_primary_container">#73332E</color>
-    <color name="tordp_on_primary_container">#FFDAD6</color>
-    <color name="tordp_secondary">#E7BDB8</color>
-    <color name="tordp_on_secondary">#442926</color>
-    <color name="tordp_secondary_container">#5D3F3B</color>
-    <color name="tordp_on_secondary_container">#FFDAD6</color>
-    <color name="tordp_tertiary">#E1C18A</color>
-    <color name="tordp_on_tertiary">#402D06</color>
-    <color name="tordp_tertiary_container">#594418</color>
-    <color name="tordp_on_tertiary_container">#FDDDA8</color>
-    <color name="tordp_error">#FFB4AB</color>
-    <color name="tordp_on_error">#690005</color>
-    <color name="tordp_error_container">#93000A</color>
-    <color name="tordp_on_error_container">#FFDAD6</color>
-    <color name="tordp_background">#000000</color>
-    <color name="tordp_on_background">#F5F5F5</color>
-    <color name="tordp_surface">#000000</color>
-    <color name="tordp_on_surface">#F5F5F5</color>
-    <color name="tordp_surface_variant">#1C1C1C</color>
-    <color name="tordp_on_surface_variant">#C4C4C4</color>
-    <color name="tordp_outline">#8A8A8A</color>
-    <color name="tordp_outline_variant">#2E2E2E</color>
-    <color name="tordp_surface_dim">#000000</color>
-    <color name="tordp_surface_bright">#121212</color>
-    <color name="tordp_surface_container_lowest">#000000</color>
-    <color name="tordp_surface_container_low">#000000</color>
-    <color name="tordp_surface_container">#000000</color>
-    <color name="tordp_surface_container_high">#1C1C1C</color>
-    <color name="tordp_surface_container_highest">#262626</color>
-    <color name="tordp_inverse_surface">#E6E6E6</color>
-    <color name="tordp_inverse_on_surface">#1F1F1F</color>
-    <color name="tordp_inverse_primary">#8F4C47</color>
-    <color name="tordp_scrim">#000000</color>
-    <color name="tordp_loading">#F2B8B5</color>
-    <color name="tordp_session_text">#F5F5F5</color>
+    <color name="tordp_primary">#80D5D1</color>
+    <color name="tordp_on_primary">#003735</color>
+    <color name="tordp_primary_container">#004F4E</color>
+    <color name="tordp_on_primary_container">#9CF2EE</color>
+    <color name="tordp_secondary">#B1CCCA</color>
+    <color name="tordp_on_secondary">#1C3534</color>
+    <color name="tordp_surface">#0E1514</color>
+    <color name="tordp_on_surface">#DDE4E2</color>
+    <color name="tordp_surface_variant">#3F4948</color>
+    <color name="tordp_on_surface_variant">#BEC9C7</color>
+    <color name="tordp_outline">#889392</color>
 </resources>

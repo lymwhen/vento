@@ -3,13 +3,15 @@
     SPDX-FileCopyrightText: 2026 Patrick Gaskin
     SPDX-License-Identifier: GPL-3.0-or-later
 
-    One connection as a large card: a 5:2 desktop preview, its live state
-    and sound badge over the picture, then the title, address, pin and the
-    configuration tags that describe how the session opens.
+    One connection: the desktop as it last looked, its name, its address.
 
-    The card uses the Material 3 filled card surface and large 24 dp corners.
-    The preview keeps one height whether or not a thumbnail has been stored,
-    and the sound badge always sits in its top-end corner.
+    Filled rather than outlined: a Material 3 card is separated from the
+    background by its container colour, not by an outline. The preview area is
+    one surface tone below the card, so a card with no thumbnail yet still
+    shows an empty picture area rather than a flat block.
+
+    The card uses the colour and corner radius of a group of rows, so a
+    connection here and an option on a settings screen have the same shape.
 -->
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -18,14 +20,11 @@
     style="@style/Widget.Material3.CardView.Filled"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="@dimen/card_margin"
-    android:layout_marginTop="@dimen/card_gap_half"
-    android:layout_marginEnd="@dimen/card_margin"
-    android:layout_marginBottom="@dimen/card_gap_half"
+    android:layout_margin="@dimen/card_margin"
     android:clickable="true"
     android:focusable="true"
     app:cardBackgroundColor="?attr/colorSurfaceBright"
-    app:cardCornerRadius="@dimen/card_radius_large"
+    app:cardCornerRadius="@dimen/group_radius"
     app:contentPadding="0dp"
     app:strokeWidth="0dp">
 
@@ -34,6 +33,11 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <!--
+            A fixed ratio rather than the desktop's own: see PreviewImageView.
+            Cropped to fill, so a preview shows a recognisable part of the
+            desktop rather than a small letterboxed image.
+        -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
@@ -47,18 +51,38 @@
                 android:scaleType="centerCrop" />
 
             <!--
+                The connection's backend. Over the preview rather than beside
+                the address, because it is a label rather than a line of text to
+                read: the backends behave differently enough that it is worth
+                seeing at a glance.
+            -->
+            <TextView
+                android:id="@+id/badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_margin="@dimen/card_margin"
+                android:background="@drawable/bg_badge"
+                android:paddingStart="6dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="2dp"
+                android:textAppearance="?attr/textAppearanceLabelSmall"
+                android:textColor="#e8ffffff" />
+
+            <!--
                 Shown while a session is running, the only thing on this card
                 that is not a property of the saved connection. HomeActivity
-                tints it with the accent colour, like the sound badge, since
-                the accent is the only colour on this screen that means
-                something is live.
+                tints it with the accent colour rather than the scrim the other
+                two use, since the accent is the only colour on this screen that
+                means something is live.
             -->
             <TextView
                 android:id="@+id/connected"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|start"
-                android:layout_margin="12dp"
+                android:layout_margin="@dimen/card_margin"
                 android:background="@drawable/bg_badge"
                 android:paddingStart="6dp"
                 android:paddingTop="2dp"
@@ -68,125 +92,56 @@
                 android:visibility="gone" />
 
             <!--
-                The sound state stays in the preview's top-end corner: off,
-                played on this phone, or played on the remote machine. A tonal
-                circular badge with the same accent background as the live
-                badge keeps it readable over any desktop picture and in either
-                theme.
+                Pinned, at the other end of the band from the backend badge. The
+                same scrim as the badge, for the same reason: the preview behind
+                it may be any colour.
             -->
-            <FrameLayout
-                android:id="@+id/sound_badge"
-                android:layout_width="@dimen/sound_badge_size"
-                android:layout_height="@dimen/sound_badge_size"
+            <ImageView
+                android:id="@+id/pin"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
-                android:layout_margin="12dp"
-                android:background="@drawable/bg_sound_badge"
-                android:backgroundTint="?attr/colorPrimary"
-                android:padding="3dp">
-
-                <ImageView
-                    android:id="@+id/sound"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@string/home_sound_off"
-                    android:src="@drawable/ic_sound_off"
-                    app:tint="?attr/colorOnPrimary" />
-
-            </FrameLayout>
+                android:layout_margin="@dimen/card_margin"
+                android:background="@drawable/bg_badge"
+                android:contentDescription="@string/home_pinned"
+                android:padding="3dp"
+                android:src="@drawable/ic_pin"
+                app:tint="#e8ffffff"
+                android:visibility="gone" />
 
         </FrameLayout>
 
+        <!--
+            The inset is the text block's padding, not margins on the two
+            labels. A connection with no name puts its address in the title and
+            hides the subtitle, and a bottom margin on the subtitle would be
+            hidden with it, leaving the title against the bottom of the card.
+        -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="@dimen/card_padding"
-            android:paddingTop="8dp"
-            android:paddingEnd="@dimen/card_padding"
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
             android:paddingBottom="10dp">
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceTitleMedium" />
 
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/title"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textAppearance="?attr/textAppearanceTitleMedium" />
-
-                    <TextView
-                        android:id="@+id/subtitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
-
-                </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/pin"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:layout_marginStart="8dp"
-                    android:contentDescription="@string/home_pinned"
-                    android:src="@drawable/ic_pin"
-                    android:visibility="gone"
-                    app:tint="?attr/colorOnSurfaceVariant" />
-
-            </LinearLayout>
-
-            <LinearLayout
+            <TextView
+                android:id="@+id/subtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="bottom"
-                android:orientation="horizontal">
-
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/tags"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    app:chipSpacingHorizontal="@dimen/tag_gap"
-                    app:chipSpacingVertical="@dimen/tag_gap"
-                    app:singleLine="false"
-                    app:singleSelection="false" />
-
-                <!--
-                    Shown only while a session is running, at the bottom-end of
-                    the card. Gone when not connected, so the tags keep the full
-                    width without an empty placeholder beside them.
-                -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/disconnect"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:layout_marginStart="8dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:minHeight="32dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:text="@string/session_disconnect"
-                    android:textSize="12sp"
-                    android:visibility="gone" />
-
-            </LinearLayout>
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?android:attr/textColorSecondary" />
 
         </LinearLayout>
 

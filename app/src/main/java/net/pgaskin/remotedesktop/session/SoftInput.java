@@ -4,7 +4,6 @@
 package net.pgaskin.remotedesktop.session;
 
 import android.app.Activity;
-import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
@@ -14,7 +13,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import net.pgaskin.remotedesktop.control.input.ExtensionKeyboard;
-import net.pgaskin.remotedesktop.control.input.Scheduler;
 
 /**
  * The extension row and the system IME under it.
@@ -39,18 +37,10 @@ final class SoftInput {
 
         /** The system IME went away, so any local text context is stale. */
         void imeHidden();
-
-        /** The row's bottom offset changed while it animates above the navigation bar. */
-        default void insetsChanged() {
-        }
     }
-
-    /** How long the row takes to slide above or back down from the navigation bar. */
-    private static final long NAV_ANIM_MS = 180;
 
     private final View view;
     private final ExtensionKeyboard keyboard;
-    private final Scheduler scheduler;
     private final Listener listener;
 
     private boolean keyboardShown;
@@ -58,40 +48,12 @@ final class SoftInput {
     private boolean imeUp;                    // tracked separately from the height
     private boolean imeRequested;             // requested and not shown yet
     private boolean imeUserHidden;            // the user hid the IME while the bar stayed
-    private int navigationBarHeight;          // the visible bottom navigation bar's height
-    private float animatedNavHeight;          // the part of the row's offset from that bar
-    private float navFrom, navTo;
-    private long navStartMs;
-    private boolean navAnimating;
 
-    SoftInput(View view, ExtensionKeyboard keyboard, Scheduler scheduler, Listener listener) {
+    SoftInput(View view, ExtensionKeyboard keyboard, Listener listener) {
         this.view = view;
         this.keyboard = keyboard;
-        this.scheduler = scheduler;
         this.listener = listener;
     }
-
-    private final Runnable navFrame = new Runnable() {
-        @Override
-        public void run() {
-            if (!navAnimating) {
-                return;
-            }
-            final float t = Math.min(1f,
-                    Math.max(0f, (SystemClock.uptimeMillis() - navStartMs) / (float) NAV_ANIM_MS));
-            final float inv = 1f - t;
-            animatedNavHeight = navFrom + (navTo - navFrom) * (1f - inv * inv * inv);
-            if (t >= 1f) {
-                animatedNavHeight = navTo;
-                navAnimating = false;
-            }
-            applyBottomOffset();
-            listener.insetsChanged();
-            if (navAnimating) {
-                scheduler.postFrame(this);
-            }
-        }
-    };
 
     /**
      * How much of the bottom of this window the system IME covers. Needed on
@@ -183,60 +145,9 @@ final class SoftInput {
     void keyboardChanged() {
         if (keyboardShown != keyboard.visible()) {
             keyboardShown = keyboard.visible();
-            if (keyboardShown) {
-                if (!navAnimating) {
-                    animatedNavHeight = navigationBarHeight;
-                }
-                applyBottomOffset();
-            } else {
-                cancelNavAnimation();
-                animatedNavHeight = navigationBarHeight;
-                applyBottomOffset();
-            }
             sync();
             listener.chromeChanged();
         }
-    }
-
-    private void applyBottomOffset() {
-        keyboard.setBottomOffset(Math.max(imeHeight, animatedNavHeight));
-    }
-
-    private void cancelNavAnimation() {
-        if (navAnimating) {
-            navAnimating = false;
-            scheduler.removeFrame(navFrame);
-        }
-    }
-
-    private void animateNavigationBar(int target) {
-        cancelNavAnimation();
-        if (!keyboard.visible() || !view.isAttachedToWindow()) {
-            animatedNavHeight = target;
-            applyBottomOffset();
-            return;
-        }
-        if (animatedNavHeight == target) {
-            applyBottomOffset();
-            return;
-        }
-        navFrom = animatedNavHeight;
-        navTo = target;
-        navStartMs = SystemClock.uptimeMillis();
-        navAnimating = true;
-        scheduler.postFrame(navFrame);
-    }
-
-    private static int navigationBarBottom(WindowInsetsCompat compat) {
-        final int type = WindowInsetsCompat.Type.navigationBars();
-        final int visible = compat.getInsets(type).bottom;
-        if (visible > 0) {
-            return visible;
-        }
-        if (!compat.isVisible(type)) {
-            return 0;
-        }
-        return compat.getInsetsIgnoringVisibility(type).bottom;
     }
 
     /**
@@ -286,41 +197,29 @@ final class SoftInput {
         // the height alone left the extension row up after a back gesture
         // closed the system keyboard.
         final boolean up = compat.isVisible(WindowInsetsCompat.Type.ime());
-        final int nav = navigationBarBottom(compat);
-        final boolean imeChanged = ime != imeHeight || up != imeUp;
-        final boolean navChanged = nav != navigationBarHeight;
-        if (!imeChanged && !navChanged) {
+        if (ime == imeHeight && up == imeUp) {
             return false;
         }
         final boolean wasUp = imeUp;
-        boolean closed = false;
-        if (imeChanged) {
-            // Only while this window has focus and no IME request is outstanding.
-            // An IME also closes on an app switch, and a sheet over this screen
-            // takes the focus and the IME with it; treating either as a dismissal
-            // would hide the extension row, and the second is a race between two
-            // windows, so closing the connection panel would bring back the system
-            // keyboard without the row. The back gesture this rule handles happens
-            // with the session focused and no request outstanding.
-            closed = imeUp && !up && view.hasWindowFocus() && !imeRequested
-                    && !imeUserHidden;
-            if (up) {
-                imeRequested = false;
-                imeUserHidden = false;
-            } else if (closed) {
-                imeUserHidden = true;
-            }
-            imeHeight = ime;
-            imeUp = up;
-            keyboard.setImeHeight(ime);
+        // Only while this window has focus and no IME request is outstanding.
+        // An IME also closes on an app switch, and a sheet over this screen
+        // takes the focus and the IME with it; treating either as a dismissal
+        // would hide the extension row, and the second is a race between two
+        // windows, so closing the connection panel would bring back the system
+        // keyboard without the row. The back gesture this rule handles happens
+        // with the session focused and no request outstanding.
+        final boolean closed = imeUp && !up && view.hasWindowFocus() && !imeRequested
+                && !imeUserHidden;
+        if (up) {
+            imeRequested = false;
+            imeUserHidden = false;
+        } else if (closed) {
+            imeUserHidden = true;
         }
-        if (navChanged) {
-            navigationBarHeight = nav;
-            keyboard.setNavigationBarHeight(nav);
-            animateNavigationBar(nav);
-        }
-        applyBottomOffset();
-        if (imeChanged && wasUp && !up) {
+        imeHeight = ime;
+        imeUp = up;
+        keyboard.setBottomOffset(ime);
+        if (wasUp && !up) {
             listener.imeHidden();
         }
         if (closed && keyboard.visible()) {

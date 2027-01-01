@@ -411,11 +411,10 @@ fn create<'local>(
     }
 }
 
-/// A `null` password cancels, which ends the session. An empty string is a
-/// real answer: Windows accounts can have no password, and NLA needs the empty
-/// secret rather than a cancellation. The user name is what was typed, empty
-/// for none; the adapter fills it from the session's and, for RDP, splits a
-/// domain out of it.
+/// A `null` or empty password cancels, which ends the session: the only
+/// answer a prompt has besides a secret. The user name is what was typed,
+/// empty for none; the adapter fills it from the session's and, for RDP,
+/// splits a domain out of it.
 fn answer_credentials<'local>(
     env: &mut Env<'local>,
     _this: JObject<'local>,
@@ -427,12 +426,10 @@ fn answer_credentials<'local>(
         return Ok(());
     };
     let user = string(env, &user_name)?.unwrap_or_default();
-    if password.is_null() {
-        backend.answer_credentials(None);
-        return Ok(());
-    }
-    let password = password.try_to_string(env)?;
-    backend.answer_credentials(Some(Credentials {
+    // Empty is a cancel too, as it is for a stored password: nothing that
+    // looks like a secret and is not one goes to the far end.
+    let password = string(env, &password)?;
+    backend.answer_credentials(password.map(|password| Credentials {
         user,
         domain: String::new(),
         password,

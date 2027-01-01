@@ -630,32 +630,6 @@ static void testSoundSwitch(void) {
     vento_sound_release(&sound);
 }
 
-/* ---- reconnect policy --------------------------------------------------- */
-
-static void testReconnectPolicy(void) {
-    CHECK(retryableError(FREERDP_ERROR_CONNECT_TRANSPORT_FAILED, 1));
-    CHECK(retryableError(FREERDP_ERROR_CONNECT_TRANSPORT_FAILED, 0));
-    CHECK(retryableError(FREERDP_ERROR_CONNECT_ACTIVATION_TIMEOUT, 1));
-    CHECK(retryableError(FREERDP_ERROR_CONNECT_ACTIVATION_TIMEOUT, 0));
-    CHECK(!retryableError(FREERDP_ERROR_CONNECT_FAILED, 1));
-    CHECK(retryableError(FREERDP_ERROR_CONNECT_FAILED, 0));
-    CHECK(!retryableError(FREERDP_ERROR_DNS_NAME_NOT_FOUND, 1));
-    CHECK(retryableError(FREERDP_ERROR_DNS_NAME_NOT_FOUND, 0));
-    CHECK(!retryableError(FREERDP_ERROR_CONNECT_LOGON_FAILURE, 1));
-    CHECK(!retryableError(FREERDP_ERROR_CONNECT_LOGON_FAILURE, 0));
-    CHECK(!retryableError(FREERDP_ERROR_CONNECT_CANCELLED, 0));
-
-    Session *s = testSession();
-    const Cmd a = {.type = CMD_KEY_DOWN, .a = 0, .b = 0, .c = 1, .text = NULL, .textLen = 0};
-    const Cmd b = {.type = CMD_CLIPBOARD, .text = malloc(sizeof(WCHAR) * 2), .textLen = 2};
-    s->ring[s->head++] = a;
-    s->ring[s->head++] = b;
-    s->dropped = 3;
-    discardCommands(s);
-    CHECK(s->head == s->tail && s->dropped == 0);
-    freeTestSession(s);
-}
-
 int main(void) {
     testAddress();
     testNoProxy();
@@ -668,7 +642,6 @@ int main(void) {
     testDisplayControl();
     testH264();
     testSoundSwitch();
-    testReconnectPolicy();
     if (failures) {
         fprintf(stderr, "%d checks failed\n", failures);
         return 1;

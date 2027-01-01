@@ -23,8 +23,8 @@ import java.util.Set;
  *
  * <p>Positions are for the harness's 2400×1080 view at density 2.625, with no
  * IME under it and the model's built-in label estimate standing in for a real
- * measurer: the key row is the 94.5 px (36 dp) at the bottom starting at
- * y = 985.5. The x constants below are worked out from those widths.
+ * measurer: the key row is the 120.75 px (46 dp) at the bottom starting at
+ * y = 959.25. The x constants below are worked out from those widths.
  */
 public class ExtensionKeyboardTest {
 
@@ -689,37 +689,16 @@ public class ExtensionKeyboardTest {
     @Test
     public void theKeyboardInsetsByTheRowAndTheIme() {
         final Harness h = kbd();
-        assertEquals(h.cfg.dp(36), h.keyboard.insetBottomPx(), 0.01f);
+        assertEquals(h.cfg.dp(46), h.keyboard.insetBottomPx(), 0.01f);
         assertEquals(h.keyboard.insetBottomPx(), h.keyboard.heightPx(), 0.01f);
 
         h.keyboard.setBottomOffset(400);
-        assertEquals(400 + h.cfg.dp(36), h.keyboard.insetBottomPx(), 0.01f);
+        assertEquals(400 + h.cfg.dp(46), h.keyboard.insetBottomPx(), 0.01f);
         // The row rides on top of the IME rather than behind it.
         assertEquals(1080 - 400, h.keyboard.keyRowBottom(), 0.01f);
 
         h.keyboard.setVisible(false);
         assertEquals(0f, h.keyboard.insetBottomPx(), 0.01f);
-    }
-
-    /**
-     * A visible navigation bar raises the row, but its background still reaches
-     * the bottom of the window under the bar; with the IME showing, the
-     * background stops at the IME's top instead of painting behind it.
-     */
-    @Test
-    public void theBackgroundExtendsUnderTheNavigationBarButStopsAtTheIme() {
-        final Harness h = kbd();
-        h.keyboard.setNavigationBarHeight(48);
-        h.keyboard.setBottomOffset(48);
-        h.keyboard.setImeHeight(0);
-        assertEquals(1080 - 48, h.keyboard.keyRowBottom(), 0.01f);
-        assertEquals(48, h.keyboard.navigationBarHeight(), 0.01f);
-        assertEquals(1080, h.keyboard.backgroundBottomPx(), 0.01f);
-
-        h.keyboard.setImeHeight(300);
-        h.keyboard.setBottomOffset(300);
-        assertEquals(1080 - 300, h.keyboard.keyRowBottom(), 0.01f);
-        assertEquals(1080 - 300, h.keyboard.backgroundBottomPx(), 0.01f);
     }
 
     @Test
@@ -740,9 +719,7 @@ public class ExtensionKeyboardTest {
             }
         }
         assertEquals("one divider between every pair of groups", divider, dividers.size());
-        assertEquals(h.cfg.dp(36), keys.get(0).bottom() - keys.get(0).top(), 0.01f);
-        assertEquals(h.cfg.dp(20), h.keyboard.lineHeight()
-                - 2 * h.cfg.keyboardGroupDividerInsetPx, 0.01f);
+        assertEquals(h.cfg.dp(46), keys.get(0).bottom() - keys.get(0).top(), 0.01f);
     }
 
     /**
@@ -816,8 +793,9 @@ public class ExtensionKeyboardTest {
     }
 
     /**
-     * Two lines of keys cover two lines' worth of desktop, and no more. Both
-     * lines sit at the 40 dp minimum target height.
+     * Two lines of keys cover two lines' worth of desktop, and no more. Each of
+     * them is shorter than a single line, since 46 dp twice over is most of
+     * what is left of a phone.
      */
     @Test
     public void twoLinesInsetByTwoLines() {
@@ -841,7 +819,7 @@ public class ExtensionKeyboardTest {
     public void aListWithoutRowsIsOneLine() {
         final Harness h = kbd();
         assertEquals(1, h.keyboard.rows());
-        assertEquals(h.cfg.dp(36), h.keyboard.insetBottomPx(), 0.01f);
+        assertEquals(h.cfg.dp(46), h.keyboard.insetBottomPx(), 0.01f);
         for (ExtensionKeyboard.Bounds b : h.keyboard.keys()) {
             assertEquals(h.keyboard.keyRowTop(), b.top(), 0.01f);
             assertEquals(h.keyboard.keyRowBottom(), b.bottom(), 0.01f);

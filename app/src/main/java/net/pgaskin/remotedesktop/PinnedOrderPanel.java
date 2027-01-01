@@ -76,7 +76,7 @@ final class PinnedOrderPanel {
             }
         }
 
-        dialog = new BottomSheetDialog(AppTheme.dynamic(activity));
+        dialog = new BottomSheetDialog(activity);
         final View content = LayoutInflater.from(dialog.getContext())
                 .inflate(R.layout.sheet_pinned, null);
         dialog.setContentView(content);
