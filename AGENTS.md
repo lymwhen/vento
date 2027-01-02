@@ -2,7 +2,7 @@
 
 ## 项目定位与硬性约束
 
-- 本仓库是 **ToRDP**：基于 vento 代码库独立演进的 Android RDP 客户端，**不再跟踪上游 vento**，不合并 `upstream`，也不维护「相对上游变更清单」。
+- 本仓库是 **ToRDP**：基于 vento 代码库独立演进的 Android RDP 客户端，**不再跟踪上游 vento**，不合并 `upstream`（远端已移除），也不维护「相对上游变更清单」。
 - **仅保留 FreeRDP 后端**：不得重新引入 IronRDP、RFB、LibVNC、TigerVNC、RealVNC、SPICE、RustDesk 等协议模块、端口、补丁、子模块或脚本。
 - **仅保留 Android 平台**：不得恢复 `linux/`、`plugins/`、桌面构建或相关 CI。
 - **触摸交互按 `docs/` 设计文档实现 RT 与 TP 两种模式**：RT（RDPEI 远端触摸）不得增加鼠标回退、滚轮模拟或本地手势兜底；TP（触摸板）只走鼠标输入路径，不发送 RDPEI 触点。`TouchMode` / `TouchModes` 是模式扩展点，新增模式沿用枚举与分发器接入，不复用 RT 的 RDPEI 通道，也不得让 RT 回退为鼠标。
@@ -34,13 +34,13 @@
 - 用户要求推送时，**默认不持续跟踪 GitHub Actions 执行结果**，除非用户明确要求观察
 - 未明确持续性时，提交 / 推送 / 观察 CI 的授权仅对当次操作有效；用户明确授予阶段性或持续性授权（如“自行提交推送并观察 CI 构建”“阶段性工作完成后提交推送”）时，在该阶段内对后续相关改动持续有效，直至用户撤销或阶段结束
 
-### 多人协作与同步（tordp 分支）
+### 多人协作与同步（master 分支）
 
-- `tordp` 可能有其他协作者同时提交：每次提交 / 推送前先 `git fetch origin tordp`，用 `git log HEAD..origin/tordp` 检查远端新提交；有更新时先 `git merge origin/tordp` 集成，再提交或推送，禁止覆盖、丢弃或改写他人提交。
+- `master` 可能有其他协作者同时提交：每次提交 / 推送前先 `git fetch origin master`，用 `git log HEAD..origin/master` 检查远端新提交；有更新时先 `git merge origin/master` 集成，再提交或推送，禁止覆盖、丢弃或改写他人提交。
 - 只暂存本次任务相关文件（提交前用 `git status` 与 `git diff --cached` 核对），不要把工作树中其他人的未提交改动带入提交。
 - 推送被拒绝（non-fast-forward）时重新 fetch 并 merge 后重试；**未经用户明确许可，禁止任何形式的强推**（`git push --force`、`--force-with-lease`、`+refs/...` 等），也不得通过 `rebase`、`amend`、`reset --hard` 改写已推送的公共分支历史。
 - 合并冲突时保留双方有效改动，解决后重新本地验证再提交，不得直接以本地版本覆盖对方修改。
-- 推送后核对 `git rev-parse HEAD origin/tordp` 一致；若远端再次前进，按上述流程继续合并，不强行推送。
+- 推送后核对 `git rev-parse HEAD origin/master` 一致；若远端再次前进，按上述流程继续合并，不强行推送。
 
 ## Tag Release
 
