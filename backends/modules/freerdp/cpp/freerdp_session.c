@@ -2650,8 +2650,15 @@ static void applySettings(Session *s, rdpSettings *settings) {
        choice is video or no video, which is this pair. */
     freerdp_settings_set_bool(settings, FreeRDP_GfxH264, h264);
     freerdp_settings_set_bool(settings, FreeRDP_GfxAVC444, h264);
+    /* Progressive and planar are no-ops in the client: no client code reads
+       them, and the EGFX capability version above decides the codec path.
+       Set to the graphics mode to keep the previous values. */
     freerdp_settings_set_bool(settings, FreeRDP_GfxProgressive, gfx);
     freerdp_settings_set_bool(settings, FreeRDP_GfxPlanar, gfx);
+    /* SMALL_CACHE advertises 16 MB / 4096 cache slots instead of 100 MB /
+       25600 and bounds the client's own slots; THINCLIENT adds
+       AVC_THINCLIENT, a cheaper H.264 profile. Left off until on-device and
+       server-side A/B measurements decide. */
     freerdp_settings_set_bool(settings, FreeRDP_GfxSmallCache, FALSE);
     freerdp_settings_set_bool(settings, FreeRDP_GfxThinClient, FALSE);
     /* Off, the library's default, set explicitly because turning it on looks

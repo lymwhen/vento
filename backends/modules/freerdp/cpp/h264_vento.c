@@ -41,6 +41,12 @@
    it is formatted on the other side of the table each time. */
 #define STATUS_EVERY_US 500000u
 
+/* A decoder that failed to open is retried after this long, and the failure is
+   logged at most this often, so a transient failure recovers without a log per
+   frame. */
+#define REFUSED_RETRY_US 1000000u
+#define REFUSED_LOG_US 10000000u
+
 static _Thread_local VentoH264 *current;
 
 typedef struct {
@@ -51,6 +57,8 @@ typedef struct {
     bool hardware;        /* whether it holds one of the hardware slots */
     bool restartAsked;    /* restart requested for a mode change, only once */
     bool refused;         /* no decoder would open at width x height */
+    uint64_t refusedAt;   /* when the last open attempt failed */
+    uint64_t refusedLog;  /* when that failure was last logged */
     uint64_t lastStatus;
 } Context;
 
@@ -156,12 +164,19 @@ static bool openDecoder(Context *c, UINT32 width, UINT32 height) {
     c->height = height;
     c->restartAsked = false;
     if (c->decoder == NULL) {
-        // Logged once and not retried at this size: otherwise every frame
-        // would retry and fail, logging at the frame rate. The surface keeps
-        // its content until the server creates one of another size.
-        LOGW("H.264: no decoder for %ux%u; the surface is not drawn at that size", width, height);
+        // Retried after a pause rather than every frame: a decoder that could
+        // not open now (resources held elsewhere, a transient platform
+        // failure) may open later, while a frame-by-frame retry would log at
+        // the frame rate. The surface keeps its content until a decoder opens
+        // or the server creates one of another size.
+        const uint64_t now = nowMicros();
+        if (!c->refused || now - c->refusedLog >= REFUSED_LOG_US) {
+            LOGW("H.264: no decoder for %ux%u; the surface is not drawn at that size", width, height);
+            c->refusedLog = now;
+        }
         closeDecoder(c);
         c->refused = true;
+        c->refusedAt = now;
         return false;
     }
     c->refused = false;
@@ -210,10 +225,11 @@ static int vento_h264_subsystem_decompress(H264_CONTEXT *WINPR_RESTRICT h264,
 
     // Opened at the first frame rather than at Init, which the library calls
     // once before it knows the surface's size and again after.
-    if (c->refused && c->width == h264->width && c->height == h264->height) {
+    const bool sameSize = c->width == h264->width && c->height == h264->height;
+    if (c->refused && sameSize && nowMicros() - c->refusedAt < REFUSED_RETRY_US) {
         return -1;
     }
-    if (c->decoder == NULL || c->width != h264->width || c->height != h264->height) {
+    if (c->decoder == NULL || !sameSize) {
         closeDecoder(c);
         if (!openDecoder(c, h264->width, h264->height)) {
             return -1;

@@ -38,6 +38,7 @@ foreach name : ['WINPR_DATA_PATH', 'WINPR_KEYMAP_PATH', 'WINPR_PLUGIN_PATH', 'WI
 endforeach
 winpr_conf.set('CMAKE_INSTALL_PREFIX', '/usr/local')
 winpr_conf.set('CMAKE_INSTALL_FULL_SYSCONFDIR', '/usr/local/etc')
+winpr_conf.set('CMAKE_INSTALL_FULL_LOCALEDIR', '/usr/local/share/locale')
 
 winpr_headers = []
 foreach name : ['config.h', 'buildflags.h', 'build-config.h', 'version.h']

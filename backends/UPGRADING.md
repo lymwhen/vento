@@ -544,25 +544,50 @@ One commit per upstream, after review, by the lead:
   keeps `select()`); the shim's loop also polls for `POLLOUT` while the
   socket's stream holds unsent output.
   Builds `common/` only, with `config.h` written by its port.
-- **freerdp** 3.32.2; one patch, `0001`, codec/h264: `WITH_H264_EXTERNAL`,
+- **freerdp** 3.35.1; three patches. `0001`, codec/h264: `WITH_H264_EXTERNAL`,
   a slot for an application's subsystem, `g_Subsystem_external`, tried
-  first, and `WITH_GFX_H264` following it. The second, upstream's
-  FreeRDP/FreeRDP@190167212b9af27d375b09e75a8e3e41aa7d0284 cherry-picked
-  for 3.32.0's channel reassembly (a static channel's message of more than
-  one chunk whose length is not a multiple of 128, such as a far-end
-  clipboard past 1600 bytes, was a "read error" that ended the session),
-  was dropped at 3.32.2; 3.32.1 is the first release with it. A far-end
-  clipboard past 1600 bytes is still the check: `xclip` in the testrdp
-  container sets one.
+  first, and `WITH_GFX_H264` following it. Upstream still has no generic
+  external decoder subsystem slot at 3.35.1, so the patch stays; it was
+  rebased onto 3.35.1 (conflicts in `CMakeLists.txt`,
+  `cmake/ConfigOptions.cmake`, `include/config/config.h.in` and
+  `libfreerdp/codec/h264.h`; the `h264.c` hunk applied). `0002`, rdpei:
+  discard an unsent touch down when it is canceled; `0003`, core/nla:
+  accept an explicitly empty password. Both applied unchanged on 3.35.1.
+  The channel-reassembly fix from upstream's
+  FreeRDP/FreeRDP@190167212b9af27d375b09e75a8e3e41aa7d0284 (a static
+  channel's message of more than one chunk whose length is not a multiple
+  of 128, such as a far-end clipboard past 1600 bytes, was a "read error"
+  that ended the session) was released in 3.32.1 and is in 3.35.1. A
+  far-end clipboard past 1600 bytes is still the check: `xclip` in the
+  testrdp container sets one.
+  The port needs 22 new upstream sources since 3.32.2: `gateway/gateway.c`,
+  `plugin_services.c`, `aad_cloud.c`, `remote_shadow.c`, `tsssp.c`,
+  `channels/video/client/video_reassembly.c`,
+  `codec/sse/planar_sse2.c` (`-msse2`), `primitives/neon/prim_add_neon.c`,
+  `primitives/neon/prim_shift_neon.c`, `primitives/sse/prim_YUV_avx2.c`
+  (`-mavx2`), `client/common/rail_ipc.c`, `winpr/libwinpr/utils/{com,i18n,config-readers}.c`,
+  `winpr/libwinpr/sspi/CredSSP/{ntlm_rguard,tsrequest}.c`,
+  `winpr/libwinpr/sspi/TSSSP/tsssp.c`,
+  `winpr/libwinpr/sspicli/{lsa,lsa_transport,lsa_proto}.c`,
+  `winpr/libwinpr/ndr/ndr.c`, `winpr/libwinpr/timezone/TimeZoneIanaAliases.c`;
+  `winpr_args` also needs `-DWINPR_THREAD_DEFAULT_STACK_SIZE=8388608`
+  (3.35.1's `thread.c` has no fallback) and the WinPR header templates
+  need `CMAKE_INSTALL_FULL_LOCALEDIR`. With `WITHOUT_WINPR_3x_DEPRECATED`
+  defined, 3.35.1 no longer builds `registry` or `synch/{barrier,timer}.c`
+  (their headers are now guarded out); the port drops them too.
   The module's `h264_vento.c` is built against `libfreerdp/codec/h264.h`,
   which is internal: check that
   `H264_CONTEXT_SUBSYSTEM` and the context's `pYUVData`, `iStride`,
   `YUVWidth`, `YUVHeight` and `pSystemData` still mean the same, that
   contexts are still made, reset and fed inside the GDI's SurfaceCommand
   (the session sets whose they are around it), and that AVC444 still feeds
-  both pictures through the surface's one context. Since 3.32.1 a
-  subsystem's 0 from Decompress means a frame without a picture, which the
-  library skips; ours returns 1 or below zero. Also since 3.32.1,
+  both pictures through the surface's one context. 3.35.1 adds
+  `h264_set_decoded_i420` / `h264_set_decoded_nv12` / `h264_clear_decoded`
+  and the `yuv444` / `nv12` context flags; `h264_vento.c` still writes
+  `pYUVData`, `iStride`, `YUVWidth` and `YUVHeight` directly (I420, with
+  both flags false), which remains compatible. Since 3.32.1 a subsystem's 0
+  from Decompress means a frame without a picture, which the library skips;
+  ours returns 1 or below zero. Also since 3.32.1,
   `h264_context_set_option` with `H264_CONTEXT_OPTION_HW_ACCEL` re-creates
   the subsystem (Uninit, then Init), and since 3.32.2 only when the value
   changes; the GDI sets it inside the surface command to whether
@@ -589,7 +614,11 @@ One commit per upstream, after review, by the lead:
   switch on, and `WITH_FFMPEG` is off so that their swscale branch does not
   link libavcodec for the camera channel's MJPEG; check that scaling still
   needs only libswscale and libavutil, and that rdpgfx still offers 10.5
-  and 10.6 only with a scaler (the session is EGFX 10.4 without). Also on
+  and 10.6 only with a scaler; without one 3.35.1 offers 10.7 with
+  `SCALEDMAP_DISABLE` instead (a server whose highest is 10.6 still lands
+  on 10.4). 3.35.1 also adds CapsConfirm flag validation and filters PDUs
+  before CapsConfirm; check EGFX negotiation and the shim's
+  `onGfxCapsConfirm` against them. Also on
   Linux, `WITH_UNICODE_BUILTIN`: WinPR's own UTF-8/UTF-16 conversion
   (`winpr/libwinpr/crt/unicode_builtin.c`) in place of ICU's, so the
   library links no ICU; check that the option still exists under that name

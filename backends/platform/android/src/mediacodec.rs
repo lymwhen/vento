@@ -416,13 +416,15 @@ impl Decoder {
         loop {
             let index = unsafe { AMediaCodec_dequeueInputBuffer(self.codec.raw(), FRAME_TIMEOUT_US) };
             if index < 0 {
-                log::warn!("no input buffer, dropping {} bytes", data.len());
+                log::warn!("no input buffer, dropping {} bytes and asking for a key frame", data.len());
+                self.key_frame_wanted = true;
                 return false;
             }
             let mut capacity = 0usize;
             let buffer =
                 unsafe { AMediaCodec_getInputBuffer(self.codec.raw(), index as usize, &mut capacity) };
             if buffer.is_null() || capacity == 0 {
+                self.key_frame_wanted = true;
                 return false;
             }
             if data.len() <= capacity {
@@ -692,6 +694,7 @@ impl Decoder {
             {
                 log::warn!("the decoder did not describe its output planes");
                 self.failed = true;
+                self.key_frame_wanted = true;
                 return;
             }
             let described = std::slice::from_raw_parts(data as *const u8, size);
@@ -700,6 +703,7 @@ impl Decoder {
             {
                 log::warn!("the decoder's output is not three-plane YUV");
                 self.failed = true;
+                self.key_frame_wanted = true;
                 return;
             }
             for i in 0..3 {
@@ -718,6 +722,7 @@ impl Decoder {
                 {
                     log::warn!("plane {i} has a layout this cannot read");
                     self.failed = true;
+                    self.key_frame_wanted = true;
                     return;
                 }
                 plane.offset += top / plane.vert_subsampling * plane.row_inc

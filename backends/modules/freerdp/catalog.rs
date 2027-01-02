@@ -50,10 +50,12 @@ pub static FREERDP: About = About {
 ///   decoded in software either way. The two H.264 switches act as one, since
 ///   the pair also enables every capability version above 8.1. That leaves
 ///   video or no video, which is a value of the Graphics row.
-/// - **Small cache and thin client.** Both tell the server to expect less of
-///   the client. The cache they shrink and the memory it costs are the
-///   server's, and the only part that affects the picture requests a cheaper
-///   H.264 profile, on a phone that decodes in hardware.
+/// - **Small cache and thin client.** Both are capability flags telling the
+///   server the client has fewer resources. SMALL_CACHE shrinks the EGFX
+///   cache from 100 MB / 25600 slots to 16 MB / 4096, and also bounds the
+///   client's own cache slots; THINCLIENT implies a small cache and adds
+///   AVC_THINCLIENT, which asks for a cheaper H.264 profile on a phone that
+///   decodes in hardware. Both are left off pending measurement.
 /// - **Drives, printers and smartcards.** Printers need CUPS and smartcards
 ///   need PC/SC, neither of which is in this build. Drives need a POSIX path,
 ///   and Android grants access to a document tree, which has no path.

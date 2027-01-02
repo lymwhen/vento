@@ -17,7 +17,8 @@
 # its rdpsnd_vento.c, which the channel finds by name at run time, so the only
 # sound device built in is the one that discards every sample. On Linux,
 # libswscale scales a surface the server maps onto a scaled output, and with
-# it the library offers EGFX 10.5 and 10.6; Android has no scaler and is 10.4.
+# it the library offers EGFX 10.5 and 10.6; Android has no scaler, so it
+# offers 10.7 with SCALEDMAP_DISABLE instead.
 
 freerdp_dir = '../../../third_party/freerdp'
 if not fs.exists(freerdp_dir / 'include/freerdp/freerdp.h')
@@ -69,7 +70,8 @@ freerdp_channels = {
     'sources': ['client/remdesk_main.c', 'common/remdesk_common.c']},
   'smartcard': {'entries': ['DeviceServiceEntry'], 'include': 'none',
     'sources': ['client/smartcard_main.c']},
-  'video': {'entries': ['DVCPluginEntry'], 'sources': ['client/video_main.c']},
+  'video': {'entries': ['DVCPluginEntry'],
+    'sources': ['client/video_main.c', 'client/video_reassembly.c']},
 }
 
 # Upstream's directory-wide definitions and C flags, which every FreeRDP and
@@ -134,26 +136,28 @@ winpr_files = {
   'library': ['library'],
   'memory': ['memory'],
   'ncrypt': ['ncrypt'],
+  'ndr': ['ndr'],
   'nt': ['nt', 'ntstatus'],
   'path': ['path', 'shell'],
   'pool': ['callback', 'callback_cleanup', 'cleanup_group', 'io', 'pool', 'synch', 'timer', 'work'],
-  'registry': ['registry', 'registry_reg'],
   'rpc': ['rpc'],
   'security': ['security'],
   'shell': android ? [] : ['shell'],
   'smartcard': ['smartcard', 'smartcard_pcsc'],
-  'sspicli': ['sspicli'],
-  'sspi': ['CredSSP/credssp', 'Kerberos/kerberos', 'NTLM/ntlm', 'NTLM/ntlm_av_pairs',
-           'NTLM/ntlm_compute', 'NTLM/ntlm_message', 'Negotiate/negotiate', 'Schannel/schannel',
-           'Schannel/schannel_openssl', 'sspi', 'sspi_export', 'sspi_gss', 'sspi_winpr'],
-  'synch': ['address', 'barrier', 'critical', 'event', 'init', 'mutex', 'pollset', 'sleep',
-            'timer', 'wait'],
+  'sspicli': ['sspicli', 'lsa', 'lsa_transport', 'lsa_proto'],
+  'sspi': ['CredSSP/credssp', 'CredSSP/ntlm_rguard', 'CredSSP/tsrequest', 'Kerberos/kerberos',
+           'NTLM/ntlm', 'NTLM/ntlm_av_pairs', 'NTLM/ntlm_compute', 'NTLM/ntlm_message',
+           'Negotiate/negotiate', 'Schannel/schannel', 'Schannel/schannel_openssl', 'TSSSP/tsssp',
+           'sspi', 'sspi_export', 'sspi_gss', 'sspi_winpr'],
+  'synch': ['address', 'critical', 'event', 'init', 'mutex', 'pollset', 'sleep', 'wait'],
   # CPU features through the NDK's helper on Android.
   'sysinfo': ['sysinfo'] + (android ? ['cpufeatures/cpu-features'] : []),
   'thread': ['apc', 'argv', 'process', 'processor', 'procthreadattr', 'thread', 'tls'],
-  'timezone': ['TimeZoneIanaAbbrevMap', 'TimeZoneNameMapUtils', 'WindowsZones', 'timezone'],
-  'utils': ['asn1/asn1', 'atexit', 'cmdline', 'debug', 'image', 'ini', 'json/json-stub', 'json/json',
-            'ntlm', 'print', 'sam', 'ssl', 'stream', 'strlst', 'unwind/debug', 'winpr'],
+  'timezone': ['TimeZoneIanaAbbrevMap', 'TimeZoneIanaAliases', 'TimeZoneNameMapUtils', 'WindowsZones',
+               'timezone'],
+  'utils': ['asn1/asn1', 'atexit', 'cmdline', 'com', 'config-readers', 'debug', 'i18n', 'image', 'ini',
+            'json/json-stub', 'json/json', 'ntlm', 'print', 'sam', 'ssl', 'stream', 'strlst',
+            'unwind/debug', 'winpr'],
   'utils/collections': ['ArrayList', 'BitStream', 'BufferPool', 'CountdownEvent', 'HashTable',
                         'LinkedList', 'ListDictionary', 'MessagePipe', 'MessageQueue', 'Object',
                         'ObjectPool', 'PubSub', 'Queue', 'Stack', 'StreamPool'],
@@ -174,8 +178,9 @@ winpr_args = freerdp_args + [
   '-DWINPR_EXPORTS', '-DUSE_UNWIND', '-DWINPR_CRITICAL_SECTION_DISABLE_SPINCOUNT',
   '-DWINPR_HAVE_SERIAL_SUPPORT', '-DWITHOUT_WINPR_3x_DEPRECATED', '-DWITH_SMARTCARD_PCSC',
   '-DWITH_TIMEZONE_COMPILED', '-DWINPR_THREADPOOL_DEFAULT_MIN_COUNT=4',
-  '-DWINPR_THREADPOOL_DEFAULT_MAX_COUNT=16', '-DCLIPBOARD_FILE_MAX_RECURSION=512',
-  '-DSTREAMPOOL_SIZE_LIMIT=0x1000000', '-DWINPR_RESOURCE_ROOT="/usr/local/share/WinPR"',
+  '-DWINPR_THREADPOOL_DEFAULT_MAX_COUNT=16', '-DWINPR_THREAD_DEFAULT_STACK_SIZE=8388608',
+  '-DCLIPBOARD_FILE_MAX_RECURSION=512', '-DSTREAMPOOL_SIZE_LIMIT=0x1000000',
+  '-DWINPR_RESOURCE_ROOT="/usr/local/share/WinPR"',
 ]
 winpr_deps = [openssl_dep, threads_dep, dl_dep, zlib_dep, cc.find_library('log')]
 winpr_inc = [freerdp_inc, include_directories(freerdp_dir / 'winpr/libwinpr/utils')]
@@ -216,16 +221,17 @@ libfreerdp_files = {
   'cache': ['bitmap', 'brush', 'cache', 'glyph', 'nine_grid', 'offscreen', 'palette', 'persistent',
             'pointer'],
   'common': ['addin', 'assistance', 'settings', 'settings_getters', 'settings_str'],
-  'core': ['aad', 'activation', 'autodetect', 'capabilities', 'channels', 'childsession', 'client',
-           'codecs', 'connection', 'credssp_auth', 'display', 'errbase', 'errconnect', 'errinfo',
-           'fastpath', 'freerdp', 'gateway/arm', 'gateway/http', 'gateway/ncacn_http',
-           'gateway/rdg', 'gateway/rpc', 'gateway/rpc_bind', 'gateway/rpc_client',
-           'gateway/rpc_fault', 'gateway/rts', 'gateway/rts_signature', 'gateway/tsg',
-           'gateway/websocket', 'gateway/wst', 'gcc', 'graphics', 'heartbeat', 'info', 'input',
-           'license', 'listener', 'mcs', 'message', 'metrics', 'multitransport', 'nego', 'nla',
-           'orders', 'peer', 'proxy', 'rdp', 'rdstls', 'redirection', 'security', 'server',
-           'settings', 'smartcardlogon', 'state', 'streamdump', 'surface', 'tcp', 'timer',
-           'timezone', 'tpdu', 'tpkt', 'transport', 'update', 'utils', 'window'],
+  'core': ['aad', 'aad_cloud', 'activation', 'autodetect', 'capabilities', 'channels', 'childsession',
+           'client', 'codecs', 'connection', 'credssp_auth', 'display', 'errbase', 'errconnect',
+           'errinfo', 'fastpath', 'freerdp', 'gateway/arm', 'gateway/gateway', 'gateway/http',
+           'gateway/ncacn_http', 'gateway/rdg', 'gateway/rpc', 'gateway/rpc_bind',
+           'gateway/rpc_client', 'gateway/rpc_fault', 'gateway/rts', 'gateway/rts_signature',
+           'gateway/tsg', 'gateway/websocket', 'gateway/wst', 'gcc', 'graphics', 'heartbeat', 'info',
+           'input', 'license', 'listener', 'mcs', 'message', 'metrics', 'multitransport', 'nego',
+           'nla', 'orders', 'peer', 'plugin_services', 'proxy', 'rdp', 'rdstls', 'redirection',
+           'remote_shadow', 'security', 'server', 'settings', 'smartcardlogon', 'state',
+           'streamdump', 'surface', 'tcp', 'timer', 'timezone', 'tpdu', 'tpkt', 'transport', 'tsssp',
+           'update', 'utils', 'window'],
   'crypto': ['base64', 'ber', 'cert_common', 'certificate', 'certificate_data', 'certificate_store',
              'crypto', 'opensslcompat', 'per', 'privatekey', 'tls', 'x509_utils'],
   'emu/scard': ['FreeRDP.ico', 'smartcard_emulate', 'smartcard_virtual_gids'],
@@ -259,13 +265,14 @@ foreach name : ['audio', 'bitmap', 'bulk', 'clear', 'color', 'dsp', 'h264', 'int
   codec_sources += files(codec_dir / name + '.c')
 endforeach
 prim_sources = []
-foreach name : ['neon/prim_YCoCg_neon', 'neon/prim_YUV_neon', 'neon/prim_colors_neon',
-                'opencl/prim_YUV_opencl', 'prim_YCoCg', 'prim_YUV', 'prim_add', 'prim_alphaComp',
-                'prim_andor', 'prim_colors', 'prim_copy', 'prim_set', 'prim_shift', 'prim_sign',
-                'primitives']
+foreach name : ['neon/prim_YCoCg_neon', 'neon/prim_YUV_neon', 'neon/prim_add_neon',
+                'neon/prim_colors_neon', 'neon/prim_shift_neon', 'opencl/prim_YUV_opencl',
+                'prim_YCoCg', 'prim_YUV', 'prim_add', 'prim_alphaComp', 'prim_andor', 'prim_colors',
+                'prim_copy', 'prim_set', 'prim_shift', 'prim_sign', 'primitives']
   prim_sources += files(prim_dir / name + '.c')
 endforeach
 codec_kernels = {
+  '-msse2': files(codec_dir / 'sse/planar_sse2.c'),
   '-msse3': files(codec_dir / 'sse/nsc_sse2.c', codec_dir / 'sse/rfx_sse2.c'),
 }
 prim_kernels = {
@@ -274,7 +281,7 @@ prim_kernels = {
                   prim_dir / 'sse/prim_set_sse2.c', prim_dir / 'sse/prim_shift_sse3.c'),
   '-mssse3': files(prim_dir / 'sse/prim_YCoCg_ssse3.c', prim_dir / 'sse/prim_sign_ssse3.c'),
   '-msse4.1': files(prim_dir / 'sse/prim_YUV_sse4.1.c', prim_dir / 'sse/prim_copy_sse4_1.c'),
-  '-mavx2': files(prim_dir / 'sse/prim_copy_avx2.c'),
+  '-mavx2': files(prim_dir / 'sse/prim_copy_avx2.c', prim_dir / 'sse/prim_YUV_avx2.c'),
 }
 
 libfreerdp_deps = [winpr_dep, openssl_dep, zlib_dep, threads_dep, dl_dep, m_dep]
@@ -355,7 +362,7 @@ tables_c = custom_target('freerdp_tables_c',
 client_sources = files(freerdp_dir / 'channels/client/addin.c',
                        freerdp_dir / 'channels/client/generic_dynvc.c')
 foreach name : ['aad_helper', 'client', 'client_cliprdr_file', 'cmdline', 'file', 'geometry',
-                'oauth2', 'smartcard_cli']
+                'oauth2', 'rail_ipc', 'smartcard_cli']
   client_sources += files(freerdp_dir / 'client/common' / name + '.c')
 endforeach
 freerdp_client_lib = static_library('freerdp_client', client_sources, tables_c, freerdp_headers,
