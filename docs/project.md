@@ -59,7 +59,7 @@ FreeRDP shim 在连接后 3 秒内通道仍未打开时上报 `UNAVAILABLE/NOT_O
 
 - `backends/modules/freerdp/cpp/freerdp_session.c` 是 FreeRDP 客户端的 shim：协商 `MultiTouchInput`、关闭 `MultiTouchGestures`、接管 RDPEI 客户端上下文、安装挂起/恢复处理器并驱动触摸通道。
 - 弱网连接健壮性：`applySettings()` 将 FreeRDP 的 `TcpAckTimeout`（socket 的 `TCP_USER_TIMEOUT` 与连接激活等待）由默认 9 秒调整为 30 秒，keep-alive 调整为 15 秒空闲、5 秒间隔、3 次重试，避免约 9–11 秒的短暂丢包或切网直接以 `The connection transport layer failed.` 断开；初连或会话中的传输层失败/激活超时由 `reconnectSession()` 按退避自动重试（最多 5 次，总窗口约 45 秒，单次拨号超时 10 秒，复用 FreeRDP `freerdp_reconnect` 保留会话与帧缓冲），重连期间丢弃旧输入与旧触点、不重放旧触摸，成功后释放仍按下的按键与鼠标按钮并重新上报连接；认证失败、证书拒绝、协议错误和用户取消不重试，重试耗尽后才进入原有的断开弹窗流程。
-- 无密码 Windows 连接：凭据弹窗在需要用户名时要求用户名非空并允许密码留空；Rust JNI 只把 null 视为取消，空字符串作为真实空密码传给后端；FreeRDP shim 保存并复用本次会话已回答的凭据（包括空密码），取消后忽略迟到回答；`patches/freerdp/0003-core-nla-accept-explicit-empty-password.patch` 让 FreeRDP 区分未提供密码与显式空密码，并把 NLA 挑战阶段登录失败映射为登录失败，避免误报传输层失败并触发 5 次重连。
+- 无密码 Windows 连接：凭据弹窗在需要用户名时要求用户名非空并允许密码留空；Rust JNI 只把 null 视为取消，空字符串作为真实空密码传给后端；FreeRDP shim 保存并复用本次会话已回答的凭据（包括空密码），取消后忽略迟到回答；`patches/freerdp/0003-core-nla-accept-explicit-empty-password.patch` 让 FreeRDP 区分未提供密码与显式空密码，并把 NLA 挑战阶段登录失败映射为登录失败，避免误报传输层失败并触发 5 次重连。凭据弹窗勾选“记住密码”后，空密码同样使用 Android Keystore 加密保存（非空密文用于区分未保存密码），下次连接直接读取已保存空密码并认证，不再弹出凭据框；连接编辑器清除凭据、设置中清除密码以及导出导入均区分“未保存密码”和“已保存空密码”。
 - `h264_vento.c` 通过 `vento/video.h` 把 H.264 画面交给平台解码器。
 - `rdpsnd_vento.c` 通过 `vento/audio.h` 播放远端音频。
 - `backends/modules/freerdp/catalog.rs` 定义连接选项：NLA、旧版 TLS、分辨率模式与等比/固定分辨率、显示缩放、方向、显示器、图形模式、视觉效果、声音、压缩与只读；Android 端通过 `OptionText` 提供中文/英文选项文案。

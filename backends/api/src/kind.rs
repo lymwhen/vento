@@ -44,10 +44,8 @@ pub struct Connect<'a> {
     /// a domain given this way overrides `domain`.
     pub user: &'a str,
     pub domain: &'a str,
-    /// `None` prompts. Callers pass `None` rather than an empty password,
-    /// since an empty string looks like a stored secret and fails the
-    /// connection instead of prompting for the real one (first seen with
-    /// RealVNC).
+    /// `None` prompts. `Some("")` is a saved empty password for an account
+    /// without one; `None` is for no saved password, not an empty one.
     pub password: Option<&'a str>,
     pub options: &'a Options,
     pub mailbox: Arc<Mailbox>,

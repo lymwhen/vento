@@ -133,11 +133,17 @@ final class Transfer {
             o.put("backend", c.backendId());
             o.put("address", c.address());
             o.put("user", c.userName());
-            // Absent rather than empty when left out, so an import does not
-            // read it as "this connection has no password" and keeps any
-            // password already stored under the same id (see connection()).
-            if (passwords) {
-                o.put("password", c.password());
+            // Absent when left out or when nothing is saved, so an import does
+            // not read it as a password change and keeps any password already
+            // stored under the same id (see connection()). A saved empty
+            // password is written as "" plus passwordSaved: version 1 files
+            // wrote "" for no password, so an unflagged "" must stay "none".
+            final String password = passwords ? c.savedPassword() : null;
+            if (password != null) {
+                o.put("password", password);
+                if (password.isEmpty()) {
+                    o.put("passwordSaved", true);
+                }
             }
             o.put("options", new JSONObject(c.options()));
             o.put("pinned", c.pinned());
@@ -333,10 +339,18 @@ final class Transfer {
                 AppSettings.migrateConnectionOptions(
                         options(ctx, o.optJSONObject("options"), backendId)),
                 o.optBoolean("pinned", false));
-        // A file exported without passwords says nothing about them, so the
-        // record keeps whatever was stored under its id, which is nothing
-        // unless the connection already existed.
-        return o.has("password") ? record.withPassword(password) : record;
+        // A file exported without passwords, or a connection with none saved,
+        // says nothing about them, so the record keeps whatever was stored
+        // under its id, which is nothing unless the connection already existed.
+        if (!o.has("password")) {
+            return record;
+        }
+        if (password.isEmpty() && !o.optBoolean("passwordSaved", false)) {
+            // Version 1 exports wrote "" for a connection with no saved
+            // password; that must not become a saved empty password.
+            return record.withoutPassword();
+        }
+        return record.withPassword(password);
     }
 
     /** The connection's own options, limited to the ones this backend defines. */

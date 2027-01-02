@@ -544,10 +544,12 @@ public final class SessionActivity extends Activity
         // this activity.
         final Map<String, String> options = connection != null
                 ? Options.forConnection(this, connection) : optionsFromIntent();
+        final String intentPassword = getIntent().getStringExtra("password");
         final Backend backend = Backends.create(getApplicationContext(), backendId(), address,
                 connection != null ? connection.userName() : getIntent().getStringExtra("user"),
-                connection != null ? connection.password()
-                        : getIntent().getStringExtra("password"),
+                connection != null ? connection.savedPassword()
+                        : (intentPassword == null || intentPassword.isEmpty()
+                                ? null : intentPassword),
                 options);
         return Session.open(this, sessionKey(address),
                 connection != null && !connection.name().isEmpty() ? connection.name() : address,
@@ -1106,7 +1108,7 @@ public final class SessionActivity extends Activity
 
     /**
      * Save credentials entered at a prompt with "remember" ticked, only once the
-     * far end has accepted them.
+     * far end has accepted them. An empty password is saved like any other.
      */
     @Override
     public void connected() {

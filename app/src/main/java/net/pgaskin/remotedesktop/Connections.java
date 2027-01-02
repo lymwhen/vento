@@ -187,7 +187,7 @@ public final class Connections {
         for (int i = 0; i < list.size(); i++) {
             final Connection c = list.get(i);
             if (!c.sealedPassword().isEmpty()) {
-                list.set(i, c.withPassword(""));
+                list.set(i, c.withoutPassword());
                 cleared++;
             }
         }

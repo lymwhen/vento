@@ -365,9 +365,14 @@ fn create<'local>(
     let mailbox = Mailbox::new(Some(Box::new(move || wake.wake())));
     let _ = outlet.mailbox.set(Arc::downgrade(&mailbox));
 
-    // Empty is not a password: something that looks like a stored secret
-    // and is not one fails the connection instead of asking for the real one.
-    let password = string(env, &password)?;
+    // A null string is no saved password, so the backend asks. An empty
+    // string is a saved empty password, which a Windows account without a
+    // password needs; `string()` would fold it into None.
+    let password = if password.is_null() {
+        None
+    } else {
+        Some(password.try_to_string(env)?)
+    };
     let client_name = string(env, &client_name)?.unwrap_or_else(|| "Android".into());
     let files = PathBuf::from(string(env, &files_dir)?.unwrap_or_default());
     let dirs = Dirs {

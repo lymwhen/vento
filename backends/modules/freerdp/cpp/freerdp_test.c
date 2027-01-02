@@ -166,6 +166,25 @@ static void testNoProxy(void) {
     freeTestSession(s);
 }
 
+/* A saved empty password reaches FreeRDP as a non-null empty string, not as
+   no password. */
+static void testEmptySavedPassword(void) {
+    Session *s = testSession();
+    s->password = strdup("");
+    rdpSettings *settings = freerdp_settings_new(0);
+    CHECK(settings != NULL);
+    if (settings) {
+        applySettings(s, settings);
+        const char *password = freerdp_settings_get_string(settings, FreeRDP_Password);
+        CHECK(password != NULL);
+        CHECK(password && strcmp(password, "") == 0);
+        freerdp_settings_free(settings);
+    }
+    free(s->password);
+    s->password = NULL;
+    freeTestSession(s);
+}
+
 /* ---- the keysyms -------------------------------------------------------- */
 
 static void key(UINT32 keysym, UINT16 code, int shift, WCHAR unicode) {
@@ -716,6 +735,19 @@ static void testCredentials(void) {
     free(u);
     free(p);
     free(d);
+
+    /* A saved empty password is not missing credentials: no prompt. */
+    u = strdup("myuser");
+    p = strdup("");
+    d = strdup("");
+    CHECK(onAuthenticate(&credInstance, &u, &p, &d, AUTH_NLA));
+    CHECK(credAsked == 1);
+    CHECK(u && strcmp(u, "myuser") == 0);
+    CHECK(p && strcmp(p, "") == 0);
+    CHECK(d && strcmp(d, "") == 0);
+    free(u);
+    free(p);
+    free(d);
     freeTestSession(s);
 
     s = testSession();
@@ -744,6 +776,7 @@ static void testCredentials(void) {
 int main(void) {
     testAddress();
     testNoProxy();
+    testEmptySavedPassword();
     testKeysyms();
     testKeysSent();
     testRing();

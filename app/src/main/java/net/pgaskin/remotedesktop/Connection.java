@@ -28,7 +28,8 @@ import java.util.UUID;
  *                 than about connecting, but stored here like the name, since
  *                 it is a per-connection choice of the user's.
  * @param sealedPassword the password as stored: encrypted under a keystore
- *                 key, or empty for none. See {@link Secrets}, which also
+ *                 key, or empty for none; a saved empty password has a
+ *                 non-empty ciphertext. See {@link Secrets}, which also
  *                 covers what happens on restoring a backup. Kept sealed
  *                 because this record is read whenever the list is, and only a
  *                 few callers need the plain text; a record holding it would
@@ -54,21 +55,40 @@ public record Connection(String id, String name, String backendId, String addres
 
     /**
      * The password in the clear, decrypted on each call. Empty if none is
-     * stored or it cannot be decrypted; see {@link Secrets}.
+     * stored, an empty password is saved, or it cannot be decrypted; see
+     * {@link Secrets}. Use {@link #savedPassword()} to tell them apart.
      */
     public String password() {
         return Secrets.reveal(sealedPassword);
     }
 
     /**
-     * The same connection with a new password, encrypted. A password that cannot
-     * be encrypted is not stored at all rather than stored in the clear, so this
-     * can return a record with no password.
+     * The saved password in the clear, decrypted on each call, or null if none
+     * is saved or it cannot be decrypted. Empty means an empty password is
+     * saved, which is a real saved credential for an account without one.
+     */
+    public String savedPassword() {
+        return Secrets.revealOrNull(sealedPassword);
+    }
+
+    /**
+     * The same connection with a new password, encrypted. A null password
+     * clears the saved one; an empty string saves an empty password. A
+     * password that cannot be encrypted is not stored at all rather than
+     * stored in the clear, so this can return a record with no password.
      */
     public Connection withPassword(String plaintext) {
+        if (plaintext == null) {
+            return withoutPassword();
+        }
         final String sealed = Secrets.protect(plaintext);
         return new Connection(id, name, backendId, address, userName,
                 sealed == null ? "" : sealed, options, pinned);
+    }
+
+    /** The same connection with no saved password. */
+    public Connection withoutPassword() {
+        return new Connection(id, name, backendId, address, userName, "", options, pinned);
     }
 
     /** The title shown in lists: the name if there is one, else the address. */
@@ -90,7 +110,8 @@ public record Connection(String id, String name, String backendId, String addres
     /**
      * Sets both credentials at once: from a prompt's answer, or cleared by the
      * editor. Together because they belong together: a user name kept without
-     * its password makes the next prompt offer the wrong name.
+     * its password makes the next prompt offer the wrong name. A null password
+     * clears the saved password; an empty string saves an empty one.
      */
     public Connection withCredentials(String newUserName, String plaintext) {
         return withUserName(newUserName).withPassword(plaintext);

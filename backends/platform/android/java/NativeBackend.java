@@ -100,7 +100,7 @@ public final class NativeBackend implements Backend {
          * could not even start; everything after this arrives on {@code events}.
          *
          * @param tag        what the library logs under
-         * @param password   null to be asked; empty is not a password
+         * @param password   null to be asked; empty is a saved empty password
          * @param options    key, value, key, value, with the catalog's defaults
          *                   filled in
          * @param screenWidth the window a session gets on this phone, or zero:
@@ -308,11 +308,10 @@ public final class NativeBackend implements Backend {
         this.hooks = hooks == null ? Hooks.NONE : hooks;
         this.address = address;
         this.userName = userName == null ? "" : userName;
-        // Empty is not a stored password, as in the RealVNC backend: something
-        // that looks like a stored secret and is not one fails the connection
-        // instead of asking for the real one. A blank password can still be
-        // submitted at the prompt.
-        this.password = password == null || password.isEmpty() ? null : password;
+        // Null is no saved password, so the far end asks for one. An empty
+        // string is a saved empty password, which a Windows account without a
+        // password needs; a blank password can also be submitted at the prompt.
+        this.password = password;
         this.options = new ConcurrentHashMap<>();
         for (var option : catalog) {
             options.put(option.key(), option.defaultValue());

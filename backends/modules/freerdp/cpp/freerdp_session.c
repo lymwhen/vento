@@ -1481,10 +1481,11 @@ static BOOL onAuthenticate(freerdp *instance, char **username, char **password, 
     /* The library only calls this when something is missing: the TLS and RDP
        paths skip it when a user name and a password are both set, and NLA
        calls it only for an empty user name or no password. Arriving here with
-       both means one of the other reasons, and the saved credentials are the
-       answer; the prompt is for when there are none. Forwarding it to the
-       user would show a dialog for a saved password. */
-    if (*username && **username && *password && **password) {
+       a user name and a password pointer (empty included) means one of the
+       other reasons, and the saved credentials are the answer; the prompt is
+       for when there are none. Forwarding it to the user would show a dialog
+       for a saved password. */
+    if (*username && **username && *password) {
         return TRUE;
     }
     pthread_mutex_lock(&s->lock);
@@ -3060,6 +3061,14 @@ vento_session *vento_freerdp_create(const vento_freerdp_config *cfg, const vento
     s->user = dupOrNull(cfg->user_name);
     s->domain = dupOrNull(cfg->domain);
     s->password = dupOrNull(cfg->password);
+    /* A saved password (an empty one included) is already answered: reuse it
+       if the library asks again for a redirect or reconnect. */
+    if (s->password && s->user && *s->user) {
+        s->credUser = dupOrNull(s->user);
+        s->credDomain = dupOrNull(s->domain ? s->domain : "");
+        s->credPass = dupOrNull(s->password);
+        s->credHave = s->credUser && s->credDomain && s->credPass;
+    }
     s->nla = dupOrNull(cfg->nla);
     s->legacyTls = cfg->legacy_tls;
     s->graphics = dupOrNull(cfg->graphics);

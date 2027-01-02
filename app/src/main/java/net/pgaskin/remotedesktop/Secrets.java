@@ -61,10 +61,12 @@ final class Secrets {
 
     /**
      * @return the stored form of {@code plaintext}, or null if it cannot be
-     * encrypted, in which case the caller stores nothing
+     * encrypted, in which case the caller stores nothing. An empty password is
+     * encrypted too: a saved empty password must be distinguishable from no
+     * saved password.
      */
     static String protect(String plaintext) {
-        if (plaintext == null || plaintext.isEmpty()) {
+        if (plaintext == null) {
             return "";
         }
         try {
@@ -77,12 +79,13 @@ final class Secrets {
     }
 
     /**
-     * The inverse of {@link #protect}. Returns "" for anything this device
-     * cannot decrypt, the same as "nothing was saved" (see the class comment).
+     * The inverse of {@link #protect}, or null if nothing usable is stored:
+     * absent, malformed, or not decryptable on this device. An empty string is
+     * a saved empty password, which is not the same as no password.
      */
-    static String reveal(String stored) {
+    static String revealOrNull(String stored) {
         if (stored == null || stored.isEmpty()) {
-            return "";
+            return null;
         }
         if (!stored.startsWith(PREFIX)) {
             // Written before passwords were encrypted. Used as is, and stored
@@ -92,7 +95,7 @@ final class Secrets {
         try {
             final byte[] blob = Base64.decode(stored.substring(PREFIX.length()), Base64.NO_WRAP);
             if (blob.length <= IV_BYTES) {
-                return "";
+                return null;
             }
             return new String(open(blob, ALIAS), StandardCharsets.UTF_8);
         } catch (Exception e) {
@@ -101,8 +104,17 @@ final class Secrets {
             // the server ask.
             Log.i(TAG, "no usable key for the saved password (" + e.getClass().getSimpleName()
                     + "); it will be asked for");
-            return "";
+            return null;
         }
+    }
+
+    /**
+     * The inverse of {@link #protect}. Returns "" for anything this device
+     * cannot decrypt, the same as "nothing was saved" (see the class comment).
+     */
+    static String reveal(String stored) {
+        final String plaintext = revealOrNull(stored);
+        return plaintext == null ? "" : plaintext;
     }
 
     /** A twelve-byte IV and then the ciphertext, under {@code alias}'s key. */

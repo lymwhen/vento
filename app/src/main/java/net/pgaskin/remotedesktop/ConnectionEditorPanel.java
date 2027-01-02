@@ -147,7 +147,14 @@ final class ConnectionEditorPanel {
         panel.id = state.getString("id", panel.id);
         panel.existing = state.getBoolean("existing", false);
         replace(panel.record, fromJson(state.getString("record", "{}")));
-        panel.record.put(PASSWORD, Secrets.reveal(panel.record.get(PASSWORD)));
+        if (panel.record.containsKey(PASSWORD)) {
+            final String password = Secrets.revealOrNull(panel.record.get(PASSWORD));
+            if (password == null) {
+                panel.record.remove(PASSWORD);
+            } else {
+                panel.record.put(PASSWORD, password);
+            }
+        }
         replace(panel.chosen, fromJson(state.getString("chosen", "{}")));
         replace(panel.openedRecord, fromJson(state.getString("openedRecord", "{}")));
         replace(panel.openedChosen, fromJson(state.getString("openedChosen", "{}")));
@@ -169,8 +176,14 @@ final class ConnectionEditorPanel {
         // the task, and a rotation is no reason to keep a password there in the
         // clear.
         final Map<String, String> saved = new LinkedHashMap<>(record);
-        final String sealed = Secrets.protect(saved.get(PASSWORD));
-        saved.put(PASSWORD, sealed == null ? "" : sealed);
+        if (saved.containsKey(PASSWORD)) {
+            final String sealed = Secrets.protect(saved.get(PASSWORD));
+            if (sealed == null) {
+                saved.remove(PASSWORD);
+            } else {
+                saved.put(PASSWORD, sealed);
+            }
+        }
         b.putString("record", new JSONObject(saved).toString());
         b.putString("chosen", new JSONObject(chosen).toString());
         b.putString("openedRecord", new JSONObject(openedRecord).toString());
@@ -250,7 +263,10 @@ final class ConnectionEditorPanel {
                     : conn.name());
             record.put(ADDRESS, conn.address());
             record.put(USER, conn.userName());
-            record.put(PASSWORD, copying ? "" : conn.password());
+            final String savedPassword = copying ? null : conn.savedPassword();
+            if (savedPassword != null) {
+                record.put(PASSWORD, savedPassword);
+            }
             record.put(BACKEND, conn.backendId());
             chosen.putAll(AppSettings.migrateConnectionOptions(conn.options()));
         } else {
@@ -393,7 +409,7 @@ final class ConnectionEditorPanel {
 
     /** Whether there is anything to clear, which enables the button. */
     private boolean hasCredentials() {
-        return !value(USER).isEmpty() || !value(PASSWORD).isEmpty();
+        return !value(USER).isEmpty() || record.containsKey(PASSWORD);
     }
 
     private void applyCredentials() {
@@ -433,14 +449,14 @@ final class ConnectionEditorPanel {
                 .setPositiveButton(R.string.editor_credentials_confirm, (d, w) -> {
                     final Connection stored = Connections.byId(activity, id);
                     if (stored != null) {
-                        Connections.save(activity, stored.withCredentials("", ""));
+                        Connections.save(activity, stored.withCredentials("", null));
                     }
                     // Both maps, so a form with no other changes still closes
                     // without asking.
                     record.put(USER, "");
-                    record.put(PASSWORD, "");
+                    record.remove(PASSWORD);
                     openedRecord.put(USER, "");
-                    openedRecord.put(PASSWORD, "");
+                    openedRecord.remove(PASSWORD);
                     applyCredentials();
                 })
                 .show());
@@ -762,9 +778,12 @@ final class ConnectionEditorPanel {
         // The form does not hold the pin, so it is read from the stored record:
         // a record written from these fields alone would unpin the connection.
         final Connection prior = Connections.byId(activity, id);
-        Connections.save(activity, new Connection(id, value(NAME), backendId, value(ADDRESS),
-                value(USER), "", options, prior != null && prior.pinned())
-                .withPassword(value(PASSWORD)));
+        Connection saved = new Connection(id, value(NAME), backendId, value(ADDRESS),
+                value(USER), "", options, prior != null && prior.pinned());
+        if (record.containsKey(PASSWORD)) {
+            saved = saved.withPassword(value(PASSWORD));
+        }
+        Connections.save(activity, saved);
         existing = true;
         applyIdentity();
         replace(openedRecord, record);
