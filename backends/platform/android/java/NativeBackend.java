@@ -116,8 +116,10 @@ public final class NativeBackend implements Backend {
 
         /**
          * The answer to {@link #onCredentialsNeeded}: what was typed, with a
-         * null password for a cancel, which ends the session. An empty user
-         * name is the session's own; an RDP one is split into a domain there.
+         * null password for a cancel, which ends the session. An empty password
+         * is submitted as an empty password, which a Windows account without
+         * one needs; an empty user name is the session's own, and an RDP one is
+         * split into a domain there.
          */
         void answerCredentials(long handle, String userName, String password);
 
@@ -306,9 +308,10 @@ public final class NativeBackend implements Backend {
         this.hooks = hooks == null ? Hooks.NONE : hooks;
         this.address = address;
         this.userName = userName == null ? "" : userName;
-        // Empty is not a password, as in the RealVNC backend: something that
-        // looks like a stored secret and is not one fails the connection
-        // instead of asking for the real one.
+        // Empty is not a stored password, as in the RealVNC backend: something
+        // that looks like a stored secret and is not one fails the connection
+        // instead of asking for the real one. A blank password can still be
+        // submitted at the prompt.
         this.password = password == null || password.isEmpty() ? null : password;
         this.options = new ConcurrentHashMap<>();
         for (var option : catalog) {

@@ -117,12 +117,13 @@ final class PromptDialogs implements Prompt.Handler {
         }
         // Only the fields the scheme has: VncAuth has no user name, so it gets
         // no box for one.
-        final EditText user = field(form, R.string.prompt_username,
+        final TextInputLayout userBox = field(form, R.string.prompt_username,
                 InputType.TYPE_CLASS_TEXT, prompt.needsUserName);
+        final EditText user = userBox.getEditText();
         user.setText(prompt.userName);
         final EditText pass = field(form, R.string.prompt_password,
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                prompt.needsPassword);
+                prompt.needsPassword).getEditText();
         if (prompt.catchphrase != null && !prompt.catchphrase.isEmpty()) {
             final TextView id = new TextView(dialogCtx);
             id.setText(activity.getString(R.string.prompt_catchphrase, prompt.catchphrase));
@@ -138,19 +139,27 @@ final class PromptDialogs implements Prompt.Handler {
         }
 
         statusView = line;
-        show(Dialogs.builder(activity)
+        final AlertDialog dialog = show(Dialogs.builder(activity)
                 .setTitle(prompt.address != null && !prompt.address.isEmpty()
                         ? prompt.address : activity.getString(R.string.prompt_credentials_title))
                 .setView(form)
-                .setPositiveButton(R.string.prompt_connect, (d, w) -> {
-                    final String u = prompt.needsUserName ? user.getText().toString() : null;
-                    final String p = prompt.needsPassword ? pass.getText().toString() : null;
-                    if (remember.isChecked()) {
-                        host.rememberCredentials(u, p);
-                    }
-                    prompt.answer(u, p);
-                })
+                .setPositiveButton(R.string.prompt_connect, null)
                 .setNegativeButton(android.R.string.cancel, (d, w) -> decline(prompt)), prompt);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            final String u = prompt.needsUserName ? user.getText().toString() : null;
+            final String p = prompt.needsPassword ? pass.getText().toString() : "";
+            if (prompt.needsUserName && (u == null || u.trim().isEmpty())) {
+                userBox.setError(activity.getString(R.string.prompt_username_required));
+                user.requestFocus();
+                return;
+            }
+            userBox.setError(null);
+            if (remember.isChecked()) {
+                host.rememberCredentials(u, p);
+            }
+            prompt.answer(u, p);
+            dialog.dismiss();
+        });
     }
 
     @Override
@@ -214,12 +223,12 @@ final class PromptDialogs implements Prompt.Handler {
     }
 
     /**
-     * A text field, using the option row's layout like every other form in this
-     * app, so a password is entered the same way as an address. Built whether
-     * or not it is wanted, so the caller always has a field to reference; an
-     * unwanted one is not added to the form.
+     * The layout around a text field, using the option row's layout like every
+     * other form in this app, so a password is entered the same way as an
+     * address. Built whether or not it is wanted, so the caller always has a
+     * field to reference; an unwanted one is not added to the form.
      */
-    private EditText field(LinearLayout form, int hint, int inputType, boolean wanted) {
+    private TextInputLayout field(LinearLayout form, int hint, int inputType, boolean wanted) {
         final TextInputLayout box = (TextInputLayout) LayoutInflater.from(form.getContext())
                 .inflate(R.layout.item_option_text, form, false);
         box.setHint(hint);
@@ -230,14 +239,14 @@ final class PromptDialogs implements Prompt.Handler {
                     Dialogs.dp(activity, 8);
             form.addView(box);
         }
-        return text;
+        return box;
     }
 
     /**
      * A dismissed dialog still has to answer the prompt, since the session
      * waits for it, so cancelling counts as declining.
      */
-    private void show(AlertDialog.Builder builder, Prompt prompt) {
+    private AlertDialog show(AlertDialog.Builder builder, Prompt prompt) {
         final AlertDialog dialog = builder.create();
         dialog.setOnCancelListener((DialogInterface d) -> decline(prompt));
         // Dismissed rather than cancelled, so that nothing declines it.
@@ -249,6 +258,7 @@ final class PromptDialogs implements Prompt.Handler {
             }
         });
         dialog.show();
+        return dialog;
     }
 
     /** Declines the prompt, and tells the host the user declined it. */

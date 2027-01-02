@@ -179,8 +179,11 @@ struct Session {
     _Atomic UINT32 dispMonitors;
     _Atomic uint64_t dispArea;
 
-    /* the credential prompt, answered through the session */
+    /* the credential prompt, answered through the session; credHave stays set
+       after an answer so a reconnect or redirect reuses it (including an empty
+       password) instead of showing the prompt again */
     int credAnswered;
+    int credHave;
     char *credUser, *credDomain, *credPass;
 
     /* the certificate prompt, answered the same way */
@@ -1484,8 +1487,31 @@ static BOOL onAuthenticate(freerdp *instance, char **username, char **password, 
     if (*username && **username && *password && **password) {
         return TRUE;
     }
-    LOGI("credentials needed, reason %d", (int) reason);
     pthread_mutex_lock(&s->lock);
+    if (s->quit) {
+        pthread_mutex_unlock(&s->lock);
+        return FALSE;
+    }
+    if (s->credHave) {
+        char *u = strdup(s->credUser ? s->credUser : "");
+        char *p = strdup(s->credPass ? s->credPass : "");
+        char *d = strdup(s->credDomain ? s->credDomain : "");
+        pthread_mutex_unlock(&s->lock);
+        if (!u || !p || !d) {
+            free(u);
+            free(p);
+            free(d);
+            return FALSE;
+        }
+        free(*username);
+        free(*password);
+        free(*domain);
+        *username = u;
+        *password = p;
+        *domain = d;
+        LOGI("reusing credentials answered in this session");
+        return TRUE;
+    }
     s->credAnswered = 0;
     free(s->credUser);
     free(s->credDomain);
@@ -1493,23 +1519,31 @@ static BOOL onAuthenticate(freerdp *instance, char **username, char **password, 
     s->credUser = s->credDomain = s->credPass = NULL;
     pthread_mutex_unlock(&s->lock);
 
+    LOGI("credentials needed, reason %d", (int) reason);
     s->cb.credentials_needed(s->cb.user, true);
 
     pthread_mutex_lock(&s->lock);
     while (!s->credAnswered && !s->quit) {
         pthread_cond_wait(&s->cond, &s->lock);
     }
-    const int ok = s->credPass != NULL;
-    if (ok) {
-        free(*username);
-        free(*password);
-        free(*domain);
-        *username = strdup(s->credUser ? s->credUser : "");
-        *password = strdup(s->credPass);
-        *domain = strdup(s->credDomain ? s->credDomain : "");
-    }
+    const int ok = !s->quit && s->credPass != NULL;
+    char *u = ok ? strdup(s->credUser ? s->credUser : "") : NULL;
+    char *p = ok ? strdup(s->credPass) : NULL;
+    char *d = ok ? strdup(s->credDomain ? s->credDomain : "") : NULL;
     pthread_mutex_unlock(&s->lock);
-    return ok ? TRUE : FALSE;
+    if (!ok || !u || !p || !d) {
+        free(u);
+        free(p);
+        free(d);
+        return FALSE;
+    }
+    free(*username);
+    free(*password);
+    free(*domain);
+    *username = u;
+    *password = p;
+    *domain = d;
+    return TRUE;
 }
 
 /* The same wait, for the certificate. No CA vouches for an RDP server's
@@ -3100,10 +3134,17 @@ vento_session *vento_freerdp_create(const vento_freerdp_config *cfg, const vento
 static void op_answer_credentials(vento_session *base, const char *user, const char *domain,
                                   const char *password) {
     Session *s = sessionOfBase(base);
-    char *u = dupOrNull(user);
-    char *d = dupOrNull(domain);
-    char *p = dupOrNull(password);
+    char *u = dupOrNull(user ? user : "");
+    char *d = dupOrNull(domain ? domain : "");
+    char *p = password ? dupOrNull(password) : NULL;
     pthread_mutex_lock(&s->lock);
+    if (s->quit) {
+        pthread_mutex_unlock(&s->lock);
+        free(u);
+        free(d);
+        free(p);
+        return;
+    }
     free(s->credUser);
     free(s->credDomain);
     free(s->credPass);
@@ -3111,11 +3152,13 @@ static void op_answer_credentials(vento_session *base, const char *user, const c
     s->credDomain = d;
     s->credPass = p;
     s->credAnswered = 1;
+    s->credHave = p != NULL;
     if (!p) {
         s->quit = 1;
     }
     pthread_cond_broadcast(&s->cond);
     pthread_mutex_unlock(&s->lock);
+    LOGI("credentials answered (%s)", !p ? "cancelled" : (*p ? "password provided" : "empty password"));
     SetEvent(s->wake);
 }
 

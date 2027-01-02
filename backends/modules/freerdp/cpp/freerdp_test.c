@@ -85,6 +85,9 @@ static void freeTestSession(Session *s) {
     for (int i = s->tail; i != s->head; i = (i + 1) % CMD_RING) {
         free(s->ring[i].text);
     }
+    free(s->credUser);
+    free(s->credDomain);
+    free(s->credPass);
     CloseHandle(s->wake);
     pthread_mutex_destroy(&s->lock);
     pthread_mutex_destroy(&s->rdpeiLock);
@@ -656,6 +659,88 @@ static void testReconnectPolicy(void) {
     freeTestSession(s);
 }
 
+/* ---- credentials ------------------------------------------------------- */
+
+static ShimContext credShim;
+static freerdp credInstance;
+static Session *credSession;
+static int credAsked;
+
+static void answerEmptyCredentials(void *user, bool needs_user) {
+    (void) user;
+    (void) needs_user;
+    credAsked++;
+    op_answer_credentials(&credSession->base, "myuser", "", "");
+}
+
+static void answerCancelCredentials(void *user, bool needs_user) {
+    (void) user;
+    (void) needs_user;
+    credAsked++;
+    op_answer_credentials(&credSession->base, "", "", NULL);
+}
+
+static void testCredentials(void) {
+    Session *s = testSession();
+    credSession = s;
+    credAsked = 0;
+    memset(&credShim, 0, sizeof credShim);
+    credShim.session = s;
+    memset(&credInstance, 0, sizeof credInstance);
+    credInstance.context = (rdpContext *) &credShim;
+    s->cb.user = s;
+    s->cb.credentials_needed = answerEmptyCredentials;
+
+    char *u = strdup("");
+    char *p = NULL;
+    char *d = strdup("");
+    CHECK(onAuthenticate(&credInstance, &u, &p, &d, AUTH_NLA));
+    CHECK(credAsked == 1);
+    CHECK(s->credHave == 1);
+    CHECK(s->quit == 0);
+    CHECK(u && strcmp(u, "myuser") == 0);
+    CHECK(p && strcmp(p, "") == 0);
+    CHECK(d && strcmp(d, "") == 0);
+    free(u);
+    free(p);
+    free(d);
+
+    u = strdup("");
+    p = NULL;
+    d = strdup("");
+    CHECK(onAuthenticate(&credInstance, &u, &p, &d, AUTH_NLA));
+    CHECK(credAsked == 1);
+    CHECK(u && strcmp(u, "myuser") == 0);
+    CHECK(p && strcmp(p, "") == 0);
+    CHECK(d && strcmp(d, "") == 0);
+    free(u);
+    free(p);
+    free(d);
+    freeTestSession(s);
+
+    s = testSession();
+    credSession = s;
+    credAsked = 0;
+    memset(&credShim, 0, sizeof credShim);
+    credShim.session = s;
+    s->cb.user = s;
+    s->cb.credentials_needed = answerCancelCredentials;
+    u = strdup("");
+    p = NULL;
+    d = strdup("");
+    CHECK(!onAuthenticate(&credInstance, &u, &p, &d, AUTH_NLA));
+    CHECK(credAsked == 1);
+    CHECK(s->quit == 1);
+    CHECK(s->credHave == 0);
+    free(u);
+    free(p);
+    free(d);
+    op_answer_credentials(&s->base, "late", "", "pw");
+    CHECK(s->credHave == 0);
+    CHECK(s->credPass == NULL);
+    freeTestSession(s);
+}
+
 int main(void) {
     testAddress();
     testNoProxy();
@@ -669,6 +754,7 @@ int main(void) {
     testH264();
     testSoundSwitch();
     testReconnectPolicy();
+    testCredentials();
     if (failures) {
         fprintf(stderr, "%d checks failed\n", failures);
         return 1;
